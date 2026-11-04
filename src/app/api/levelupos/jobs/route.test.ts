@@ -47,6 +47,17 @@ test('injects verified identity and returns promptly with accepted job', async (
     expect(backend).toHaveBeenCalledWith('jobs', {
         method: 'POST', body: JSON.stringify({ message: 'Build a workout', request_id: requestId, user_id: 'verified-user' }),
     });
+    backend.mockResolvedValueOnce({ ready: true }).mockResolvedValueOnce({ jobs: [] });
     await GET(new NextRequest('http://localhost/api/levelupos/jobs?user_id=someone-else'));
+    expect(backend).toHaveBeenCalledWith('health');
     expect(backend).toHaveBeenLastCalledWith('jobs?user_id=verified-user');
+});
+
+
+test('does not report a connection when the worker is not ready', async () => {
+    auth.mockResolvedValue({ user: { id: 'verified-user' } } as Awaited<ReturnType<typeof getAuthenticatedUser>>);
+    backend.mockResolvedValue({ ready: false });
+    const response = await GET(new NextRequest('http://localhost/api/levelupos/jobs'));
+    expect(response.status).toBe(503);
+    expect(backend).toHaveBeenCalledTimes(1);
 });

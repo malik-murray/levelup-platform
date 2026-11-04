@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
     try {
         const auth = await getAuthenticatedUser(request);
         if (!auth) return NextResponse.json({ error: 'Sign in to view your runs.' }, { status: 401 });
+        const health = await agentBackend('health');
+        if (!health.ready) throw new AgentBackendError(503, 'Agent backend is not ready.');
         // Never accept a caller-supplied user ID or arbitrary upstream path.
         const result = await agentBackend(`jobs?user_id=${encodeURIComponent(auth.user.id)}`);
         return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });

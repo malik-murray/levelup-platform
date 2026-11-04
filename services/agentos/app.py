@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 from agno.agent import Agent
 from agno.models.openai import OpenAIChat
 from agno.os import AgentOS
+from agno.run.base import RunStatus
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,16 +85,31 @@ def recover_interrupted(db):
     ).values(status="failed", error="Backend interrupted this run. Review before retrying.", updated_at=now()))
 
 
+class AgentExecutionError(RuntimeError):
+    """A safe, actionable failure message; never include raw provider errors."""
+
+
+def completed_content(result, agent_name):
+    # Agno can return RunStatus.error with the provider error in .content instead
+    # of raising. Never treat that text as a brief or a generated workout.
+    if result.status != RunStatus.completed:
+        raise AgentExecutionError(
+            f"{agent_name} failed. Check OpenAI credits, model access, and backend logs before retrying."
+        )
+    if not isinstance(result.content, str) or not result.content.strip():
+        raise AgentExecutionError(f"{agent_name} returned no plan. Review before retrying.")
+    return result.content
+
+
 async def execute_workout(prompt, user_id, job_id):
     # Fresh sessions prevent history from leaking between users or growing token costs.
     brief = await manager.arun(prompt, user_id=user_id, session_id=f"{job_id}:manager")
+    brief_text = completed_content(brief, "Manager Agent")
     result = await workout.arun(
-        json.dumps({"original_request": prompt, "manager_brief": str(brief.content)}),
+        json.dumps({"original_request": prompt, "manager_brief": brief_text}),
         user_id=user_id, session_id=f"{job_id}:workout",
     )
-    if not isinstance(result.content, str) or not result.content.strip():
-        raise ValueError("No workout returned")
-    return result.content[:30000]
+    return completed_content(result, "Workout Agent")[:30000]
 
 
 async def worker():
@@ -116,6 +132,9 @@ async def worker():
             values = {"status": "completed", "output": output, "error": None}
         except asyncio.CancelledError:
             raise
+        except AgentExecutionError as error:
+            logger.warning("Agent run failed: %s", row["id"])
+            values = {"status": "failed", "output": None, "error": str(error)}
         except Exception:
             # Never expose SDK exceptions, credentials or prompts through an API error.
             logger.warning("Agent run failed: %s", row["id"])

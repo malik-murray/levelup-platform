@@ -1,5 +1,11 @@
+# Secrets and local runtime artifacts must never enter the image.
 .env*
+.venv
+venv
 __pycache__
 .pytest_cache
-*.db
+*.pyc
+*.sqlite*
+*.db*
+*.log
 tests

@@ -92,12 +92,12 @@ npm ci
 npm test -- --runInBand src/app/api/levelupos/jobs/route.test.ts
 ```
 
-Backend (Python 3.12):
+Backend (Python 3.11 or 3.12):
 
 ```sh
-python -m venv /tmp/levelupos-venv
-/tmp/levelupos-venv/bin/pip install -r services/agentos/requirements.txt pytest httpx
-/tmp/levelupos-venv/bin/python -m pytest services/agentos/tests -q
+python3.11 -m venv services/agentos/.venv
+services/agentos/.venv/bin/python -m pip install -r services/agentos/requirements.txt pytest httpx
+services/agentos/.venv/bin/python -m pytest services/agentos/tests -q
 ```
 
 Tests use temporary SQLite databases and fake model execution, not billable calls.
@@ -111,3 +111,59 @@ in development. Production requires HTTPS.
 Agno is installed as an Apache-2.0 dependency; its license remains with the
 distribution. This integration does not copy the AgentOS template. Product
 branding is LevelUpOS. Existing app features, artwork, and routes are preserved.
+
+## Running the real local backend
+
+Keep the frontend on its existing port 3000. After installing the backend
+requirements above, configure the ignored `services/agentos/.env`:
+
+```text
+OPENAI_API_KEY=<existing provider key, copied privately from .env.local>
+OS_SECURITY_KEY=<random secret of at least 32 characters>
+DATABASE_URL=sqlite:////absolute/path/to/services/agentos/levelupos.sqlite3
+LEVELUPOS_MODEL=gpt-4o-mini
+AGNO_TELEMETRY=false
+```
+
+Add `LEVELUPOS_AGENTOS_URL=http://127.0.0.1:8000` and
+`LEVELUPOS_AGENTOS_KEY=<same OS_SECURITY_KEY>` to root `.env.local`. Never
+print or commit either environment file. Start the backend with:
+
+```sh
+./services/agentos/run-local.sh
+```
+
+The development frontend normally reloads `.env.local` automatically; restart it
+if the old missing-configuration error persists. Sign in at `/levelupos`. The
+connection indicator now requires database, worker, and model-key readiness,
+then loads the current user's saved history. Readiness is not a billing check.
+
+The SQLite database survives browser refreshes and backend restarts. It stays
+on this machine; Railway must use PostgreSQL. The backend Docker build excludes
+environment files, virtual environments, local databases, and logs.
+
+## Continuous-operation gaps
+
+- Schedules: durable schedule records, timezone/DST handling, scheduler process,
+  idempotent dispatch, and concurrency controls are still needed.
+- Daily notifications: preferences/consent, delivery channel, queued delivery,
+  retries, and delivery receipts are needed. Existing app push functionality does
+  not automatically notify about AgentOS jobs.
+- Monitoring: `/levelupos/health` provides authenticated readiness. Add an
+  independent periodic probe, worker heartbeat/queue-age checks and alerts.
+  Railway's healthcheck only gates deployment; it does not continuously monitor
+  the service after deployment. See https://docs.railway.com/deployments/healthchecks.
+- Costs: persist per-agent model, token usage, provider response IDs, pricing
+  version, and estimated cost; add reporting and enforced budget controls.
+  Current daily run caps do not measure or cap dollar spend.
+- Operations: database backups/restore drills, schema migrations, retention and
+  deletion, and job leases are needed before scaling beyond one worker/replica.
+
+Next.js and AgentOS deploy independently: Next.js retains Supabase login and
+proxies authenticated user-scoped requests to the backend with the server-only
+shared key. No browser CORS configuration is required for that server-to-server
+connection. On Railway select root `services/agentos`, explicitly select config
+`/services/agentos/railway.json`, supply secrets and the PostgreSQL service's
+`DATABASE_URL` reference, generate HTTPS, and keep one always-on replica.
+See https://docs.railway.com/databases/postgresql and
+https://railway.com/guides/docker-compose.

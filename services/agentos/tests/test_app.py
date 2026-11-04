@@ -72,7 +72,8 @@ def test_missing_model_key_does_not_accept_paid_work(client, monkeypatch):
     assert client.post("/levelupos/jobs", json=submission(), headers=HEADERS).status_code == 503
 
 
-def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fails", [False, True])
+def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch, fails):
     engine = backend.create_engine(f"sqlite:///{tmp_path / 'worker.db'}")
     monkeypatch.setattr(backend, "engine", engine)
     backend.metadata.create_all(engine)
@@ -83,6 +84,8 @@ def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch):
 
     async def fake_workout(prompt, user_id, job_id):
         assert user_id == row["user_id"] and job_id == row["id"]
+        if fails:
+            raise backend.AgentExecutionError("Manager Agent failed. Check OpenAI credits.")
         return "Warm up. Walk for ten minutes. Cool down."
 
     monkeypatch.setattr(backend, "execute_workout", fake_workout)
@@ -93,21 +96,25 @@ def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch):
             await asyncio.sleep(0.01)
             with engine.connect() as db:
                 saved = db.execute(backend.select(backend.jobs)).mappings().one()
-            if saved["status"] == "completed":
+            if saved["status"] in ["completed", "failed"]:
                 break
         task.cancel()
         with backend.contextlib.suppress(asyncio.CancelledError):
             await task
-        assert saved["status"] == "completed"
-        assert saved["output"].startswith("Warm up")
+        assert saved["status"] == ("failed" if fails else "completed")
+        if fails:
+            assert saved["output"] is None
+            assert "Check OpenAI credits" in saved["error"]
+        else:
+            assert saved["output"].startswith("Warm up")
 
     asyncio.run(run())
     engine.dispose()
 
 
 def test_manager_brief_and_original_request_reach_workout_agent(monkeypatch):
-    manager = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="Respect the 20-minute budget")))
-    workout = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="A complete workout")))
+    manager = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="Respect the 20-minute budget", status=backend.RunStatus.completed)))
+    workout = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="A complete workout", status=backend.RunStatus.completed)))
     monkeypatch.setattr(backend, "manager", manager)
     monkeypatch.setattr(backend, "workout", workout)
     output = asyncio.run(backend.execute_workout("Only bodyweight, 20 minutes", "user-1", "job-1"))
@@ -144,3 +151,18 @@ def test_restart_marks_interrupted_jobs_failed_and_preserves_queued(tmp_path, mo
         assert "interrupted" in rows[ids["running"]]["error"]
         assert rows[ids["queued"]]["status"] == "queued"
     engine.dispose()
+
+
+@pytest.mark.parametrize("stage", ["manager", "workout"])
+def test_provider_error_text_never_becomes_a_completed_plan(monkeypatch, stage):
+    success = SimpleNamespace(content="A valid response", status=backend.RunStatus.completed)
+    failure = SimpleNamespace(content="Sensitive provider error", status=backend.RunStatus.error)
+    manager = SimpleNamespace(arun=AsyncMock(return_value=failure if stage == "manager" else success))
+    workout = SimpleNamespace(arun=AsyncMock(return_value=failure if stage == "workout" else success))
+    monkeypatch.setattr(backend, "manager", manager)
+    monkeypatch.setattr(backend, "workout", workout)
+    with pytest.raises(backend.AgentExecutionError, match="Check OpenAI credits") as caught:
+        asyncio.run(backend.execute_workout("A short workout", "user", "job"))
+    assert "Sensitive" not in str(caught.value)
+    if stage == "manager":
+        workout.arun.assert_not_awaited()
