@@ -20,11 +20,11 @@ export default function GuestLayout({ children }: { children: React.ReactNode })
     return (
         <PreviewProvider isPreview>
             <GuestShellContext.Provider value={value}>
-                <div className="flex min-h-dvh min-w-0 flex-col overflow-x-hidden bg-[#010205] text-white">
+                <div className="flex h-dvh max-h-dvh min-w-0 flex-col overflow-hidden bg-[#010205] text-white">
                     <GuestBanner />
-                    <div className="flex min-w-0 flex-1">
+                    <div className="flex min-h-0 min-w-0 flex-1">
                         <GuestSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-                        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+                        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
                     </div>
                 </div>
             </GuestShellContext.Provider>

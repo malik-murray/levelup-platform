@@ -238,10 +238,10 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className={`${outfit.className} ${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-hidden`}>
+    <div className={`${outfit.className} ${neon.pageBg} flex h-dvh max-h-dvh min-w-0 overflow-hidden`}>
       <AppSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-800/95 via-slate-900 to-slate-950/95 dark:hidden"
           aria-hidden
@@ -275,9 +275,9 @@ export default function DashboardPage() {
           />
         </div>
 
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-          <header className="min-w-0 px-4 pb-2 pt-5 sm:px-6">
-            <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 lg:max-w-6xl">
+        <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="min-w-0 shrink-0 px-4 pb-2 pt-5 sm:px-6">
+            <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 xl:max-w-7xl">
               <button
                 type="button"
                 onClick={() => setSidebarOpen((o) => !o)}
@@ -304,7 +304,7 @@ export default function DashboardPage() {
               <div className="h-11 w-11 shrink-0" aria-hidden />
             </div>
 
-            <div className="mx-auto mt-3 grid w-full max-w-2xl grid-cols-[2.75rem_1fr_2.75rem] items-center lg:max-w-6xl">
+            <div className="mx-auto mt-3 grid w-full max-w-2xl grid-cols-[2.75rem_1fr_2.75rem] items-center xl:max-w-7xl">
               <div className="h-11 w-11" aria-hidden />
               <p
                 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-lg font-bold tracking-tight sm:text-xl"
@@ -333,7 +333,7 @@ export default function DashboardPage() {
                   : 'Afternoon momentum active'}
             </p>
 
-            <div className="mx-auto mt-5 w-full max-w-2xl lg:max-w-6xl">
+            <div className="mx-auto mt-5 w-full max-w-2xl xl:max-w-7xl">
               <div className="flex items-center gap-2 rounded-xl border-2 border-[#ff9d00]/55 bg-black/35 px-2 py-2 shadow-[0_0_20px_rgba(255,157,0,0.12)] backdrop-blur-sm sm:px-3">
                 <button
                   type="button"
@@ -367,7 +367,7 @@ export default function DashboardPage() {
             </div>
 
             {timeframe === 'daily' && (
-              <div className="mx-auto mt-4 w-full max-w-2xl space-y-3 lg:max-w-6xl">
+              <div className="mx-auto mt-4 w-full max-w-2xl space-y-3 xl:max-w-7xl">
                 <div className={neon.panel + ' relative px-4 py-3 sm:px-5 sm:py-3.5'}>
                   <button
                     type="button"
@@ -422,8 +422,8 @@ export default function DashboardPage() {
             />
           )}
 
-          <main className="min-w-0 flex-1 overflow-auto pb-28">
-            <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 lg:max-w-6xl">
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain pb-28">
+            <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 xl:max-w-7xl">
                     <HabitDailyEntrySection
                       selectedDate={selectedDate}
                       timeframe={timeframe}
