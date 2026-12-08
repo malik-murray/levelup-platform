@@ -13,7 +13,8 @@ export type AppKey =
     | 'settings'
     | 'markets'
     | 'home-search'
-    | 'sports-betting';
+    | 'sports-betting'
+    | 'career';
 
 export type DashboardFeature = 'habits' | 'daily-notes' | 'newsfeed' | 'finance' | 'fitness';
 
