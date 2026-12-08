@@ -12,6 +12,7 @@ type LockedAppPreviewProps = {
 
 const DEFAULT_DESCRIPTIONS: Record<LockedAppPreviewProps['app'], string> = {
     'habit-weekly-plan': 'Plan your week with focus items, events, and score targets.',
+    career: 'Discover federal opportunities, prepare verified application packages, and track outcomes.',
     finance: 'Track accounts, transactions, budgets, and spending insights.',
     fitness: 'Log workouts, meals, body metrics, and training programs.',
     newsfeed: 'Personalized news digest with summaries and saved articles.',

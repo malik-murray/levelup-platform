@@ -88,7 +88,7 @@ export default function GuestDashboardPage() {
     const eveningFocusOn = activeDayPart === 'evening';
 
     return (
-        <div className={`${outfit.className} ${neon.pageBg} relative flex min-w-0 flex-1 flex-col overflow-x-hidden`}>
+        <div className={`${outfit.className} ${neon.pageBg} relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}>
             <div className="pointer-events-none absolute inset-0 hidden dark:block" aria-hidden>
                 <div
                     className="absolute inset-0"
@@ -99,9 +99,9 @@ export default function GuestDashboardPage() {
                 />
             </div>
 
-            <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-                <header className="min-w-0 px-4 pb-2 pt-5 sm:px-6">
-                    <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 lg:max-w-6xl">
+            <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+                <header className="min-w-0 shrink-0 px-4 pb-2 pt-5 sm:px-6">
+                    <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 xl:max-w-7xl">
                         <button
                             type="button"
                             onClick={openSidebar}
@@ -128,7 +128,7 @@ export default function GuestDashboardPage() {
                         Try habits & daily notes — create an account to save
                     </p>
 
-                    <div className="mx-auto mt-5 w-full max-w-2xl lg:max-w-6xl">
+                    <div className="mx-auto mt-5 w-full max-w-2xl xl:max-w-7xl">
                         <div className="flex items-center gap-2 rounded-xl border-2 border-[#ff9d00]/55 bg-black/35 px-2 py-2 sm:px-3">
                             <button
                                 type="button"
@@ -164,7 +164,7 @@ export default function GuestDashboardPage() {
                         </div>
                     </div>
 
-                    <div className="mx-auto mt-4 w-full max-w-2xl space-y-3 lg:max-w-6xl">
+                    <div className="mx-auto mt-4 w-full max-w-2xl space-y-3 xl:max-w-7xl">
                         <div className={`${neon.panel} px-4 py-3 sm:px-5 sm:py-3.5`}>
                             <DailyScoreGauge percent={overall} grade={headerScores?.grade} />
                         </div>
@@ -186,8 +186,8 @@ export default function GuestDashboardPage() {
                     </div>
                 </header>
 
-                <main className="min-w-0 flex-1 overflow-auto pb-28">
-                    <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 lg:max-w-6xl">
+                <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain pb-28">
+                    <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 xl:max-w-7xl">
                                     <HabitDailyEntrySection
                                         selectedDate={selectedDate}
                                         timeframe="daily"

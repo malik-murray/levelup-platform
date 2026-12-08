@@ -39,11 +39,11 @@ export default function DashboardCollapsibleSection({
 }: Props) {
     const headingClass =
         headingSize === 'lg'
-            ? 'text-2xl font-bold text-[#ffe066]'
-            : 'text-xl font-bold text-[#ffe066]';
+            ? 'text-xl font-bold text-[#ffe066] sm:text-2xl'
+            : 'text-lg font-bold text-[#ffe066] sm:text-xl';
 
     return (
-        <div className={`${neon.widget} min-w-0 overflow-hidden p-0`}>
+        <div className={`${neon.widget} min-w-0 overflow-x-clip p-0`}>
             <button
                 type="button"
                 onClick={onToggle}
@@ -51,7 +51,7 @@ export default function DashboardCollapsibleSection({
                 className="flex w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
             >
                 <h2
-                    className={headingClass}
+                    className={`${headingClass} min-w-0 break-words`}
                     style={headingSize === 'lg' ? { textShadow: '0 0 14px rgba(255,200,80,0.25)' } : undefined}
                 >
                     {title}

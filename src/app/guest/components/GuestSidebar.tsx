@@ -70,11 +70,11 @@ export default function GuestSidebar({ isOpen, onClose }: { isOpen: boolean; onC
         <>
             {isOpen ? <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={onClose} /> : null}
             <aside
-                className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-[#ff9d00]/25 bg-[#020408] transition-transform duration-300 lg:static ${
+                className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 min-h-0 flex-col border-r border-[#ff9d00]/25 bg-[#020408] transition-transform duration-300 lg:static lg:h-auto lg:self-stretch ${
                     isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
                 }`}
             >
-                <div className="flex h-full flex-col">
+                <div className="flex min-h-0 flex-1 flex-col">
                     <div className="flex items-center justify-between border-b border-[#ff9d00]/20 p-4">
                         <h2 className="text-lg font-bold text-[#ffe066]">Menu</h2>
                         <button onClick={onClose} className="rounded-md p-1 hover:bg-[#ff9d00]/10 lg:hidden">

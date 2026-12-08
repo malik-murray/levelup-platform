@@ -146,20 +146,22 @@ export default function FinanceWidget({
             onToggle={() => setOpen((o) => !o)}
             headingSize="md"
         >
-            <div className="space-y-4 p-4">
+            <div className="min-w-0 space-y-4 p-3 sm:p-4">
                 {loading ? (
                     <div className="py-4 text-center text-sm text-slate-400">Loading…</div>
                 ) : (
                     <>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-xs font-semibold uppercase tracking-wide text-[#ff9d00]/80">{dayTitle}</p>
-                            <p className="mt-1 text-2xl font-bold tabular-nums text-white">{money.format(dayTotal)}</p>
+                            <p className="mt-1 break-all text-xl font-bold tabular-nums text-white sm:text-2xl">
+                                {money.format(dayTotal)}
+                            </p>
                         </div>
 
                         {dayExpenses.length === 0 ? (
                             <p className="text-sm text-slate-400">No expenses logged for this day.</p>
                         ) : (
-                            <ul className="space-y-2 border-t border-slate-700/80 pt-3">
+                            <ul className="min-w-0 space-y-2 border-t border-slate-700/80 pt-3">
                                 {previewRows.map((row) => (
                                     <li key={row.id} className="flex min-w-0 items-start justify-between gap-3 text-sm">
                                         <span className="min-w-0 truncate text-slate-300" title={expenseLabel(row)}>
@@ -176,18 +178,20 @@ export default function FinanceWidget({
                             </ul>
                         )}
 
-                        <div className="space-y-2 border-t border-slate-700/80 pt-3 text-sm">
-                            <div className="flex items-baseline justify-between gap-2">
-                                <span className="text-slate-400">Month spending</span>
-                                <span className="font-semibold tabular-nums text-white">{money.format(monthSpending)}</span>
+                        <div className="min-w-0 space-y-2 border-t border-slate-700/80 pt-3 text-sm">
+                            <div className="flex min-w-0 items-baseline justify-between gap-2">
+                                <span className="shrink-0 text-slate-400">Month spending</span>
+                                <span className="min-w-0 break-all text-right font-semibold tabular-nums text-white">
+                                    {money.format(monthSpending)}
+                                </span>
                             </div>
 
                             {monthBudget > 0 && (
                                 <>
-                                    <div className="flex items-baseline justify-between gap-2">
-                                        <span className="text-slate-400">Budget remaining</span>
+                                    <div className="flex min-w-0 items-baseline justify-between gap-2">
+                                        <span className="shrink-0 text-slate-400">Budget remaining</span>
                                         <span
-                                            className={`font-semibold tabular-nums ${budgetRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
+                                            className={`min-w-0 break-all text-right font-semibold tabular-nums ${budgetRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
                                         >
                                             {money.format(budgetRemaining)}
                                         </span>
