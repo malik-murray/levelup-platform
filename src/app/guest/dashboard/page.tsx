@@ -99,8 +99,8 @@ export default function GuestDashboardPage() {
                 />
             </div>
 
-            <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-                <header className="min-w-0 shrink-0 px-4 pb-2 pt-5 sm:px-6">
+            <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-clip overscroll-contain">
+                <header className="min-w-0 px-4 pb-2 pt-5 sm:px-6">
                     <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 xl:max-w-7xl">
                         <button
                             type="button"
@@ -186,7 +186,7 @@ export default function GuestDashboardPage() {
                     </div>
                 </header>
 
-                <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain pb-28">
+                <main className="min-w-0 pb-28">
                     <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 xl:max-w-7xl">
                                     <HabitDailyEntrySection
                                         selectedDate={selectedDate}
