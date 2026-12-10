@@ -44,6 +44,43 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
   const c = 2 * Math.PI * r;
   const dashOffset = c * (1 - pct / 100);
 
+  // Match main calendar grade pill color scheme (emerald >= 85, gold >= 70, orange >= 50, rose < 50)
+  const palette =
+    percent === null
+      ? {
+          stops: ['#ff5a00', '#ff9d00', '#ffea8a'] as const,
+          track: 'rgba(255,157,0,0.2)',
+          labelClass: 'text-[#ff9d00]/95',
+          glow: 'rgba(255,157,0,0.35)',
+        }
+      : pct >= 85
+        ? {
+            stops: ['#059669', '#10b981', '#6ee7b7'] as const,
+            track: 'rgba(16,185,129,0.2)',
+            labelClass: 'text-emerald-300',
+            glow: 'rgba(16,185,129,0.4)',
+          }
+        : pct >= 70
+          ? {
+              stops: ['#ff5a00', '#ff9d00', '#ffe066'] as const,
+              track: 'rgba(255,157,0,0.2)',
+              labelClass: 'text-[#ffe066]',
+              glow: 'rgba(255,157,0,0.4)',
+            }
+          : pct >= 50
+            ? {
+                stops: ['#c2410c', '#f97316', '#fdba74'] as const,
+                track: 'rgba(249,115,22,0.2)',
+                labelClass: 'text-orange-300',
+                glow: 'rgba(249,115,22,0.4)',
+              }
+            : {
+                stops: ['#be123c', '#f43f5e', '#fda4af'] as const,
+                track: 'rgba(244,63,94,0.2)',
+                labelClass: 'text-rose-300',
+                glow: 'rgba(244,63,94,0.4)',
+              };
+
   return (
     <div
       className="relative mx-auto aspect-square w-[min(100%,9.5rem)] shrink-0 sm:w-40"
@@ -59,9 +96,9 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
       >
         <defs>
           <linearGradient id={gaugeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ff5a00" />
-            <stop offset="55%" stopColor="#ff9d00" />
-            <stop offset="100%" stopColor="#ffea8a" />
+            <stop offset="0%" stopColor={palette.stops[0]} />
+            <stop offset="55%" stopColor={palette.stops[1]} />
+            <stop offset="100%" stopColor={palette.stops[2]} />
           </linearGradient>
         </defs>
         <circle
@@ -69,7 +106,7 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
           cy={cy}
           r={r}
           fill="none"
-          stroke="rgba(255,157,0,0.2)"
+          stroke={palette.track}
           strokeWidth={stroke}
         />
         <circle
@@ -87,17 +124,17 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-2 text-center">
         {grade ? (
-          <p className="text-[10px] font-bold uppercase leading-tight tracking-[0.18em] text-[#ff9d00]/95 sm:text-[11px]">
+          <p className={`text-[10px] font-bold uppercase leading-tight tracking-[0.18em] sm:text-[11px] ${palette.labelClass}`}>
             Grade {grade}
           </p>
         ) : (
-          <p className="text-[10px] font-bold uppercase leading-tight tracking-[0.18em] text-[#ff9d00]/95 sm:text-[11px]">
+          <p className={`text-[10px] font-bold uppercase leading-tight tracking-[0.18em] sm:text-[11px] ${palette.labelClass}`}>
             Daily score
           </p>
         )}
         <p
           className="text-xl font-extrabold tabular-nums leading-none text-white sm:text-2xl"
-          style={{ textShadow: '0 0 16px rgba(255,157,0,0.35)' }}
+          style={{ textShadow: `0 0 16px ${palette.glow}` }}
         >
           {percent === null ? '—' : `${Math.round(percent)}%`}
         </p>
@@ -281,119 +318,86 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen((o) => !o)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#ff9d00]/60 bg-black/50 text-[#ffe066] shadow-[0_0_18px_rgba(255,157,0,0.25)] transition hover:border-[#ff9d00] hover:bg-black/70"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#ff9d00]/40 bg-[#060a14]/90 text-[#ffe066] shadow-[0_0_14px_rgba(255,157,0,0.14)] transition hover:border-[#ff9d00] hover:bg-[#ff9d00]/15"
                 aria-label="Open menu"
               >
                 <IconMenu />
               </button>
 
               <div className="flex flex-1 justify-center">
-                <div className="relative h-16 w-36 sm:h-[4.5rem] sm:w-44">
+                <div className="relative h-24 w-64 opacity-20 sm:h-28 sm:w-72">
                   <Image
                     src={LOGO_SRC}
                     alt="Level Up Solutions"
                     fill
                     unoptimized
                     className="object-contain object-center"
-                    sizes="176px"
+                    sizes="288px"
                     priority
                   />
                 </div>
               </div>
 
-              <div className="h-11 w-11 shrink-0" aria-hidden />
-            </div>
-
-            <div className="mx-auto mt-3 grid w-full max-w-2xl grid-cols-[2.75rem_1fr_2.75rem] items-center xl:max-w-7xl">
-              <div className="h-11 w-11" aria-hidden />
-              <p
-                className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-lg font-bold tracking-tight sm:text-xl"
-                style={{ color: '#ffe066', textShadow: '0 0 18px rgba(255,200,80,0.35)' }}
+              <button
+                type="button"
+                onClick={() => setShowCalendarOverview(true)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#ff9d00]/40 bg-[#060a14]/90 text-[#ffe066] shadow-[0_0_14px_rgba(255,157,0,0.14)] transition hover:border-[#ff9d00] hover:bg-[#ff9d00]/15"
+                aria-label="Calendar overview"
               >
-                <span>Welcome Back</span>
-                {userDisplayName ? (
-                  <>
-                    <span>,</span>
-                    <span className="max-w-[min(100%,16rem)] truncate" title={userDisplayName}>
-                      {userDisplayName}
-                    </span>
-                    <span>!</span>
-                  </>
-                ) : (
-                  <span>!</span>
-                )}
-              </p>
-              <div className="h-11 w-11" aria-hidden />
+                <IconCalendar />
+              </button>
             </div>
-            <p className="mx-auto -mt-1 text-center text-xs uppercase tracking-[0.18em] text-[#ff9d00]/80">
-              {morningFocusOn
-                ? 'Morning focus active'
-                : eveningFocusOn
-                  ? 'Evening review active'
-                  : 'Afternoon momentum active'}
-            </p>
 
-            <div className="mx-auto mt-5 w-full max-w-2xl xl:max-w-7xl">
-              <div className="flex items-center gap-2 rounded-xl border-2 border-[#ff9d00]/55 bg-black/35 px-2 py-2 shadow-[0_0_20px_rgba(255,157,0,0.12)] backdrop-blur-sm sm:px-3">
-                <button
-                  type="button"
-                  onClick={handlePrevDay}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#ff9d00]/40 bg-[#060a14]/90 text-[#ffe066] transition hover:bg-[#0a1020]"
-                  aria-label="Previous day"
-                >
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToday}
-                  className="min-w-0 flex-1 px-1 text-center text-sm font-semibold text-white sm:text-base"
-                >
-                  {dateLine}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextDay}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#ff9d00]/40 bg-[#060a14]/90 text-[#ffe066] transition hover:bg-[#0a1020]"
-                  aria-label="Next day"
-                >
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
-
+            {/* Open, boxless date bar matching the Calendar month header */}
+            <div className="mx-auto mt-2 flex w-full max-w-2xl items-center justify-between gap-2 xl:max-w-7xl">
+              <button
+                type="button"
+                onClick={handlePrevDay}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#ff9d00]/80 transition hover:bg-[#ff9d00]/15 hover:text-[#ffe066]"
+                aria-label="Previous day"
+              >
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={handleToday}
+                className="min-w-0 flex-1 truncate px-1 text-center text-xl font-bold tracking-tight text-[#ffe066] transition hover:opacity-90 sm:text-2xl"
+                style={{ textShadow: '0 0 18px rgba(255,157,0,0.3)' }}
+              >
+                {dateLine}
+              </button>
+              <button
+                type="button"
+                onClick={handleNextDay}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#ff9d00]/80 transition hover:bg-[#ff9d00]/15 hover:text-[#ffe066]"
+                aria-label="Next day"
+              >
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
             </div>
 
             {timeframe === 'daily' && (
-              <div className="mx-auto mt-4 w-full max-w-2xl space-y-3 xl:max-w-7xl">
-                <div className={neon.panel + ' relative px-4 py-3 sm:px-5 sm:py-3.5'}>
-                  <button
-                    type="button"
-                    onClick={() => setShowCalendarOverview(true)}
-                    className="absolute right-3 top-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#ff9d00]/60 bg-black/50 text-[#ffe066] shadow-[0_0_18px_rgba(255,157,0,0.25)] transition hover:border-[#ff9d00] hover:bg-black/70 sm:right-4 sm:top-4"
-                    aria-label="Calendar overview"
-                  >
-                    <IconCalendar />
-                  </button>
-                  <div className="flex flex-col items-center">
-                    <DailyScoreGauge percent={overall} grade={headerScores?.grade} />
-                  </div>
+              <div className="mx-auto mt-3 w-full max-w-2xl space-y-2 xl:max-w-7xl">
+                <div className="flex flex-col items-center py-2">
+                  <DailyScoreGauge percent={overall} grade={headerScores?.grade} />
                 </div>
 
-                <div className={`${neon.panel} min-w-0 overflow-hidden`}>
+                <div className="min-w-0 overflow-hidden border-y border-[#ff9d00]/20">
                   <button
                     type="button"
                     onClick={() => setScoreBreakdownOpen((o) => !o)}
                     aria-expanded={scoreBreakdownOpen}
-                    className="flex w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
+                    className="flex w-full min-w-0 items-center justify-between gap-2 px-1 py-2.5 text-left transition-colors hover:bg-[#ff9d00]/5"
                   >
-                    <span className="text-sm font-bold uppercase tracking-wide text-[#ff9d00]/90">
+                    <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#ff9d00]/90">
                       Score breakdown
                     </span>
                     <svg
-                      className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${scoreBreakdownOpen ? 'rotate-180' : ''}`}
+                      className={`h-4 w-4 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${scoreBreakdownOpen ? 'rotate-180' : ''}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
