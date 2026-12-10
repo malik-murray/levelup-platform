@@ -1,4 +1,3 @@
-import GlobalTaskCapture from "@/components/tasks/GlobalTaskCapture";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -46,7 +45,6 @@ export default function RootLayout({
             <AuthHashErrorHandler />
             <GlobalHomeButton />
             {children}
-            <GlobalTaskCapture />
         </ThemeProvider>
         </body>
         </html>
