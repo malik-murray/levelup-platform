@@ -61,25 +61,25 @@ export default function HabitWeeklyPlanLayout() {
 
         <div className="relative z-10 flex min-w-0 flex-1 flex-col">
           <header className="min-w-0 px-4 pb-2 pt-5 sm:px-6">
-            <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 lg:max-w-7xl">
+            <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 xl:max-w-7xl">
               <button
                 type="button"
                 onClick={() => setSidebarOpen((o) => !o)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#ff9d00]/60 bg-black/50 text-[#ffe066] shadow-[0_0_18px_rgba(255,157,0,0.25)] transition hover:border-[#ff9d00] hover:bg-black/70"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#ff9d00]/40 bg-[#060a14]/90 text-[#ffe066] shadow-[0_0_14px_rgba(255,157,0,0.14)] transition hover:border-[#ff9d00] hover:bg-[#ff9d00]/15"
                 aria-label="Open menu"
               >
                 <IconMenu />
               </button>
 
               <div className="flex flex-1 justify-center">
-                <div className="relative h-16 w-36 sm:h-[4.5rem] sm:w-44">
+                <div className="relative h-24 w-64 opacity-20 sm:h-28 sm:w-72">
                   <Image
                     src={LOGO_SRC}
                     alt="Level Up Solutions"
                     fill
                     unoptimized
                     className="object-contain object-center"
-                    sizes="176px"
+                    sizes="288px"
                     priority
                   />
                 </div>
@@ -87,13 +87,6 @@ export default function HabitWeeklyPlanLayout() {
 
               <div className="h-11 w-11 shrink-0" aria-hidden />
             </div>
-
-            <p
-              className="mx-auto mt-3 text-center text-lg font-bold tracking-tight sm:text-xl"
-              style={{ color: '#ffe066', textShadow: '0 0 18px rgba(255,200,80,0.35)' }}
-            >
-              Weekly plan
-            </p>
           </header>
 
           <main className="min-w-0 flex-1 overflow-auto pb-10">

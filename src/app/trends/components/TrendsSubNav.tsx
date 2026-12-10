@@ -8,6 +8,7 @@ const LINKS = [
     { href: '/trends', label: 'Overview' },
     { href: '/trends/breakdown', label: 'Habit breakdown' },
     { href: '/trends/streaks', label: 'Streaks' },
+    { href: '/trends/completed', label: 'Weekly completed' },
 ] as const;
 
 export default function TrendsSubNav() {

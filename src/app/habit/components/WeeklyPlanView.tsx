@@ -585,65 +585,71 @@ export default function WeeklyPlanView() {
 
     return (
         <div className="space-y-6">
-            <div className="space-y-4">
-                <div className="grid grid-cols-[auto_1fr_auto] items-center gap-4 w-full">
+            {/* Open, boxless week switcher matching the Dashboard date bar */}
+            <div className="flex w-full items-center justify-between gap-2">
+                <button
+                    type="button"
+                    onClick={handlePrevWeek}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#ff9d00]/80 transition hover:bg-[#ff9d00]/15 hover:text-[#ffe066]"
+                    aria-label="Previous week"
+                >
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <div className="flex min-w-0 flex-col items-center justify-center">
                     <button
-                        onClick={handlePrevWeek}
-                        className="flex shrink-0 justify-self-start rounded-lg border border-[#ff9d00]/40 bg-[#060a14]/90 p-2 text-[#ffe066] shadow-[0_0_12px_rgba(255,157,0,0.08)] transition-colors hover:bg-[#0a1020]"
-                        aria-label="Previous week"
+                        type="button"
+                        onClick={handleThisWeek}
+                        className="truncate text-center text-xl font-bold tracking-tight text-[#ffe066] transition hover:opacity-90 sm:text-2xl"
+                        style={{ textShadow: '0 0 18px rgba(255,157,0,0.3)' }}
                     >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                        </svg>
+                        {weekRange}
                     </button>
-                    <div className="flex min-w-0 flex-col items-center justify-center">
-                        <span className="text-sm font-semibold text-white">{weekRange}</span>
-                        <button
-                            onClick={handleThisWeek}
-                            className="mt-1 whitespace-nowrap rounded-lg border border-[#ff9d00]/40 bg-[#060a14]/90 px-3 py-1 text-xs font-semibold text-[#ffe066] transition-colors hover:bg-[#0a1020]"
-                        >
-                            This Week
-                        </button>
-                    </div>
-                    <button
-                        onClick={handleNextWeek}
-                        className="flex shrink-0 justify-self-end rounded-lg border border-[#ff9d00]/40 bg-[#060a14]/90 p-2 text-[#ffe066] shadow-[0_0_12px_rgba(255,157,0,0.08)] transition-colors hover:bg-[#0a1020]"
-                        aria-label="Next week"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                    </button>
+                    <span className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ff9d00]/70">
+                        Weekly Plan
+                    </span>
                 </div>
+                <button
+                    type="button"
+                    onClick={handleNextWeek}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#ff9d00]/80 transition hover:bg-[#ff9d00]/15 hover:text-[#ffe066]"
+                    aria-label="Next week"
+                >
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
             </div>
 
-            {/* Weekly Score */}
-            <section className={`${neon.panel} p-4`}>
+            {/* Weekly Score — clean divider-style collapsible matching Dashboard Score breakdown */}
+            <section className="min-w-0 overflow-hidden border-y border-[#ff9d00]/20">
                 <details open className="group">
-                    <summary className="mb-3 flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#ff9d00]/95">
-                        <span>Weekly Score</span>
-                        <svg className="h-5 w-5 text-[#ff9d00] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#ff9d00]/90 transition-colors hover:bg-[#ff9d00]/5">
+                        <span>Weekly Breakdown</span>
+                        <svg className="h-4 w-4 text-[#ff9d00] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </summary>
-                    <div className="mt-3">
+                    <div className="px-1 pb-2">
                         <WeeklyScoreBars scores={weeklyScores} />
                     </div>
                 </details>
             </section>
 
             {/* This Week's Focus */}
-            <section className={`${neon.panel} p-4`}>
+            <section className={`${neon.panel} p-4 sm:p-5`}>
                 <details open className="group" onToggle={handleFocusDetailsToggle}>
-                    <summary className="mb-3 flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#ff9d00]/95">
-                        <span>This Week's Focus</span>
+                    <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#ffe066]">
+                        <span>This Week&apos;s Focus</span>
                         <svg className="h-5 w-5 text-[#ff9d00] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </summary>
-                    <div className="space-y-3 mt-3">
-                    <div>
-                        <label className="text-xs text-slate-400 mb-1 block">Weekly Intention / Theme</label>
+                    <div className="mt-3 space-y-2">
+                        <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
+                            Weekly Intention / Theme
+                        </label>
                         <textarea
                             ref={focusIntentionRef}
                             value={focusIntention}
@@ -651,24 +657,23 @@ export default function WeeklyPlanView() {
                             onBlur={saveFocus}
                             placeholder="What's your focus this week? (one sentence)"
                             rows={1}
-                            className="min-h-[3rem] w-full overflow-hidden rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm leading-normal resize-none"
+                            className="min-h-[3rem] w-full resize-none overflow-hidden rounded-xl border border-[#ff9d00]/25 bg-[#03060f]/90 px-3.5 py-2.5 text-sm leading-normal text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30"
                         />
-                    </div>
                     </div>
                 </details>
             </section>
 
             {/* Weekly To-Do List */}
-            <section className={`${neon.panel} p-4`}>
+            <section className={`${neon.panel} p-4 sm:p-5`}>
                 <details open className="group">
-                    <summary className="mb-3 flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#ff9d00]/95">
+                    <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#a7f3d0]">
                         <span>Weekly To-Do List</span>
                         <svg className="h-5 w-5 text-[#ff9d00] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </summary>
                     <div className="mt-3 space-y-3">
-                        <div className="flex flex-wrap gap-2 items-end p-3 rounded border border-slate-700 bg-slate-900/50">
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ff9d00]/20 bg-[#060a14]/70 p-2.5">
                             <input
                                 type="text"
                                 value={newTodoTitle}
@@ -676,13 +681,13 @@ export default function WeeklyPlanView() {
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') handleAddWeeklyTodo();
                                 }}
-                                placeholder="To-do title..."
-                                className="rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm flex-1 min-w-[140px]"
+                                placeholder="Add a weekly to-do..."
+                                className="min-w-[140px] flex-1 rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none"
                             />
                             <select
                                 value={newTodoDate}
                                 onChange={(e) => setNewTodoDate(e.target.value)}
-                                className="rounded border border-slate-700 bg-slate-800 px-2 py-2 text-sm"
+                                className="rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-2.5 py-2 text-sm text-slate-200 focus:border-[#ff9d00]/60 focus:outline-none"
                             >
                                 <option value="">No day</option>
                                 {weekDays.map((d) => (
@@ -694,7 +699,7 @@ export default function WeeklyPlanView() {
                             <button
                                 onClick={handleAddWeeklyTodo}
                                 disabled={weeklyTodosBusy || !newTodoTitle.trim()}
-                                className="px-4 py-2 rounded bg-amber-500 text-black text-sm font-semibold hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-full bg-[#ff9d00] px-4 py-2 text-sm font-semibold text-black shadow-[0_0_16px_rgba(255,157,0,0.3)] transition hover:bg-[#ffb020] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Add To-Do
                             </button>
@@ -710,27 +715,27 @@ export default function WeeklyPlanView() {
             </section>
 
             {/* Weekly Events */}
-            <section className={`${neon.panel} p-4`}>
+            <section className={`${neon.panel} p-4 sm:p-5`}>
                 <details open className="group">
-                    <summary className="mb-3 flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#ff9d00]/95">
-                        <span>Weekly Events / Meetings / Appointments</span>
+                    <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-bold text-[#93c5fd]">
+                        <span>Weekly Events &amp; Appointments</span>
                         <svg className="h-5 w-5 text-[#ff9d00] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>
                     </summary>
                     <div className="mt-3 space-y-3">
-                        <div className="flex flex-wrap gap-2 items-end p-3 rounded border border-slate-700 bg-slate-900/50">
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ff9d00]/20 bg-[#060a14]/70 p-2.5">
                             <input
                                 type="text"
                                 value={newEventTitle}
                                 onChange={(e) => setNewEventTitle(e.target.value)}
-                                placeholder="Event title..."
-                                className="rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm flex-1 min-w-[140px]"
+                                placeholder="Add an event..."
+                                className="min-w-[140px] flex-1 rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none"
                             />
                             <select
                                 value={newEventDate}
                                 onChange={(e) => setNewEventDate(e.target.value)}
-                                className="rounded border border-slate-700 bg-slate-800 px-2 py-2 text-sm"
+                                className="rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-2.5 py-2 text-sm text-slate-200 focus:border-[#ff9d00]/60 focus:outline-none"
                             >
                                 {weekDays.map(d => (
                                     <option key={formatDate(d)} value={formatDate(d)}>
