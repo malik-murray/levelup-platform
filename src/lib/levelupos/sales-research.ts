@@ -50,7 +50,7 @@ export type ResearchRunSummary = {
     started_at: string; finished_at: string | null; target_count: number; candidate_count: number;
     qualified_count: number; rejected_count: number; duplicate_count: number; inserted_count: number;
     batches_total: number; batches_failed: number; search_calls: number; input_tokens: number; output_tokens: number;
-    error_code: string | null; mode: 'scheduled' | 'preview';
+    error_code: string | null; mode: 'scheduled' | 'preview' | 'external';
 };
 export type ResearchBatch = {
     candidates: unknown[]; retrieved: Set<string>; opened: Set<string>; usage: ResearchUsage;
