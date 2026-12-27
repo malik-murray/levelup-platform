@@ -56,7 +56,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
             <span className={'rounded-full border px-3 py-1 text-xs font-semibold ' +
                 (state?.scheduled && state.databaseReady ? 'border-green-500/50 text-green-700 dark:text-green-300' : 'border-amber-500/40')}>
                 {!state ? 'Checking setup' : !state.databaseReady ? 'Database setup needed' :
-                    state.scheduled ? 'Daily schedule enabled' : state.preview ? 'Preview test mode' : 'Not enabled'}
+                    state.scheduled ? 'Daily schedule enabled' : state.preview ? 'Preview test mode' : latest?.mode === 'external' ? 'ChatGPT research feed' : 'Native scheduler not configured'}
             </span>
         </div>
         {latest ? <>
@@ -66,7 +66,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
                     <div key={label} className="rounded-xl border border-slate-500/30 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value}</p></div>)}
             </div>
             <p className="mt-3 text-sm">
-                {todayRun ? 'Today' : 'Latest run (' + latest.run_date + ')'} · {latest.mode === 'preview' ? 'Preview' : 'Scheduled'} ·
+                {todayRun ? 'Today' : 'Latest run (' + latest.run_date + ')'} · {latest.mode === 'preview' ? 'Preview' : latest.mode === 'external' ? 'ChatGPT research task' : 'Scheduled'} ·
                 {stale ? ' Interrupted or still running — no automatic paid retry' : ' ' + latest.status}
                 {latest.finished_at && ' · Finished ' + date(latest.finished_at)}
             </p>
@@ -77,7 +77,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
                 <summary className="cursor-pointer font-medium">Run history and usage</summary>
                 <div className="mt-2 space-y-2">{state?.runs.map(run => <div key={run.id} className="rounded-lg border border-slate-500/30 p-2">
                     <p>{run.run_date} · {run.status} · {run.inserted_count}/{run.target_count} added</p>
-                    <p className="text-xs text-slate-500">{run.qualified_count} qualifying candidate records before duplicate filtering · {run.search_calls} observed web tool calls · {run.input_tokens.toLocaleString()} input / {run.output_tokens.toLocaleString()} output tokens (completed responses only)</p>
+                    <p className="text-xs text-slate-500">{run.qualified_count} qualifying candidate records before duplicate filtering{run.mode === 'external' ? ' · ChatGPT research task; API usage not tracked here' : ` · ${run.search_calls} observed web tool calls · ${run.input_tokens.toLocaleString()} input / ${run.output_tokens.toLocaleString()} output tokens (completed responses only)`}</p>
                 </div>)}</div>
             </details>
         </> : <p className="mt-4 text-sm text-slate-500">{state?.databaseReady ? 'No AI research run recorded yet.' :
