@@ -67,6 +67,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         <nav className="flex flex-wrap gap-4" aria-label="Command Center navigation">
             <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
             {!preview && <Link href="/levelupos/opportunities" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Opportunities →</Link>}
+            {!preview && <Link href="/levelupos/sales" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Sales Command Center →</Link>}
         </nav>
         <header className="mb-8 mt-6">
             <p className="text-sm font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">Your agent command center</p>
@@ -110,3 +111,4 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         </article>)}</div>
     </main>;
 }
+

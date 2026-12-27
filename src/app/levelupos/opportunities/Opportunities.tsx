@@ -67,7 +67,10 @@ export default function Opportunities() {
     const ready = selected.filter(id => !drafts[id]).length;
 
     return <main className="mx-auto max-w-5xl px-5 py-24">
-        <Link href="/levelupos" className="text-sm text-amber-700 dark:text-amber-300">← LevelUpOS</Link>
+        <nav className="flex flex-wrap gap-4" aria-label="Opportunities navigation">
+            <Link href="/levelupos" className="text-sm text-amber-700 dark:text-amber-300">← LevelUpOS</Link>
+            <Link href="/levelupos/sales" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Sales Command Center →</Link>
+        </nav>
         <header className="mb-7 mt-4">
             <p className="text-sm font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-300">Review workspace</p>
             <h1 className="mt-2 text-4xl font-bold">Opportunities</h1>
