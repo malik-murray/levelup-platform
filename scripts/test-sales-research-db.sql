@@ -1,4 +1,4 @@
--- ISOLATED PREVIEW ONLY. Execute after migrations 100 and 101 as postgres.
+-- ISOLATED PREVIEW ONLY. Execute after migrations 100 through 102 as postgres.
 -- The whole fixture transaction is rolled back; no real prospect, paid call or
 -- message submission occurs. Do not run against the production project.
 begin;
@@ -83,6 +83,15 @@ begin
        has_function_privilege('authenticated','public.levelupos_sales_research_finish(uuid,uuid,jsonb,integer,integer,integer,integer,bigint,bigint)','EXECUTE') or
        has_column_privilege('authenticated','public.levelupos_sales_prospects','research_evidence','UPDATE') then
         raise exception 'Client can forge paid runs or research provenance';
+    end if;
+    if has_table_privilege('authenticated','public.levelupos_sales_prospects','DELETE') or
+       has_table_privilege('authenticated','public.levelupos_sales_prospects','TRUNCATE') or
+       has_table_privilege('authenticated','public.levelupos_sales_prospects','TRIGGER') or
+       has_table_privilege('authenticated','public.levelupos_sales_prospects','REFERENCES') or
+       has_table_privilege('service_role','public.levelupos_sales_prospects','TRUNCATE') or
+       has_table_privilege('service_role','public.levelupos_sales_research_runs','TRUNCATE') or
+       has_table_privilege('anon','public.levelupos_sales_prospects','SELECT') then
+        raise exception 'Unexpected inherited table-wide privileges';
     end if;
     if not has_column_privilege('authenticated','public.levelupos_sales_prospects','draft','UPDATE') then
         raise exception 'Existing draft workflow broken';
