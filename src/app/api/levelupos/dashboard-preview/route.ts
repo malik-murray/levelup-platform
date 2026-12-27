@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
+import { readCareerWatch } from '@/lib/levelupos/career-watch-server';
+import type { DashboardPreview, SalesPreview } from '@/lib/levelupos/dashboard-preview';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+const json = (value: unknown, status = 200) => NextResponse.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
+
+export async function GET(request: NextRequest) {
+    try {
+        const auth = await getAuthenticatedUser(request);
+        if (!auth) return json({ error: 'Sign in to view agent previews.' }, 401);
+        if (await resolveAccessTierForUser(auth.user, auth.supabase) !== 'full') return json({ error: 'Full access required.' }, 403);
+        const { user, supabase } = auth;
+        const readSales = async (): Promise<SalesPreview> => {
+            const [newLeads, run] = await Promise.all([
+                supabase.from('levelupos_sales_prospects').select('title,fit,rank', { count: 'exact' })
+                    .eq('user_id', user.id).eq('stage', 'new')
+                    .order('created_at', { ascending: false }).order('rank').order('id').limit(3),
+                supabase.from('levelupos_sales_research_runs').select('run_date,mode,status,inserted_count,target_count,candidate_count')
+                    .eq('user_id', user.id).order('run_date', { ascending: false }).limit(1).maybeSingle(),
+            ]);
+            if (newLeads.error || run.error || newLeads.count === null) throw new Error('Sales preview unavailable.');
+            return { newCount: newLeads.count, latest: run.data, leads: newLeads.data ?? [] };
+        };
+        // One unavailable agent must not hide the other or the rest of the dashboard.
+        const [sales, career] = await Promise.allSettled([readSales(), readCareerWatch(supabase, user.id, 3)]);
+        const result: DashboardPreview = {
+            sales: sales.status === 'fulfilled' ? sales.value : null,
+            career: career.status === 'fulfilled' ? career.value : null,
+        };
+        return json(result);
+    } catch { return json({ error: 'Agent previews unavailable.' }, 503); }
+}
