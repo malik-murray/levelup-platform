@@ -9,6 +9,7 @@ import DashboardNotesSection from './components/DashboardNotesSection';
 import NewsfeedSection from './components/NewsfeedSection';
 import FinanceWidget from './components/FinanceWidget';
 import FitnessWidget from './components/FitnessWidget';
+import AgentPreviewCards from './components/AgentPreviewCards';
 import AppSidebar from './components/AppSidebar';
 import DashboardScoreBars, { type DashboardScores } from './components/DashboardScoreBars';
 import DashboardCalendarOverview from './components/DashboardCalendarOverview';
@@ -165,7 +166,7 @@ function IconCalendar() {
 }
 
 export default function DashboardPage() {
-  const { loading: accessLoading, canUseDashboardFeature } = useAccess();
+  const { loading: accessLoading, canUseDashboardFeature, isFull } = useAccess();
   const [userDisplayName, setUserDisplayName] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -428,6 +429,7 @@ export default function DashboardPage() {
 
           <main className="min-w-0 pb-28">
             <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-6 sm:px-6 xl:max-w-7xl">
+                    {isFull && userId && <AgentPreviewCards key={userId} />}
                     <HabitDailyEntrySection
                       selectedDate={selectedDate}
                       timeframe={timeframe}

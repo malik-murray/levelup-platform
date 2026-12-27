@@ -1,0 +1,89 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import type { DashboardPreview } from '@/lib/levelupos/dashboard-preview';
+import { neon } from '../neonTheme';
+
+const heading = 'text-base font-semibold text-[#ffe066] sm:text-lg';
+const small = 'text-xs text-slate-300';
+const label = 'text-[11px] uppercase tracking-wide text-slate-400';
+const panel = neon.widget + ' min-w-0 p-4';
+const number = 'text-2xl font-bold tabular-nums text-white';
+const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+export default function AgentPreviewCards() {
+    const [data, setData] = useState<DashboardPreview | null>(null);
+    const [failed, setFailed] = useState(false);
+    const refresh = useCallback(async (signal?: AbortSignal) => {
+        try {
+            const response = await fetch('/api/levelupos/dashboard-preview', { cache: 'no-store', signal });
+            if (!response.ok) throw new Error('Unable to load previews.');
+            const next: DashboardPreview = await response.json();
+            if (!signal?.aborted) { setData(next); setFailed(false); }
+        } catch {
+            if (!signal?.aborted) { setFailed(true); setData(null); }
+        }
+    }, []);
+    useEffect(() => {
+        const controller = new AbortController();
+        void refresh(controller.signal);
+        const timer = window.setInterval(() => { if (!document.hidden) void refresh(controller.signal); }, 60000);
+        const focus = () => void refresh(controller.signal);
+        window.addEventListener('focus', focus);
+        return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
+    }, [refresh]);
+
+    const sales = data?.sales, career = data?.career;
+    const loading = !data && !failed;
+    const latest = sales?.latest;
+    const digest = career?.latest;
+    return <section aria-label="AI agents" className="mb-6 text-slate-100">
+        <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
+            <button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <article className={panel} aria-label="Sales agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className={heading}>Sales Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
+                    <Link href="/levelupos/sales" className={neon.buttonOutline}>Open sales</Link>
+                </div>
+                {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading prospects…</p> :
+                    !sales ? <p className="mt-3 text-sm text-amber-200">Sales status unavailable. Refresh to retry.</p> :
+                    <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                            <div><p className={label}>New to review</p><p className={number}>{sales.newCount}</p></div>
+                            <div><p className={label}>Latest run added</p><p className={number}>{latest ? latest.inserted_count + '/' + latest.target_count : '—'}</p></div>
+                        </div>
+                        <p className={small + ' mt-1'}>{latest ? 'Latest run · ' + dateLabel(latest.run_date) + ' · ' + latest.status + ' · ' + latest.candidate_count + ' reviewed' : 'No research run recorded yet.'}</p>
+                        {sales.leads.length > 0 && <ul className="mt-3 divide-y divide-white/10">
+                            {sales.leads.map((lead, index) => <li key={lead.title + index} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm">
+                                <span className="truncate" title={lead.title}>{lead.title}</span><span className="shrink-0 text-xs text-amber-200">{lead.fit}</span>
+                            </li>)}
+                        </ul>}
+                    </>}
+            </article>
+            <article className={panel} aria-label="Career agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className={heading}>GS-13 OTW Job Watch</h3><p className={small}>Weekly · Monday 8 AM ET</p></div>
+                    <Link href="/career" className={neon.buttonOutline}>Open career</Link>
+                </div>
+                {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading job watch…</p> :
+                    !career ? <p className="mt-3 text-sm text-amber-200">Career status unavailable. Refresh to retry.</p> :
+                    <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                            <div><p className={label}>Open tracked jobs</p><p className={number}>{career.total}</p></div>
+                            <div><p className={label}>Needs verification</p><p className={number}>{digest ? digest.unresolved.length : '—'}</p></div>
+                        </div>
+                        <p className={small + ' mt-1'}>{digest ? 'Latest scan · ' + dateLabel(digest.runDate) + (digest.fullCoverage ? '' : ' · Coverage incomplete') : 'Waiting for the first connected job-watch report.'}</p>
+                        {career.jobs.length > 0 && <ul className="mt-3 divide-y divide-white/10">
+                            {career.jobs.map(job => <li key={job.control} className="flex items-center justify-between gap-2 py-2 text-sm">
+                                <span className="min-w-0 truncate" title={job.title}>{job.title}</span><span className="shrink-0 text-xs text-amber-200">{job.score === null ? job.ladder : job.score + '/100'}</span>
+                            </li>)}
+                        </ul>}
+                    </>}
+            </article>
+        </div>
+    </section>;
+}
