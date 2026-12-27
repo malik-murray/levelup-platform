@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import ResearchPanel from './ResearchPanel';
+import { easternClock } from '@/lib/levelupos/sales-research';
 import { useCallback, useEffect, useState } from 'react';
 import {
     canApprove, canWork, channels, followUpAt, initialDraft, metrics, nextStages, stageLabels,
@@ -12,7 +14,7 @@ const panel = 'rounded-2xl border border-slate-500/30 bg-slate-500/[0.035] p-4 s
 const outline = 'rounded-lg border border-slate-500/60 px-3 py-2 text-sm font-medium hover:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
 const primary = 'rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
 const field = 'mt-1 w-full rounded-lg border border-slate-500/60 bg-transparent px-3 py-2 text-sm';
-const filters = ['New', 'Approval queue', 'Approved', 'Follow-ups due', 'Pipeline', 'Closed', 'All'] as const;
+const filters = ['Today’s AI leads', 'New', 'Approval queue', 'Approved', 'Follow-ups due', 'Pipeline', 'Closed', 'All'] as const;
 type Filter = typeof filters[number];
 type Page = { leads: Prospect[]; total: number; pageSize: number };
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -26,6 +28,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 function matches(lead: Prospect, filter: Filter, now: number) {
     const follow = followUpAt(lead);
     switch (filter) {
+        case 'Today’s AI leads': return Boolean(lead.research_run_id && lead.research_evidence && Number.isFinite(Date.parse(lead.research_evidence.verified_at)) && easternClock(new Date(lead.research_evidence.verified_at)).date === easternClock(new Date(now)).date);
         case 'New': return lead.stage === 'new';
         case 'Approval queue': return canWork(lead) && !!lead.draft.body && !lead.approved_at;
         case 'Approved': return canWork(lead) && !!lead.approved_at;
@@ -66,6 +69,22 @@ function LeadReview({ lead, now, busy, update, announce }: {
             <p><strong>Reported contact:</strong> {lead.recipient || 'Not supplied'}{lead.suggested_channel && ` · ${lead.suggested_channel}`}</p>
             <a className="font-medium underline decoration-amber-500" href={lead.source} target="_blank" rel="noreferrer">Open public source ↗</a>
         </div>
+        {lead.research_evidence && <details className="mt-4 rounded-xl border border-amber-500/40 p-3 text-sm" open>
+            <summary className="cursor-pointer font-semibold">AI research evidence · {lead.research_evidence.score}/10</summary>
+            <p className="mt-2 text-xs text-slate-500">Checked {date(lead.research_evidence.verified_at)} · {lead.research_evidence.location} · {lead.research_evidence.practice}</p>
+            <div className="mt-3 space-y-3">
+                <div><a className="font-medium underline decoration-amber-500" href={lead.research_evidence.job.url} target="_blank" rel="noreferrer">Hiring: {lead.research_evidence.job.title} ↗</a>
+                    <p>{lead.research_evidence.job.detail}</p><p>{lead.research_evidence.job.application}</p>
+                    <p className="text-xs text-slate-500">{lead.research_evidence.job.posted_date ? 'Posted ' + lead.research_evidence.job.posted_date : 'Original posting date not shown'}</p></div>
+                <div><a className="font-medium underline decoration-amber-500" href={lead.research_evidence.team.url} target="_blank" rel="noreferrer">Firm size: {lead.research_evidence.team.count} {lead.research_evidence.team.count_type} ↗</a>
+                    <p>{lead.research_evidence.team.detail}</p></div>
+                <div><a className="font-medium underline decoration-amber-500" href={lead.research_evidence.contact.url} target="_blank" rel="noreferrer">Public contact: {lead.research_evidence.contact.buyer} ↗</a>
+                    <p>{lead.research_evidence.contact.detail}</p></div>
+                {lead.research_evidence.software && <div><a className="font-medium underline decoration-amber-500" href={lead.research_evidence.software.url} target="_blank" rel="noreferrer">Software evidence ↗</a><p>{lead.research_evidence.software.detail}</p></div>}
+                <p><strong>Potential workflow improvement (hypothesis):</strong> {lead.research_evidence.hypothesis}</p>
+                <p className="text-xs text-slate-500">Score: hiring +{lead.research_evidence.breakdown.hiring}, workflow +{lead.research_evidence.breakdown.workflow}, verified employee size +{lead.research_evidence.breakdown.size}, direct buyer route +{lead.research_evidence.breakdown.contact}, software +{lead.research_evidence.breakdown.software}. This is a fit score, not a probability of purchase.</p>
+            </div>
+        </details>}
         {(lead.suggestions.discovery_question || lead.suggestions.objection) && <details className="mt-4 rounded-xl border border-slate-500/40 p-3 text-sm">
             <summary className="cursor-pointer font-semibold">Discovery preparation</summary>
             {lead.suggestions.discovery_question && <p className="mt-2"><strong>Ask:</strong> {lead.suggestions.discovery_question}</p>}
@@ -233,9 +252,10 @@ export default function SalesCommandCenter() {
             <span>Contacted: {stats.contacted}</span><span>Replied: {progress(stats.replied, stats.contacted)}</span>
             <span>Discovery calls: {progress(stats.discovery, stats.contacted)}</span><span>Won: {progress(stats.won, stats.contacted)}</span>
         </div>
+        <ResearchPanel showToday={() => { setFilter("Today’s AI leads"); setQuery(""); void loadPage(0, false); }} reload={() => loadPage(0, false)} />
         <details className={`my-6 ${panel}`}>
-            <summary className="cursor-pointer font-semibold">Import daily prospect report</summary>
-            <p className="mt-2 text-sm text-slate-500">Upload or paste the real JSON report from the daily prospecting automation. Existing firm names or stable IDs are skipped, including opted-out firms. Reports are not yet synchronized automatically.</p>
+            <summary className="cursor-pointer font-semibold">Manual import (optional fallback)</summary>
+            <p className="mt-2 text-sm text-slate-500">Upload or paste the real JSON report from the daily prospecting automation. Existing firm names or stable IDs are skipped, including opted-out firms. Daily AI research adds leads automatically when configured; importing a file is optional.</p>
             <label className="mt-3 block text-sm">JSON file<input type="file" accept=".json,application/json" className="mt-1 block max-w-full text-sm" disabled={busy} onChange={async e => {
                 const file = e.target.files?.[0]; e.target.value = '';
                 if (!file) return;

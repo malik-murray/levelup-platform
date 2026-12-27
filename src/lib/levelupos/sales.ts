@@ -1,4 +1,5 @@
 // Pure validation and sales workflow rules. No network, account access or sending.
+import type { ResearchEvidence } from "./sales-research";
 export const stages = ['new', 'contacted', 'replied', 'discovery', 'proposal', 'won', 'lost', 'skipped', 'opt_out'] as const;
 export type Stage = typeof stages[number];
 export const channels = ['email', 'linkedin', 'phone', 'other'] as const;
@@ -13,6 +14,7 @@ export type Prospect = {
     stage: Stage; draft: Draft; approved_at: string | null; touches: Touch[];
     replied_at: string | null; discovery_at: string | null; won_at: string | null;
     notes: string; version: number; created_at: string; updated_at: string;
+    research_domain?: string | null; research_run_id?: string | null; research_evidence?: ResearchEvidence | null;
 };
 export type ImportRow = Pick<Prospect, 'firm_key' | 'source_id' | 'title' | 'rank' | 'fit' | 'outlook' | 'reason' | 'blocker' | 'source' | 'recipient' | 'suggested_channel' | 'suggestions' | 'draft'>;
 export class SalesInputError extends Error {}
