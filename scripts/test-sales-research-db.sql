@@ -1,4 +1,4 @@
--- ISOLATED PREVIEW ONLY. Execute after migrations 100 through 102 as postgres.
+-- ISOLATED PREVIEW ONLY. Execute after migrations 100 through 103 as postgres.
 -- The whole fixture transaction is rolled back; no real prospect, paid call or
 -- message submission occurs. Do not run against the production project.
 begin;
@@ -24,7 +24,7 @@ declare
     );
     rows jsonb;
 begin
-    run_id := public.levelupos_sales_research_claim(owner_a, '2099-01-01', 'preview', 1, 1);
+    run_id := public.levelupos_sales_research_claim(owner_a, '2099-01-01', 'external', 1, 1);
     if run_id is null then raise exception 'Initial claim failed'; end if;
     if public.levelupos_sales_research_claim(owner_a, '2099-01-01', 'preview', 1, 1) is not null then
         raise exception 'Duplicate claim was not blocked';
@@ -43,7 +43,7 @@ begin
         row_template || '{"firm_key":"fixture excess","source_id":"fixture-excess","title":"Fixture Excess","research_domain":"excess.example.com"}'
     );
     result := public.levelupos_sales_research_finish(owner_a,run_id,rows,4,0,0,3,100,100);
-    if result->>'status' <> 'completed' or (result->>'inserted_count')::integer <> 1 or
+    if result->>'mode' <> 'external' or result->>'status' <> 'completed' or (result->>'inserted_count')::integer <> 1 or
         (result->>'duplicate_count')::integer <> 2 then raise exception 'Incorrect cap or dedup result: %', result; end if;
     if not exists (select 1 from public.levelupos_sales_prospects
         where user_id=owner_a and firm_key='fixture old' and stage='opt_out' and notes='Preserve me') then
