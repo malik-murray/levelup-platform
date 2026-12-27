@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
+import { readFinancePreview } from '@/lib/levelupos/finance-agent-server';
 import { readCareerWatch } from '@/lib/levelupos/career-watch-server';
 import type { DashboardPreview, SalesPreview } from '@/lib/levelupos/dashboard-preview';
 
@@ -26,10 +27,12 @@ export async function GET(request: NextRequest) {
             return { newCount: newLeads.count, latest: run.data, leads: newLeads.data ?? [] };
         };
         // One unavailable agent must not hide the other or the rest of the dashboard.
-        const [sales, career] = await Promise.allSettled([readSales(), readCareerWatch(supabase, user.id, 3)]);
+        const [sales, career, finance] = await Promise.allSettled([readSales(), readCareerWatch(supabase, user.id, 3), readFinancePreview(supabase, user.id)]);
         const result: DashboardPreview = {
             sales: sales.status === 'fulfilled' ? sales.value : null,
             career: career.status === 'fulfilled' ? career.value : null,
+            finance: finance.status === 'fulfilled' ? finance.value : null,
+            financeUnavailable: finance.status === 'rejected',
         };
         return json(result);
     } catch { return json({ error: 'Agent previews unavailable.' }, 503); }

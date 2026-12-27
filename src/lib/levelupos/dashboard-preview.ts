@@ -1,3 +1,4 @@
+import type { FinancePreview } from './finance-agent';
 import type { CareerWatch } from './career-watch';
 
 export type SalesPreview = {
@@ -5,4 +6,4 @@ export type SalesPreview = {
     latest: { run_date: string; mode: string; status: string; inserted_count: number; target_count: number; candidate_count: number } | null;
     leads: { title: string; fit: string; rank: number }[];
 };
-export type DashboardPreview = { sales: SalesPreview | null; career: CareerWatch | null };
+export type DashboardPreview = { sales: SalesPreview | null; career: CareerWatch | null; finance: FinancePreview | null; financeUnavailable: boolean };
