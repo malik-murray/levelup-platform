@@ -64,7 +64,10 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
     const active = jobs.some(job => ['queued', 'running'].includes(job.status));
     return <main className="mx-auto max-w-5xl px-5 py-24">
         {preview && <aside className="mb-6 rounded-xl border border-amber-400 bg-amber-100 p-4 text-sm text-amber-950">Local interface preview · Sample data only. Sign-in and model credentials are needed for real agent runs.</aside>}
-        <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
+        <nav className="flex flex-wrap gap-4" aria-label="Command Center navigation">
+            <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
+            {!preview && <Link href="/levelupos/opportunities" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Opportunities →</Link>}
+        </nav>
         <header className="mb-8 mt-6">
             <p className="text-sm font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">Your agent command center</p>
             <h1 className="mt-2 text-4xl font-bold">LevelUpOS</h1>
