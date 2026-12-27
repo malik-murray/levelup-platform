@@ -9,6 +9,7 @@ import { neon } from '@/app/dashboard/neonTheme';
 
 const financeTabs = [
     { href: '/finance', label: 'Home' },
+    { href: '/finance/agent', label: 'AI Agent' },
     { href: '/finance/accounts', label: 'Accounts' },
     { href: '/finance/transactions', label: 'Transactions' },
     { href: '/finance/budget', label: 'Financial Plan' },

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
 import type { DashboardPreview } from '@/lib/levelupos/dashboard-preview';
 import { neon } from '../neonTheme';
 
@@ -34,7 +35,7 @@ export default function AgentPreviewCards() {
         return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
     }, [refresh]);
 
-    const sales = data?.sales, career = data?.career;
+    const sales = data?.sales, career = data?.career, finance = data?.finance;
     const loading = !data && !failed;
     const latest = sales?.latest;
     const digest = career?.latest;
@@ -43,7 +44,7 @@ export default function AgentPreviewCards() {
             <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
             <button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <article className={panel} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Sales Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
@@ -82,6 +83,23 @@ export default function AgentPreviewCards() {
                                 <span className="min-w-0 truncate" title={job.title}>{job.title}</span><span className="shrink-0 text-xs text-amber-200">{job.score === null ? job.ladder : job.score + '/100'}</span>
                             </li>)}
                         </ul>}
+                    </>}
+            </article>
+            <article className={panel} aria-label="Personal finance agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className={heading}>Personal Finance Agent</h3><p className={small}>Weekly · Saturday 8 AM ET</p></div>
+                    <Link href="/finance/agent" className={neon.buttonOutline}>Open finance</Link>
+                </div>
+                {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading finance report…</p> :
+                    failed || data?.financeUnavailable ? <p className="mt-3 text-sm text-amber-200">Finance report unavailable. Refresh to retry.</p> :
+                    !finance ? <p className="mt-3 text-sm text-slate-300">Waiting for the first connected report.</p> : <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                            <div className="min-w-0"><p className={label}>Tracked net worth</p><p className={number + ' break-words'}>{financeMoney(finance.netWorth)}</p><p className={small}>{finance.netWorthAsOf ? 'As of ' + financeDate(finance.netWorthAsOf) : 'Not reported'}</p></div>
+                            <div className="min-w-0"><p className={label}>MTD posted spending</p><p className={number + ' break-words'}>{financeMoney(finance.currentSpending)}</p><p className={small}>{finance.spendingThrough ? 'Through ' + financeDate(finance.spendingThrough) : 'Not reported'}</p></div>
+                        </div>
+                        {finance.priorSpending !== null && <p className="mt-3 text-sm text-slate-100">{financeChangeLabel(finance.currentSpending,finance.priorSpending)}</p>}
+                        <p className={small + ' mt-2'}>Latest report · {financeDate(finance.reportDate)} · {finance.status === 'complete' ? 'Coverage reported complete' : finance.status === 'partial' ? 'Partial coverage' : 'Data unavailable'}</p>
+                        <p className={small + ' mt-1'}>Dated snapshot, not live balances. Open finance for coverage and actions.</p>
                     </>}
             </article>
         </div>
