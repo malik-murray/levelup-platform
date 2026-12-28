@@ -1,15 +1,22 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {Brief,ConversationContext} from './chief';
+import type {MemorySnapshot} from './chief-memory';
 export const CHIEF_CHANGED='levelup-chief-changed';
 export const CHIEF_OPEN='levelup-chief-open';
-export type ChiefPayload={message:string}|{review:string}|{restore:string};
+export type ChiefPayload={message:string;conversation?:boolean;context?:ConversationContext}|{review:string}|{restore:string};
 export function openChief(message?:string){window.dispatchEvent(new CustomEvent(CHIEF_OPEN,{detail:{message}}));}
 export class ChiefRequestError extends Error{constructor(message:string,public readonly status:number){super(message);}}
-export async function sendChief(payload:ChiefPayload,requestId:string):Promise<{reply:string;brief:Brief|null;context?:ConversationContext}>{
+export async function sendChief(payload:ChiefPayload,requestId:string):Promise<{reply:string;brief:Brief|null;context?:ConversationContext;memoryAvailable?:boolean;memoryEnabled?:boolean;memorySaved?:boolean;memoryWarning?:string}>{
  const res=await fetch('/api/levelupos/chief-of-staff',{method:'POST',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,requestId})});
  const data=await res.json();if(!res.ok)throw new ChiefRequestError(data.error??'Chief request failed.',res.status);
  window.dispatchEvent(new Event(CHIEF_CHANGED));return data;
+}
+export async function getChiefMemory():Promise<MemorySnapshot>{
+ const res=await fetch('/api/levelupos/chief-of-staff?memory=1',{cache:'no-store',credentials:'include'});const data=await res.json();if(!res.ok)throw new Error(data.error??'Memory unavailable');return data;
+}
+export async function updateChiefMemory(action:string,enabled?:boolean,noteId?:string):Promise<MemorySnapshot>{
+ const res=await fetch('/api/levelupos/chief-of-staff',{method:'POST',cache:'no-store',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),memoryAction:action,enabled,noteId})});const data=await res.json();if(!res.ok)throw new Error(data.error??'Memory change failed');return data;
 }
 export function useChief(enabled=true){
  const [brief,setBrief]=useState<Brief|null>(null),[error,setError]=useState(''),[actionError,setActionError]=useState(''),[busy,setBusy]=useState(false);

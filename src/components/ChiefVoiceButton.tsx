@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {CHIEF_OPEN,ChiefRequestError,sendChief} from '@/lib/levelupos/chief-client';
-import {help,resolveFollowup,type ConversationContext} from '@/lib/levelupos/chief';
+import {CHIEF_OPEN,ChiefRequestError,sendChief,getChiefMemory,updateChiefMemory} from '@/lib/levelupos/chief-client';
+import {help,type ConversationContext} from '@/lib/levelupos/chief';
+import {riskyCredential,type MemorySnapshot} from '@/lib/levelupos/chief-memory';
 
 type Rec={lang:string;continuous:boolean;interimResults:boolean;onresult:((e:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;onerror:((e:{error:string})=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void;abort:()=>void};
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Rec;webkitSpeechRecognition?:new()=>Rec};
@@ -15,7 +16,20 @@ const stoppedWords=/^(?:stop|pause|end)(?: (?:voice|the conversation|conversatio
 function Conversation(){
  const dialog=useRef<HTMLDialogElement|null>(null),input=useRef<HTMLTextAreaElement|null>(null),rec=useRef<Rec|null>(null),mounted=useRef(true);
  const [message,setMessage]=useState(''),[turns,setTurns]=useState<Turn[]>([]),[error,setError]=useState(''),[phase,setPhase]=useState<Phase>('idle'),[active,setActive]=useState(false),[busy,setBusy]=useState(false),[readAloud,setReadAloud]=useState(true);
- const session=useRef(false),readRef=useRef(true),lock=useRef(false),epoch=useRef(0),dialogEpoch=useRef(0),silence=useRef(0),context=useRef<ConversationContext>({});
+ const session=useRef(false),readRef=useRef(true),lock=useRef(false),epoch=useRef(0),dialogEpoch=useRef(0),silence=useRef(0),context=useRef<ConversationContext|undefined>(undefined);
+ const [memory,setMemory]=useState<MemorySnapshot|null>(null),[memoryOpen,setMemoryOpen]=useState(false),[memoryBusy,setMemoryBusy]=useState(false),[confirmMemory,setConfirmMemory]=useState<string|null>(null),[memoryError,setMemoryError]=useState('');
+ const memoryRevision=useRef(0);
+ function hydrate(snapshot:MemorySnapshot){
+  setMemory(snapshot);
+  if(snapshot.enabled&&snapshot.available){setTurns(snapshot.turns.slice(0,15).reverse().flatMap(t=>[{role:'You' as const,text:t.message},{role:'Chief' as const,text:t.reply??''}]));context.current=snapshot.turns[0]?.context;}
+ }
+ async function loadMemory(restore=false){const rev=++memoryRevision.current;try{const data=await getChiefMemory();if(!mounted.current||memoryRevision.current!==rev||!dialog.current?.open)return;if(restore)hydrate(data);else setMemory(data);setMemoryError(data.available?'':'Memory is temporarily unavailable.');}catch{if(mounted.current&&memoryRevision.current===rev)setMemoryError('Could not load memory.');}}
+ async function controlMemory(action:string,enabled?:boolean,noteId?:string){
+  if(memoryBusy||lock.current)return;setMemoryBusy(true);setMemoryError('');setConfirmMemory(null);const rev=++memoryRevision.current;
+  try{const next=await updateChiefMemory(action,enabled,noteId);if(!mounted.current||!dialog.current?.open||rev!==memoryRevision.current)return;setMemory(next);if(action==='clear_history'||action==='clear_all'||(action==='toggle'&&enabled===false)){setTurns([]);context.current=undefined;}if(!next.available)setMemoryError('Could not verify the new memory state.');}
+  catch(e){if(mounted.current&&rev===memoryRevision.current)setMemoryError(e instanceof Error?e.message:'Unable to update memory.');}finally{if(mounted.current)setMemoryBusy(false);}
+ }
+ function openMemory(){stopVoice();setMemoryOpen(true);setConfirmMemory(null);void loadMemory();}
  const pending=useRef<{text:string;id:string}|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),listenTimeout=useRef<ReturnType<typeof setTimeout>|null>(null),utterance=useRef<SpeechSynthesisUtterance|null>(null),scrollEnd=useRef<HTMLDivElement|null>(null);
  const cancelTimers=useCallback(()=>{if(timer.current!==null)clearTimeout(timer.current);if(listenTimeout.current!==null)clearTimeout(listenTimeout.current);timer.current=null;listenTimeout.current=null;},[]);
  const clearRecognition=useCallback(()=>{if(listenTimeout.current!==null)clearTimeout(listenTimeout.current);listenTimeout.current=null;const r=rec.current;rec.current=null;if(r){r.onresult=null;r.onerror=null;r.onend=null;try{r.abort();}catch{/* already ended */}}},[]);
@@ -46,18 +60,15 @@ function Conversation(){
   const generation=epoch.current,turnDialog=dialogEpoch.current;clearRecognition();clearSpeech();cancelTimers();lock.current=true;setBusy(true);setPhase('thinking');setError('');
   let reply='';let shouldSpeak=true;
   try{
-   const resolved=resolveFollowup(clean,context.current);
-   if('reply' in resolved){reply=resolved.reply;if(resolved.context)context.current=resolved.context;}
-   else{
-    if(!pending.current||pending.current.text!==resolved.message)pending.current={text:resolved.message,id:crypto.randomUUID()};
-    const result=await sendChief({message:resolved.message},pending.current.id);reply=result.reply;pending.current=null;
-    if(dialogEpoch.current===turnDialog)context.current=result.context??{};
-   }
+   ++memoryRevision.current;
+   if(!pending.current||pending.current.text!==clean)pending.current={text:clean,id:crypto.randomUUID()};
+   const result=await sendChief({message:clean,conversation:true,context:context.current},pending.current.id);reply=result.reply;pending.current=null;
+   if(dialogEpoch.current===turnDialog){context.current=result.context??{};if(result.memoryWarning)setMemoryError(result.memoryWarning);if(result.memoryEnabled!==undefined)setMemory(prev=>prev?{...prev,enabled:result.memoryEnabled!,available:result.memoryAvailable??prev.available}:null);}
    if(!mounted.current||dialogEpoch.current!==turnDialog)return;
-   setMessage('');setTurns(t=>[...t,{role:'You' as const,text:clean},{role:'Chief' as const,text:reply}].slice(-30));
+   setMessage('');setTurns(t=>[...t,{role:'You' as const,text:riskyCredential(clean)?'[Sensitive message omitted]':clean},{role:'Chief' as const,text:reply}].slice(-30));
   }catch(e){
    if(!mounted.current||dialogEpoch.current!==turnDialog)return;
-   if(e instanceof ChiefRequestError&&e.status===400){pending.current=null;reply=e.message;setMessage('');setTurns(t=>[...t,{role:'You' as const,text:clean},{role:'Chief' as const,text:reply}].slice(-30));}
+   if(e instanceof ChiefRequestError&&e.status===400){pending.current=null;reply=e.message;setMessage('');setTurns(t=>[...t,{role:'You' as const,text:riskyCredential(clean)?'[Sensitive message omitted]':clean},{role:'Chief' as const,text:reply}].slice(-30));}
    else{shouldSpeak=false;stopVoice(e instanceof Error?e.message:'Unable to reach Chief.');setMessage(clean);}
   }finally{lock.current=false;if(mounted.current)setBusy(false);}
   if(shouldSpeak&&reply&&epoch.current===generation)speak(reply,generation,spoken||session.current);
@@ -90,34 +101,49 @@ function Conversation(){
   }catch{stopVoice('Microphone unavailable. Type your message instead.');}
  }
  function startConversation(){if(lock.current)return;stopVoice();session.current=true;silence.current=0;setActive(true);setError('');listen(true);}
- function show(start=false,prefill?:string){if(prefill){stopVoice();setMessage(prefill);}if(!dialog.current?.open)dialog.current?.showModal();if(start)startConversation();else input.current?.focus();}
+ function show(start=false,prefill?:string){if(prefill){stopVoice();setMessage(prefill);}if(!dialog.current?.open){setTurns([]);context.current=undefined;setMemoryOpen(false);setMemoryError('');setMemory(null);dialog.current?.showModal();void loadMemory(true);}if(start)startConversation();else input.current?.focus();}
  useEffect(()=>{const handler=(event:Event)=>{const detail=(event as CustomEvent<{message?:string}>).detail;show(false,detail?.message);};window.addEventListener(CHIEF_OPEN,handler);return()=>window.removeEventListener(CHIEF_OPEN,handler);});
- function close(){++dialogEpoch.current;stopVoice();context.current={};setMessage('');dialog.current?.close();}
+ function close(){++dialogEpoch.current;++memoryRevision.current;stopVoice();context.current=undefined;setMessage('');setTurns([]);setMemoryOpen(false);setConfirmMemory(null);dialog.current?.close();}
  const voiceStatus=busy?'Chief is thinking…':phase==='listening'?'Listening…':phase==='thinking'?'Chief is thinking…':phase==='speaking'?'Chief is speaking…':phase==='waiting'?'Getting ready to listen…':'Voice or text · No paid AI API';
  return <>
   <button type="button" aria-label="Talk to Chief of Staff" title="Start a hands-free conversation with Chief" onClick={()=>show(true)} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60] flex min-h-14 items-center gap-2 rounded-full border border-amber-300/80 bg-[#ffbc35] px-4 font-bold text-slate-950 shadow-[0_8px_30px_rgba(0,0,0,.4)] hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-white"><Mic className="h-6 w-6"/><span>Chief</span></button>
-  <dialog ref={dialog} aria-labelledby="chief-voice-title" onCancel={event=>{event.preventDefault();close();}} onClose={()=>{stopVoice();context.current={};}} className="fixed inset-0 m-auto max-h-[min(94dvh,760px)] w-[min(96vw,540px)] max-w-none overflow-hidden rounded-3xl border border-amber-500/50 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/80 dark:bg-[#0d1421] dark:text-white">
+  <dialog ref={dialog} aria-labelledby="chief-voice-title" onCancel={event=>{event.preventDefault();close();}} onClose={()=>{stopVoice();context.current=undefined;}} className="fixed inset-0 m-auto max-h-[min(94dvh,760px)] w-[min(96vw,540px)] max-w-none overflow-hidden rounded-3xl border border-amber-500/50 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/80 dark:bg-[#0d1421] dark:text-white">
    <div className="flex max-h-[min(94dvh,760px)] min-h-0 flex-col">
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-500/20 p-4">
      <div className="flex items-center gap-3"><span className={'rounded-2xl bg-amber-400 p-3 text-slate-950 '+(phase==='listening'?'ring-4 ring-amber-500/30':'')}><Mic/></span><div><h2 id="chief-voice-title" className="text-lg font-bold">Chief of Staff</h2><p role="status" className="text-xs text-slate-500 dark:text-slate-300">{voiceStatus}</p></div></div>
      <button type="button" aria-label="Close Chief of Staff" className={controls} onClick={close}>✕</button>
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+     {memoryOpen?<section aria-label="Chief memory settings" className="space-y-3 text-sm">
+      <div className="flex items-center justify-between gap-2"><h3 className="font-bold">Memory</h3><button type="button" className={controls} onClick={()=>{setMemoryOpen(false);setConfirmMemory(null);}}>Back to conversation</button></div>
+      <p className="text-xs opacity-75">Private to your account and synced across devices. Chief keeps the latest 100 saved exchanges and up to 50 notes. Audio is not stored. Pausing memory stops new saving and recall; existing notes remain until you delete them.</p>
+      {memoryError&&<p role="alert" className="text-amber-600 dark:text-amber-200">{memoryError}</p>}
+      {!memory?<p>Loading memory…</p>:!memory.available?<p>Memory is unavailable; try again later.</p>:<>
+       <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-500/30 p-3"><span><strong>Remember conversations</strong><span className="block text-xs opacity-75">{memory.enabled?'Memory is on':'Memory is paused'}</span></span><input aria-label="Remember conversations" type="checkbox" checked={memory.enabled} disabled={memoryBusy} onChange={e=>void controlMemory('toggle',e.target.checked)}/></label>
+       <h4 className="font-semibold">Saved notes ({memory.notes.length}/50)</h4>
+       {!memory.notes.length?<p className="text-xs opacity-75">Say “Remember that…” to add a lasting note.</p>:<ul className="divide-y divide-slate-500/20">{memory.notes.map(n=><li key={n.id} className="flex items-start gap-2 py-2"><p className="min-w-0 flex-1 break-words">{n.message}</p><button type="button" disabled={memoryBusy} className="min-h-10 text-xs underline" onClick={()=>setConfirmMemory('note:'+n.id)}>Forget</button></li>)}</ul>}
+       <h4 className="font-semibold">Conversation history ({memory.turns.length}/100)</h4><p className="text-xs opacity-75">The recent exchanges reopen in chat. Ask Chief what you discussed about a topic.</p>
+       {memory.turns.length>0&&<button type="button" disabled={memoryBusy} className={controls} onClick={()=>setConfirmMemory('clear_history')}>Clear conversation history</button>}
+       <button type="button" disabled={memoryBusy} className={controls+' block text-rose-600 dark:text-rose-300'} onClick={()=>setConfirmMemory('clear_all')}>Clear all Chief memory</button>
+       {confirmMemory&&<div role="alert" className="space-y-2 rounded-xl border border-rose-500/50 p-3"><p>{confirmMemory.startsWith('note:')?'Forget this saved note?':confirmMemory==='clear_history'?'Permanently delete your saved Chief conversation history?':'Permanently delete your saved Chief notes and conversation history?'} Your separate tasks and agent records will not be deleted.</p><div className="flex gap-2"><button type="button" className={controls+' bg-rose-600 text-white'} disabled={memoryBusy} onClick={()=>void controlMemory(confirmMemory.startsWith('note:')?'forget_note':confirmMemory,undefined,confirmMemory.startsWith('note:')?confirmMemory.slice(5):undefined)}>Confirm deletion</button><button type="button" className={controls} onClick={()=>setConfirmMemory(null)}>Cancel</button></div></div>}
+      </>}
+     </section>:<>
      {!turns.length&&<div className="space-y-2"><p className="text-sm">Ask about your day, add or complete tasks, give an agent instructions, or queue research.</p><div className="flex flex-wrap gap-2">{['Brief me','What are my deadlines?','Agent status'].map(q=><button key={q} type="button" className={controls} disabled={busy||active||phase==='listening'} onClick={()=>void send(q)}>{q}</button>)}</div><p className="text-xs text-slate-500 dark:text-slate-400">Try “Remind me to review my resume.” Then say “tomorrow.”</p></div>}
      <div role="log" aria-live="polite" className="space-y-2">{turns.map((t,i)=><article key={i} className={'break-words rounded-2xl p-3 text-sm whitespace-pre-wrap '+(t.role==='You'?'ml-8 bg-amber-400/20':'mr-8 bg-slate-500/10')}><p className="mb-1 text-xs font-semibold">{t.role}</p>{t.text}</article>)}</div>
      {error&&<p role="alert" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">{error}</p>}
-     <div ref={scrollEnd}/>
+     {memoryError&&<p className="text-xs text-amber-600 dark:text-amber-200">{memoryError}</p>}
+     <div ref={scrollEnd}/></>}
     </div>
-    <form onSubmit={e=>{e.preventDefault();void send(message,true);}} className="shrink-0 space-y-2 border-t border-slate-500/20 p-4">
+    {!memoryOpen&&<form onSubmit={e=>{e.preventDefault();void send(message,true);}} className="shrink-0 space-y-2 border-t border-slate-500/20 p-4">
      {active?<div className="flex flex-col gap-2"><div className="rounded-xl bg-amber-500/10 p-3 text-xs"><strong>Hands-free conversation</strong><p>Chief listens again after each reply. Voice messages send automatically. Say “stop conversation” to end.</p></div><button type="button" onClick={()=>stopVoice()} className="min-h-12 rounded-xl bg-slate-800 px-4 font-bold text-white dark:bg-slate-200 dark:text-slate-900">End voice session</button></div>:<>
      <label htmlFor="chief-voice-input" className="sr-only">Your message to Chief</label>
      <textarea ref={input} id="chief-voice-input" value={message} onChange={e=>setMessage(e.target.value)} maxLength={1500} rows={2} placeholder="Tell Chief what to do…" className="min-h-16 w-full resize-y rounded-xl border border-slate-500/40 bg-transparent p-3 text-base" />
      <div className="flex items-center gap-2"><button type="button" disabled={busy} onClick={phase==='listening'?()=>stopVoice():startConversation} className={controls+' flex flex-1 items-center justify-center gap-2 bg-amber-400 text-slate-950'}><Mic/>{phase==='listening'?'Stop listening':'Start conversation'}</button><button type="submit" disabled={busy||phase==='listening'||!message.trim()} className="min-h-11 rounded-xl border border-amber-500/40 px-4 font-bold disabled:opacity-40">Send</button></div>
      <div className="flex items-center gap-2 text-xs"><button type="button" disabled={busy||phase==='listening'} className="underline disabled:opacity-40" onClick={()=>{stopVoice();listen(false);}}>Dictate then review</button><span className="opacity-60">No automatic send</span></div></>}
      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs"><label className="flex min-h-8 items-center gap-2"><input type="checkbox" checked={readAloud} onChange={e=>{readRef.current=e.target.checked;setReadAloud(e.target.checked);if(!e.target.checked&&utterance.current){clearSpeech();if(timer.current!==null)clearTimeout(timer.current);timer.current=null;if(session.current)resume(epoch.current);else setPhase('idle');}}}/> Speak replies</label></div>
-     <div className="flex flex-wrap justify-between gap-2 text-xs"><button type="button" className="underline" onClick={()=>setTurns(t=>[...t,{role:'Chief',text:help}])}>Command help</button><Link href="/levelupos/chief-of-staff" onClick={close} className="underline">Open daily plan</Link></div>
-     <p className="text-[11px] text-slate-500 dark:text-slate-400">Speech uses your browser’s speech service; no paid AI API. Hands-free sends recognized speech immediately. Stop before discussing sensitive information. Browser support varies.</p>
-    </form>
+     <div className="flex flex-wrap justify-between gap-2 text-xs"><button type="button" disabled={busy} className="underline" onClick={openMemory}>Memory{memory?.available?(memory.enabled?' · On':' · Paused'):''}</button><button type="button" className="underline" onClick={()=>setTurns(t=>[...t,{role:'Chief',text:help}])}>Command help</button><Link href="/levelupos/chief-of-staff" onClick={close} className="underline">Open daily plan</Link></div>
+     <p className="text-[11px] text-slate-500 dark:text-slate-400">Hands-free sends recognized speech immediately. Memory saves recent text while on, not audio. Avoid credentials. Browser speech support varies; no paid AI API.</p>
+    </form>}
    </div>
   </dialog>
  </>;
