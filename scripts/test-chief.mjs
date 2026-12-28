@@ -18,3 +18,21 @@ const {readChief}=await import('../src/lib/levelupos/chief-server.ts');
 function fake(tables){return {from(table){let single=false;const c={select(){return c},eq(){return c},not(){return c},gte(){return c},order(){return c},limit(){return c},maybeSingle(){single=true;return c},then(resolve,reject){const t=tables[table];return Promise.resolve(t===undefined?{error:{code:'missing'},data:null,count:null}:{error:null,data:single?t[0]??null:t,count:t.length}).then(resolve,reject)}};return c}}}
 test('all six failures are isolated, own tasks remain visible',async()=>{const b=await readChief(fake({levelupos_chief_tasks:[task],levelupos_chief_focus:[],levelupos_chief_reviews:[]}), 'test',new Date('2026-12-28T02:00:00Z'));assert.equal(b.agents.length,6);assert.ok(b.agents.every(a=>a.status==='unavailable'));assert.equal(b.storageReady,true);assert.equal(b.priorities[0].id,'task:1');});
 test('all six read adapters return no fake records',async()=>{const b=await readChief(fake({levelupos_sales_prospects:[],levelupos_sales_research_runs:[],career_digests:[],career_opportunities:[],levelupos_finance_reports:[],levelupos_funding_opportunities:[],levelupos_funding_runs:[],levelupos_contract_opportunities:[],levelupos_contract_runs:[],levelupos_market_reports:[],market_watchlist:[],levelupos_chief_tasks:[],levelupos_chief_focus:[],levelupos_chief_reviews:[],levelupos_agent_questions:[]}), 'test',new Date('2026-12-28T02:00:00Z'));assert.equal(b.agents.length,6);assert.ok(b.agents.every(a=>a.status==='waiting'));assert.equal(b.priorities.length,0);assert.equal(b.pending,0);});
+const {resolveFollowup}=await import('../src/lib/levelupos/chief.ts');
+test('explicit task context resolves spoken follow-ups without guessing titles',()=>{
+ const c={taskId:'exact-task-id',awaitingDeadline:true};
+ assert.deepEqual(resolveFollowup('Tomorrow.',c,day),{message:'Move task: exact-task-id to 2026-12-28'});
+ assert.deepEqual(resolveFollowup('Make it high priority.',c,day),{message:'Prioritize task: exact-task-id'});
+ assert.deepEqual(resolveFollowup('Move it to Friday',c,day),{message:'Move task: exact-task-id to Friday'});
+ assert.deepEqual(resolveFollowup('Mark it done',c,day),{message:'Complete task: exact-task-id'});
+ assert.deepEqual(resolveFollowup('Reopen it',c,day),{message:'Reopen task: exact-task-id'});
+ assert.ok('reply' in resolveFollowup('Mark it done',{},day));
+ assert.deepEqual(resolveFollowup('Tomorrow',{},day),{message:'Tomorrow'});
+ assert.equal(resolveFollowup('No deadline',c,day).context.taskId,'exact-task-id');
+});
+test('agent follow-ups require an explicitly selected agent',()=>{
+ assert.deepEqual(resolveFollowup('What about career?',{},day),{message:'Show career'});
+ assert.deepEqual(resolveFollowup('Ask them to find new jobs',{agent:'career'},day),{message:'Ask career: find new jobs'});
+ assert.ok('reply' in resolveFollowup('Tell them to research',{},day));
+ assert.ok('reply' in resolveFollowup('Thank you',{},day));
+});

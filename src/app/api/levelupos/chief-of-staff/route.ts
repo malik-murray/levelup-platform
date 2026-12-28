@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { readChief, taskFields } from '@/lib/levelupos/chief-server';
-import { matchTask, parseCommand, replyFor, scopeLabel, type Command, type Task } from '@/lib/levelupos/chief';
+import { matchTask, parseCommand, replyFor, scopeLabel, type Command, type Task, type ConversationContext } from '@/lib/levelupos/chief';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export const maxDuration=30;
@@ -42,9 +42,9 @@ export async function POST(request:NextRequest){
    else if(typeof input.message==='string')command=parseCommand(input.message,brief.day);
    else return json({error:'Enter a message.'},400);
   }catch(e){return json({error:e instanceof Error?e.message:'Unsupported command.'},400);}
-  if(['brief','deadlines','status','agent','help'].includes(command.kind))return json({reply:replyFor(command,brief),brief});
+  if(['brief','deadlines','status','agent','help'].includes(command.kind))return json({reply:replyFor(command,brief),brief,context:command.kind==='agent'?{agent:command.scope}: {}});
   if(!brief.storageReady)return json({error:'Planning storage unavailable or incomplete. No changes made.'},503);
-  let reply='';
+  let reply='';let context:ConversationContext={};
   switch(command.kind){
    case 'add':{
     const fields={user_id:userId,id:input.requestId,title:command.title,scope:command.scope,due_date:command.due,priority:command.priority};
@@ -53,13 +53,15 @@ export async function POST(request:NextRequest){
      const prior=await db.from('levelupos_chief_tasks').select(taskFields).eq('user_id',userId).eq('id',input.requestId).maybeSingle();
      if(result.error.code!=='23505'||!prior.data||prior.data.title!==fields.title||prior.data.scope!==fields.scope||prior.data.due_date!==fields.due_date||prior.data.priority!==fields.priority)return json({error:'Task could not be saved. Refresh and retry.'},409);
     }
-    reply='Saved '+command.title+(command.due?' · due '+command.due:'')+'.';break;
+    context={taskId:input.requestId,awaitingDeadline:!command.due};
+    reply='Saved '+command.title+(command.due?' · due '+command.due:'')+'.'+(!command.due?' When should it be due? Say a day, or say no deadline.':'');break;
    }
    case 'complete':case 'reopen':case 'prioritize':case 'move':{
     let task:Task;try{task=matchTask(brief.tasks,command.target);}catch(e){return json({error:e instanceof Error?e.message:'Task not found.'},400);}
     const patch=command.kind==='complete'?{completed:true}:command.kind==='reopen'?{completed:false}:command.kind==='prioritize'?{priority:'high'}:{due_date:'due' in command?command.due:null};
     const result=await db.from('levelupos_chief_tasks').update({...patch,version:task.version+1}).eq('user_id',userId).eq('id',task.id).eq('version',task.version).select('id').maybeSingle();
     if(result.error||!result.data)return json({error:'Task changed or could not be saved. Refresh and retry.'},409);
+    context={taskId:task.id};
     reply=(command.kind==='complete'?'Completed':command.kind==='reopen'?'Reopened':command.kind==='prioritize'?'Prioritized':'Rescheduled')+': '+task.title+(command.kind==='move'?' to '+command.due:'')+'.';break;
    }
    case 'focus':{
@@ -71,6 +73,7 @@ export async function POST(request:NextRequest){
      if(inserted.error&&inserted.error.code!=='23505')return json({error:'Focus could not be saved.'},503);
      if(inserted.error){const retry=await db.from('levelupos_chief_focus').update({scope:command.scope}).eq('user_id',userId).eq('day',brief.day).select('day').maybeSingle();if(retry.error||!retry.data)return json({error:'Focus changed; retry.'},409);}
     }
+    if(command.scope)context={agent:command.scope};
     reply=command.scope?'Today’s focus is '+scopeLabel(command.scope)+'. Urgent deadlines still take precedence.':'Daily focus cleared.';break;
    }
    case 'review':case 'restore':{
@@ -88,6 +91,7 @@ export async function POST(request:NextRequest){
     const prior=current.data?.notes??'',already=prior===note||prior.split('\n\n').includes(note)||prior.endsWith('\n\n'+note),notes=already?prior:prior?prior+'\n\n'+note:note;
     if(notes.length>4000)return json({error:'Context would exceed 4,000 characters. Edit Agent Context first.'},400);
     if(!already){const values={notes,origin:'user',updated_at:new Date().toISOString()};const r=current.data?await db.from('levelupos_agent_context').update(values).eq('user_id',userId).eq('scope',command.scope).eq('updated_at',current.data.updated_at).select('scope').maybeSingle():await db.from('levelupos_agent_context').insert({user_id:userId,scope:command.scope,enabled:true,...values}).select('scope').maybeSingle();if(r.error||!r.data)return json({error:'Context changed; refresh and retry.'},409);}
+    context={agent:command.scope};
     reply='Saved your instruction in '+scopeLabel(command.scope)+' Agent Context.'+(current.data?.enabled===false?' Context is disabled; enable it before the next run.':' The next scheduled run can use it.');break;
    }
    case 'ask':{
@@ -103,11 +107,12 @@ export async function POST(request:NextRequest){
       if(r.error.code!=='23505'||!retry.data||retry.data.scope!==command.scope||retry.data.question!==question)return json({error:'Question could not be queued.'},503);
      }
     }
+    context={agent:command.scope};
     reply='Queued for '+scopeLabel(command.scope)+' to research during the next scheduled sweep. The answer will appear in your inbox; it has not run yet.';break;
    }
    default:return json({error:'Unsupported command.'},400);
   }
   let next=null;try{next=await readChief(db,userId);}catch{/* mutation committed; read can retry */}
-  return json({reply,brief:next});
+  return json({reply,brief:next,context});
  }catch{return json({error:'Request unavailable. Refresh to check saved changes before retrying.'},503);}
 }
