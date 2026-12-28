@@ -7,6 +7,7 @@ import { SCOPE_LABELS, type AgentScope } from '@/lib/levelupos/agent-context';
 import { sourceUrl } from '@/lib/levelupos/market-agent';
 import { useUpdates, type Reply } from './updates';
 import './inbox.css';
+import PushControl from './PushControl';
 
 export type Question = Reply & {
   question: string;
@@ -122,11 +123,7 @@ export default function Inbox({
         .includes(search.trim().toLowerCase()),
   );
   useEffect(() => {
-    if (
-      feed?.replies?.some(
-        (r) => r.answered_at && !questions.some((q) => q.id === r.id && q.answered_at === r.answered_at),
-      )
-    )
+    if (feed?.replies?.some((r) => !questions.some((q) => q.id === r.id && q.answered_at === r.answered_at)))
       if (lastRefresh.current !== feed) {
         lastRefresh.current = feed;
         router.refresh();
@@ -166,7 +163,7 @@ export default function Inbox({
           Some updates are unavailable. <button onClick={() => location.reload()}>Retry</button>
         </p>
       )}
-      {temporary && <p role="status">Notification settings last until reload on this device.</p>}
+      {temporary && <p role="status">Sync unavailable. Check your connection and retry.</p>}
       <div className={'mailbox ' + (selected ? 'reading' : '')}>
         <section className="directory" aria-label="Conversations">
           <div className="filters">
@@ -217,9 +214,7 @@ export default function Inbox({
             ))}
             {!visible.length && <p>{search ? 'No matches' : 'All caught up'}</p>}
           </div>
-          <footer>
-            {questions.length === 50 ? 'Latest 50 questions · ' : ''}Badges and mutes apply on this device.
-          </footer>
+          <PushControl owner={owner} />
         </section>
         {selected && current ? (
           <section className="thread" aria-label={SCOPE_LABELS[selected]}>

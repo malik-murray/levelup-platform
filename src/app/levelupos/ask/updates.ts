@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AGENT_SCOPES, type AgentScope } from '@/lib/levelupos/agent-context';
 import type { DashboardPreview } from '@/lib/levelupos/dashboard-preview';
 
@@ -34,9 +34,20 @@ export function reports(d: DashboardPreview | null) {
   };
 }
 type Preferences = { seen: string[]; muted: AgentScope[] };
-const empty: Preferences = { seen: [], muted: [] };
+export async function notificationRequest(owner: string, options: Record<string, unknown>) {
+  const response = await fetch('/api/levelupos/notifications', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ owner, ...options }),
+    cache: 'no-store',
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.message || 'Could not update notifications. Retry.');
+  return data;
+}
 export function useUpdates(owner: string, initial: Reply[] = []) {
-  const key = 'levelup:notifications:' + owner;
+  const generation = useRef(0);
+  const pending = useRef(0);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,17 +55,23 @@ export function useUpdates(owner: string, initial: Reply[] = []) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!owner) return;
-    function read() {
+    let stopped = false;
+    async function sync() {
+      if (document.hidden || pending.current) return;
+      const version = ++generation.current;
       try {
-        const value = JSON.parse(localStorage.getItem(key) ?? 'null');
-        setPrefs(Array.isArray(value?.seen) && Array.isArray(value?.muted) ? value : empty);
+        const data: Preferences = await notificationRequest(owner, { action: 'state' });
+        if (stopped || version !== generation.current) return;
+        setPrefs(data);
+        setTemporary(false);
       } catch {
-        setPrefs(empty);
-        setTemporary(true);
+        if (!stopped) setTemporary(true);
       }
     }
-    read();
-    window.addEventListener('storage', read);
+    void sync();
+    const poll = setInterval(sync, 15000);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
     const controller = new AbortController();
     let busy = false;
     async function load() {
@@ -83,19 +100,28 @@ export function useUpdates(owner: string, initial: Reply[] = []) {
       controller.abort();
       clearInterval(timer);
       window.removeEventListener('focus', load);
-      window.removeEventListener('storage', read);
+      stopped = true;
+      clearInterval(poll);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
     };
-  }, [owner, key, revision]);
+  }, [owner, revision]);
+  const writes = useRef(Promise.resolve());
   const save = useCallback(
-    (next: Preferences) => {
-      setPrefs(next);
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        setTemporary(true);
-      }
+    (change: Record<string, unknown>) => {
+      generation.current++;
+      pending.current++;
+      writes.current = writes.current.then(async () => {
+        try {
+          await notificationRequest(owner, { action: 'change', ...change });
+        } catch {
+          setTemporary(true);
+        } finally {
+          pending.current--;
+        }
+      });
     },
-    [key],
+    [owner],
   );
   const latest = reports(feed);
   const replies = feed?.replies ?? initial;
@@ -108,17 +134,17 @@ export function useUpdates(owner: string, initial: Reply[] = []) {
   });
   const mark = useCallback(
     (ids: string[]) => {
-      if (prefs && ids.length)
-        save({ ...prefs, seen: Array.from(new Set([...ids, ...prefs.seen])).slice(0, 500) });
+      if (!ids.length) return;
+      setPrefs((p) => (p ? { ...p, seen: Array.from(new Set([...ids, ...p.seen])).slice(0, 500) } : p));
+      save({ ids });
     },
-    [prefs, save],
+    [save],
   );
   function mute(scope: AgentScope) {
-    if (prefs)
-      save({
-        ...prefs,
-        muted: prefs.muted.includes(scope) ? prefs.muted.filter((s) => s !== scope) : [...prefs.muted, scope],
-      });
+    if (!prefs) return;
+    const silence = !prefs.muted.includes(scope);
+    setPrefs({ ...prefs, muted: silence ? [...prefs.muted, scope] : prefs.muted.filter((s) => s !== scope) });
+    save({ agent: scope, silence });
   }
   const count = threads.reduce((n, t) => n + (t.muted ? 0 : t.unread.length), 0);
   return { threads, mark, mute, count, failed, temporary, feed, refresh: () => setRevision((n) => n + 1) };

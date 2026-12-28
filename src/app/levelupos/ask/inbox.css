@@ -287,3 +287,7 @@
     }
   }
 }
+.lu-inbox .push-controls {display:flex;justify-content:space-between;border-top:1px solid var(--line)}
+.lu-inbox .push-controls button:disabled {opacity:.6}
+.lu-inbox .directory {overflow:auto}
+@media(max-height:490px){.lu-inbox .people{flex:none}.lu-inbox .thread{overflow:auto}.lu-inbox .history{min-height:80px}}
