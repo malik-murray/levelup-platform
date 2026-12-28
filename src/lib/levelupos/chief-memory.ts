@@ -1,4 +1,4 @@
-import {normalizePriorityFlow} from './chief-priorities';
+import {normalizePriorityFlow,normalizePriorityReceipt} from './chief-priorities';
 import {AGENT_SCOPES,type AgentScope} from './agent-context';
 import {easternDay,parseCommand,resolveFollowup,scopeLabel,type Brief,type Command,type ConversationContext} from './chief';
 export type MemoryRow={id:string;kind:'turn'|'note';message:string;reply:string|null;context:ConversationContext;created_at:string};
@@ -9,7 +9,7 @@ export function normalizeContext(value:unknown):ConversationContext{
  if(!value||typeof value!=='object')return {};const v=value as Record<string,unknown>,c:ConversationContext={};
  if(typeof v.taskId==='string'&&uuid.test(v.taskId)){c.taskId=v.taskId;if(v.awaitingDeadline===true)c.awaitingDeadline=true;}
  if(typeof v.agent==='string'&&(AGENT_SCOPES as readonly string[]).includes(v.agent))c.agent=v.agent as AgentScope;
- const flow=normalizePriorityFlow(v.priorityFlow);if(flow)c.priorityFlow=flow;
+ const flow=normalizePriorityFlow(v.priorityFlow);if(flow)c.priorityFlow=flow;else{const receipt=normalizePriorityReceipt(v.priorityReceipt);if(receipt)c.priorityReceipt=receipt;}
  return c;
 }
 export function riskyCredential(value:string){return /\b(?:password|passcode|pin|api key|secret key|recovery code|private key|social security number|ssn|credit card number|routing number|bank account number)\s*(?:is|:|=)\s*\S/i.test(value)||/\b\d{3}-\d{2}-\d{4}\b/.test(value)||/\b(?:sk-[A-Za-z0-9_-]{16,}|\d{13,19})\b/.test(value);}

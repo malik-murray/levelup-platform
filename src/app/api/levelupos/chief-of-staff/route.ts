@@ -1,4 +1,4 @@
-import {priorityConversation} from '@/lib/levelupos/chief-priorities';
+import {priorityConversation,isPriorityConfirmation} from '@/lib/levelupos/chief-priorities';
 import {chiefCalendar} from '@/lib/levelupos/calendar-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
@@ -52,8 +52,8 @@ export async function POST(request:NextRequest){
    if(conversation&&keep&&memory.enabled)saved=await saveTurn(db,userId,input.requestId as string,raw,reply,context).catch(()=>false);
    return json({reply,brief,context,...(conversation?{memoryEnabled:memory.enabled,memoryAvailable:memory.available,memorySaved:saved,memoryWarning:keep&&memory.enabled&&!saved?'The action may have succeeded, but this exchange could not be saved to memory.':!memory.available?'Saved memory is unavailable right now.':undefined}:{})});
   };
-  if(conversation){const intent=memoryIntent(raw);if(intent){const reply=intent.kind==='remember'?await saveNote(db,userId,input.requestId as string,intent.note,memory):memoryReply(intent,memory);return finish(reply,null,currentContext,false);}}
-  if(conversation){const calendarReply=await chiefCalendar(db,userId,raw,input.requestId as string);if(calendarReply!==null)return finish(calendarReply,null,{},false);}
+  if(conversation){const intent=currentContext.priorityFlow&&(isPriorityConfirmation(raw)||/^(?:clear (?:the |my )?draft|delete (?!.*\b(?:memory|history|conversation|note)\b).+)[.!?]*$/i.test(raw))?null:memoryIntent(raw);if(intent){const reply=intent.kind==='remember'?await saveNote(db,userId,input.requestId as string,intent.note,memory):memoryReply(intent,memory);return finish(reply,null,currentContext,false);}}
+  if(conversation){const calendarReply=await chiefCalendar(db,userId,raw,input.requestId as string);if(calendarReply!==null)return finish(calendarReply,null,currentContext,false);}
   const brief=await readChief(db,userId);
   if(conversation){
    const guided=priorityConversation(raw,currentContext,brief);
@@ -63,7 +63,7 @@ export async function POST(request:NextRequest){
     const result=await db.rpc('levelupos_chief_save_priorities',{p_request:input.requestId,p_items:guided.save});
     if(result.error)return finish('I couldn’t save your priority list. Nothing was changed. Say “save them” to retry.',brief,currentContext);
     let next=null;try{next=await readChief(db,userId);}catch{}
-    return finish('Done. I marked '+guided.save.length+' priorit'+(guided.save.length===1?'y':'ies')+' high and updated your daily plan. Anything else you want to add or change?',next,{});
+    return finish('Done. I marked '+guided.save.length+' priorit'+(guided.save.length===1?'y':'ies')+' high and updated your daily plan: '+guided.save.map(i=>i.title).join('; ')+'. They’re under Daily Plan → Tasks. Anything else you want to add or change?',next,{priorityReceipt:guided.save.map(i=>i.title)});
    }
   }
   let command:Command;
