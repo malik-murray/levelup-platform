@@ -1,10 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {startOauth,verifyState,connect,sendApproved,type Config} from '../src/lib/levelupos/gmail-server';
+import {startOauth,verifyState,connect,sendApproved,validCallback,type Config} from '../src/lib/levelupos/gmail-server';
 import {gmailScopes,seal} from '../src/lib/levelupos/gmail-domain';
 import type {SupabaseClient} from '@supabase/supabase-js';
 const c:Config={owner:'00000000-0000-4000-8000-000000000001',email:'business@example.test',clientId:'fixture-client',secret:'fixture-secret',redirect:'http://localhost/api/levelupos/gmail/callback',key:randomBytes(32)};
+test('both intentional callback routes accepted; arbitrary paths, credentials and insecure production rejected',()=>{
+ for(const path of ['/api/levelupos/gmail/callback','/api/integrations/google/callback']){
+  const redirect='https://app.example.test'+path;
+  assert(validCallback(redirect));assert(validCallback('http://localhost:3000'+path));
+  assert.equal(new URL(startOauth({...c,redirect},c.owner).url).searchParams.get('redirect_uri'),redirect);
+  assert(!validCallback(redirect+'?unexpected=1'));assert(!validCallback(redirect+'#fragment'));
+  assert(!validCallback('http://app.example.test'+path));assert(!validCallback('https://user:pass@app.example.test'+path));
+ }
+ assert(!validCallback('https://app.example.test/api/unknown'));
+});
 test('OAuth state and PKCE are bound to signed-in owner and expiry, expected mailbox',()=>{
  const {url,cookie}=startOauth(c,c.owner),u=new URL(url);const state=u.searchParams.get('state')!;
  assert.equal(u.origin,'https://accounts.google.com');assert.equal(u.searchParams.get('login_hint'),c.email);assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert(verifyState(c,c.owner,cookie,state));assert.throws(()=>verifyState(c,'wrong',cookie,state));assert.throws(()=>verifyState(c,c.owner,cookie,'wrong'));

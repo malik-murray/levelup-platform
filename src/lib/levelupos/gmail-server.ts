@@ -3,13 +3,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { changesFor, type Prospect } from './sales';
 import { gmailScopes, seal, unseal, proof, rawMail, singleAddress, replyCandidate, header, plainText, sender, type GmailMessage } from './gmail-domain';
 export const COOKIE='levelupos_gmail_state';
+export const CALLBACK_PATHS=['/api/levelupos/gmail/callback','/api/integrations/google/callback'] as const;
+export function validCallback(redirect:string){
+ try{const u=new URL(redirect);return CALLBACK_PATHS.some(path=>path===u.pathname)&&!u.search&&!u.hash&&!u.username&&!u.password&&(u.protocol==='https:'||(u.protocol==='http:'&&u.hostname==='localhost'));}catch{return false;}
+}
 export const CONNECTION='levelupos_gmail_connections', DELIVERIES='levelupos_gmail_deliveries';
 export type Config={owner:string;email:string;clientId:string;secret:string;redirect:string;key:Buffer};
 export function config():Config|null{
  const {LEVELUPOS_GMAIL_OWNER_ID:owner,LEVELUPOS_GMAIL_EMAIL:email,LEVELUPOS_GMAIL_CLIENT_ID:clientId,LEVELUPOS_GMAIL_CLIENT_SECRET:secret,LEVELUPOS_GMAIL_REDIRECT_URI:redirect,LEVELUPOS_GMAIL_ENCRYPTION_KEY:key}=process.env;
  if(!owner||!email||!clientId||!secret||!redirect||!key||!singleAddress(email))return null;
  const bytes=Buffer.from(key,'base64');if(bytes.length!==32)return null;
- try{const u=new URL(redirect);if(u.pathname!=='/api/levelupos/gmail/callback'||u.search||u.hash||u.username||u.password||u.protocol!=='https:'&&!(u.protocol==='http:'&&u.hostname==='localhost'))return null;}catch{return null;}
+ if(!validCallback(redirect))return null;
  return {owner,email:email.toLowerCase(),clientId,secret,redirect,key:bytes};
 }
 export class GmailError extends Error{constructor(message:string,public status=400){super(message);}}

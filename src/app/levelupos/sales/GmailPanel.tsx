@@ -17,6 +17,14 @@ export function useGmail(){
 }
 export function GmailPanel({status,error,refresh}:{status:MailStatus|null;error:string;refresh:()=>Promise<void>}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ useEffect(()=>{
+  const url=new URL(window.location.href),result=url.searchParams.get('gmail');
+  if(result==='connected'||result==='error'){
+   // Avoid displaying or retaining any authorization code, state or provider response.
+   setMessage(result==='connected'?'Business Gmail connected.':'Google connection could not be completed. Confirm the business account, both Gmail permissions, and the registered callback URL, then try again.');
+   url.searchParams.delete('gmail');window.history.replaceState(window.history.state,'',url.toString());
+  }
+ },[]);
  async function action(kind:'connect'|'disconnect'){
   setBusy(true);setMessage('');
   try{if(kind==='connect'){const r=await call<{url:string}>(route+'/authorize',{});window.location.assign(r.url);}
@@ -28,7 +36,7 @@ export function GmailPanel({status,error,refresh}:{status:MailStatus|null;error:
    <div className="min-w-0"><h2 className="font-semibold">Business Gmail</h2>
     <p className="mt-1 break-words text-sm">{!status?(error?'Gmail connection unavailable':'Checking connection…'):!status.configured?'Google OAuth setup required':status.connected?'Connected · '+status.email:'Not connected · '+status.email}</p>
    </div>
-   {status?.configured&&<button type="button" className={status.connected?button:primary} disabled={busy} onClick={()=>void action(status.connected?'disconnect':'connect')}>{status.connected?'Disconnect Gmail':'Connect Gmail'}</button>}
+   {status?.configured&&<div className="flex flex-wrap gap-2">{status.connected&&<button type="button" className={button} disabled={busy} onClick={()=>void action('connect')}>Reconnect Gmail</button>}<button type="button" className={status.connected?button:primary} disabled={busy} onClick={()=>void action(status.connected?'disconnect':'connect')}>{status.connected?'Disconnect Gmail':'Connect Gmail'}</button></div>}
   </div>
   {status?.connected&&<p className="mt-2 text-xs opacity-75">Send only individually approved emails. Maximum 20 send attempts per rolling 24 hours. Replies are checked in tracked conversations.</p>}
   {!!status?.review&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{status.review} delivery attempt(s) require manual reconciliation. Do not resend until checked in Gmail.</p>}

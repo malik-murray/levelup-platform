@@ -3,8 +3,8 @@ The Sales workspace within Business Command Center has an owner-only Gmail conne
 
 ## Configuration (preview first)
 Enable Gmail API in a Google Cloud project controlled by the business. Prefer an Internal Google Workspace OAuth consent screen, if the business mailbox belongs to that Workspace organization. The Gmail send scope is sensitive and Gmail readonly is restricted. If using an external/testing project, verify Google policy; refresh tokens for external testing apps may expire after 7 days, and external production use of restricted scopes may require verification/security assessment. No new paid service is authorized. Create a Web application OAuth client. Add the exact callback URL for each environment (different clients/keys preferable):
-- Production: `https://ai.levelupsolutions1.com/api/levelupos/gmail/callback`
-- Preview: the exact stable isolated preview origin plus `/api/levelupos/gmail/callback`.
+- Production: `https://ai.levelupsolutions1.com/api/integrations/google/callback` (also supports the original `/api/levelupos/gmail/callback` path). Choose exactly one registered path per environment.
+- Preview: the exact stable isolated preview origin plus `/api/integrations/google/callback` (or the original path above).
 - Local: `http://localhost:3000/api/levelupos/gmail/callback`.
 
 Set these **server-only** Vercel variables via the dashboard secret UI, never GitHub, chat or browser JS:
