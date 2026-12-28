@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
+import { readChief, taskFields } from '@/lib/levelupos/chief-server';
+import { matchTask, parseCommand, replyFor, scopeLabel, type Command, type Task } from '@/lib/levelupos/chief';
+export const dynamic='force-dynamic';
+export const runtime='nodejs';
+export const maxDuration=30;
+const json=(v:unknown,status=200)=>NextResponse.json(v,{status,headers:{'Cache-Control':'private, no-store'}});
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function authorize(request:NextRequest){
+ const auth=await getAuthenticatedUser(request);
+ if(!auth)return {auth:null,error:json({error:'Sign in required.'},401)};
+ if(await resolveAccessTierForUser(auth.user,auth.supabase)!=='full')return {auth:null,error:json({error:'Full access required.'},403)};
+ return {auth,error:null};
+}
+export async function GET(request:NextRequest){
+ try{const {auth,error}=await authorize(request);if(!auth)return error;
+ return json(await readChief(auth.supabase,auth.user.id));}catch{return json({error:'Chief of Staff unavailable. Refresh to retry.'},503);}
+}
+async function body(request:NextRequest){
+ if(!request.body)throw new Error('Missing request.');
+ const reader=request.body.getReader(),decoder=new TextDecoder();let size=0,text='';
+ try{for(;;){const b=await reader.read();if(b.done)break;size+=b.value.length;if(size>12000){await reader.cancel();throw new Error('Request is too large.');}text+=decoder.decode(b.value,{stream:true});}text+=decoder.decode();}
+ finally{reader.releaseLock();}
+ return JSON.parse(text) as {message?:unknown;requestId?:unknown;review?:unknown;restore?:unknown};
+}
+export async function POST(request:NextRequest){
+ try {
+  const origin=request.headers.get('origin');if(origin&&origin!==request.nextUrl.origin)return json({error:'Cross-origin requests not allowed.'},403);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({error:'Expected JSON.'},415);
+  const {auth,error}=await authorize(request);if(!auth)return error;
+  const db=auth.supabase,userId=auth.user.id;
+  let input:Awaited<ReturnType<typeof body>>;
+  try{input=await body(request);}catch{return json({error:'Invalid or oversized request.'},400);}
+  if(!input||typeof input.requestId!=='string'||!uuid.test(input.requestId))return json({error:'Valid request ID required.'},400);
+  const brief=await readChief(db,userId);
+  let command:Command;
+  try{
+   if(typeof input.review==='string'&&input.review.length<=250)command={kind:'review',id:input.review};
+   else if(typeof input.restore==='string'&&input.restore.length<=250)command={kind:'restore',id:input.restore};
+   else if(typeof input.message==='string')command=parseCommand(input.message,brief.day);
+   else return json({error:'Enter a message.'},400);
+  }catch(e){return json({error:e instanceof Error?e.message:'Unsupported command.'},400);}
+  if(['brief','deadlines','status','agent','help'].includes(command.kind))return json({reply:replyFor(command,brief),brief});
+  if(!brief.storageReady)return json({error:'Planning storage unavailable or incomplete. No changes made.'},503);
+  let reply='';
+  switch(command.kind){
+   case 'add':{
+    const fields={user_id:userId,id:input.requestId,title:command.title,scope:command.scope,due_date:command.due,priority:command.priority};
+    const result=await db.from('levelupos_chief_tasks').insert(fields);
+    if(result.error){
+     const prior=await db.from('levelupos_chief_tasks').select(taskFields).eq('user_id',userId).eq('id',input.requestId).maybeSingle();
+     if(result.error.code!=='23505'||!prior.data||prior.data.title!==fields.title||prior.data.scope!==fields.scope||prior.data.due_date!==fields.due_date||prior.data.priority!==fields.priority)return json({error:'Task could not be saved. Refresh and retry.'},409);
+    }
+    reply='Saved '+command.title+(command.due?' · due '+command.due:'')+'.';break;
+   }
+   case 'complete':case 'reopen':case 'prioritize':case 'move':{
+    let task:Task;try{task=matchTask(brief.tasks,command.target);}catch(e){return json({error:e instanceof Error?e.message:'Task not found.'},400);}
+    const patch=command.kind==='complete'?{completed:true}:command.kind==='reopen'?{completed:false}:command.kind==='prioritize'?{priority:'high'}:{due_date:'due' in command?command.due:null};
+    const result=await db.from('levelupos_chief_tasks').update({...patch,version:task.version+1}).eq('user_id',userId).eq('id',task.id).eq('version',task.version).select('id').maybeSingle();
+    if(result.error||!result.data)return json({error:'Task changed or could not be saved. Refresh and retry.'},409);
+    reply=(command.kind==='complete'?'Completed':command.kind==='reopen'?'Reopened':command.kind==='prioritize'?'Prioritized':'Rescheduled')+': '+task.title+(command.kind==='move'?' to '+command.due:'')+'.';break;
+   }
+   case 'focus':{
+    // Update existing row without granting writes to owner/day. A concurrent insert is retried as an update.
+    const updated=await db.from('levelupos_chief_focus').update({scope:command.scope}).eq('user_id',userId).eq('day',brief.day).select('day').maybeSingle();
+    if(updated.error)return json({error:'Focus could not be saved.'},503);
+    if(!updated.data){
+     const inserted=await db.from('levelupos_chief_focus').insert({user_id:userId,day:brief.day,scope:command.scope});
+     if(inserted.error&&inserted.error.code!=='23505')return json({error:'Focus could not be saved.'},503);
+     if(inserted.error){const retry=await db.from('levelupos_chief_focus').update({scope:command.scope}).eq('user_id',userId).eq('day',brief.day).select('day').maybeSingle();if(retry.error||!retry.data)return json({error:'Focus changed; retry.'},409);}
+    }
+    reply=command.scope?'Today’s focus is '+scopeLabel(command.scope)+'. Urgent deadlines still take precedence.':'Daily focus cleared.';break;
+   }
+   case 'review':case 'restore':{
+    if(command.kind==='review'){
+     const item=[...brief.priorities,...brief.deadlines].find(x=>x.id===command.id&&!x.task);
+     if(!item&&!brief.reviewed.some(x=>x.id===command.id))return json({error:'Recommendation no longer available.'},409);
+     if(item){const r=await db.from('levelupos_chief_reviews').insert({user_id:userId,day:brief.day,signal_id:item.id,title:item.title.slice(0,300)});if(r.error&&r.error.code!=='23505')return json({error:'Review could not be saved.'},503);}
+     reply='Marked reviewed for today. Deadlines remain visible and the source record is unchanged.';
+    }else{const r=await db.from('levelupos_chief_reviews').delete().eq('user_id',userId).eq('day',brief.day).eq('signal_id',command.id);if(r.error)return json({error:'Unable to restore recommendation.'},503);reply='Restored recommendation.';}break;
+   }
+   case 'context':{
+    const note=command.note.trim();if(!note||note.length>1500)return json({error:'Enter a context note of up to 1,500 characters.'},400);
+    const current=await db.from('levelupos_agent_context').select('notes,enabled,updated_at').eq('user_id',userId).eq('scope',command.scope).maybeSingle();
+    if(current.error)return json({error:'Agent context unavailable.'},503);
+    const prior=current.data?.notes??'',already=prior===note||prior.split('\n\n').includes(note)||prior.endsWith('\n\n'+note),notes=already?prior:prior?prior+'\n\n'+note:note;
+    if(notes.length>4000)return json({error:'Context would exceed 4,000 characters. Edit Agent Context first.'},400);
+    if(!already){const values={notes,origin:'user',updated_at:new Date().toISOString()};const r=current.data?await db.from('levelupos_agent_context').update(values).eq('user_id',userId).eq('scope',command.scope).eq('updated_at',current.data.updated_at).select('scope').maybeSingle():await db.from('levelupos_agent_context').insert({user_id:userId,scope:command.scope,enabled:true,...values}).select('scope').maybeSingle();if(r.error||!r.data)return json({error:'Context changed; refresh and retry.'},409);}
+    reply='Saved your instruction in '+scopeLabel(command.scope)+' Agent Context.'+(current.data?.enabled===false?' Context is disabled; enable it before the next run.':' The next scheduled run can use it.');break;
+   }
+   case 'ask':{
+    const question=command.question.trim();if(!question||question.length>1500)return json({error:'Enter a question of up to 1,500 characters.'},400);
+    const existing=await db.from('levelupos_agent_questions').select('scope,question').eq('user_id',userId).eq('chief_request_id',input.requestId).maybeSingle();
+    if(existing.error)return json({error:'Question inbox unavailable.'},503);
+    if(existing.data&&(existing.data.scope!==command.scope||existing.data.question!==question))return json({error:'Request ID already used.'},409);
+    if(!existing.data){
+     if(brief.pending===null||brief.pending>=20)return json({error:'Question inbox unavailable or at its 20-pending limit.'},409);
+     const r=await db.from('levelupos_agent_questions').insert({user_id:userId,scope:command.scope,question,chief_request_id:input.requestId});
+     if(r.error){
+      const retry=await db.from('levelupos_agent_questions').select('scope,question').eq('user_id',userId).eq('chief_request_id',input.requestId).maybeSingle();
+      if(r.error.code!=='23505'||!retry.data||retry.data.scope!==command.scope||retry.data.question!==question)return json({error:'Question could not be queued.'},503);
+     }
+    }
+    reply='Queued for '+scopeLabel(command.scope)+' to research during the next scheduled sweep. The answer will appear in your inbox; it has not run yet.';break;
+   }
+   default:return json({error:'Unsupported command.'},400);
+  }
+  let next=null;try{next=await readChief(db,userId);}catch{/* mutation committed; read can retry */}
+  return json({reply,brief:next});
+ }catch{return json({error:'Request unavailable. Refresh to check saved changes before retrying.'},503);}
+}

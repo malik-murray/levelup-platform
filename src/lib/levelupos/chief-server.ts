@@ -1,0 +1,76 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { AGENT_SCOPES, type AgentScope } from './agent-context';
+import { readCareerWatch } from './career-watch-server';
+import { readFinancePreview } from './finance-agent-server';
+import { financeMoney } from './finance-agent';
+import { readFunding } from './funding-server';
+import { fundingState } from './funding';
+import { readContracts } from './contracts-server';
+import { contractState } from './contracts';
+import { readMarketPreview } from './market-agent-server';
+import { followUpAt, type Prospect } from './sales';
+import { easternDay, health, makeBrief, type Brief, type Health, type Signal, type Task } from './chief';
+type Output={health:Health;signals:Signal[]};
+export const taskFields='id,title,scope,due_date,priority,completed,version';
+const down=(scope:AgentScope):Output=>({health:{scope,status:'unavailable',asOf:null,detail:'Feed unavailable. Open the agent to verify.'},signals:[]});
+const bounded=(loaded:number,total:number)=>loaded<total?` · ${loaded}/${total} loaded; coverage limited`:'';
+export async function readChief(db:SupabaseClient,userId:string,now=new Date()):Promise<Brief>{
+ const day=easternDay(now);
+ const sales=async():Promise<Output>=>{
+  const [leads,touches,run]=await Promise.all([
+   db.from('levelupos_sales_prospects').select('id,title,fit,rank,created_at',{count:'exact'}).eq('user_id',userId).eq('stage','new').order('created_at',{ascending:false}).order('rank').limit(5),
+   db.from('levelupos_sales_prospects').select('id,title,stage,touches',{count:'exact'}).eq('user_id',userId).eq('stage','contacted').order('updated_at',{ascending:true}).limit(200),
+   db.from('levelupos_sales_research_runs').select('run_date,status').eq('user_id',userId).order('run_date',{ascending:false}).limit(1).maybeSingle()
+  ]);
+  if(leads.error||touches.error||run.error)throw new Error('Sales unavailable');
+  const asOf=run.data?.run_date??null;
+  const signals:Signal[]=(leads.data??[]).map(p=>({id:'sales:new:'+p.id,scope:'sales',title:'Review prospect: '+p.title,reason:'Reported fit '+p.fit,action:'Verify fit and approve a draft before contacting.',deadline:null,weight:65,asOf:p.created_at?.slice(0,10)??asOf}));
+  for(const p of touches.data??[]){if(!Array.isArray(p.touches))continue;const due=followUpAt(p as Pick<Prospect,'stage'|'touches'>);if(due)signals.push({id:'sales:follow:'+p.id+':'+p.touches.length,scope:'sales',title:'Follow up: '+p.title,reason:'CRM cadence; check current status and opt-outs.',action:'Review the draft in Sales; log contact only after it occurs.',deadline:easternDay(new Date(due)),weight:84,asOf});}
+  const count=signals.filter(s=>s.deadline&&s.deadline<=day).length;
+  return {health:health('sales',asOf,run.data?.status??null,day,`${leads.count??0} new prospects · ${count} follow-ups due in loaded records`+bounded(touches.data?.length??0,touches.count??0)),signals};
+ };
+ const career=async():Promise<Output>=>{
+  const r=await readCareerWatch(db,userId,100),asOf=r.latest?.runDate??null;
+  return {health:health('career',asOf,r.latest?.fullCoverage?'complete':'incomplete',day,r.total+' open tracked jobs'+bounded(r.jobs.length,r.total)),signals:r.jobs.filter(j=>!['applied','submitted','interview','offered','hired'].includes(j.stage.toLowerCase())).map(j=>({id:'career:'+j.control,scope:'career',title:'Review job: '+j.title,reason:j.agency+' · '+j.ladder+(j.score!==null?' · reported fit '+j.score+'/100':''),action:'Confirm eligibility, closing time and application package in USAJOBS.',deadline:j.deadline.length===10?j.deadline:easternDay(new Date(j.deadline)),weight:66+(j.score??0)/5,asOf}))};
+ };
+ const finance=async():Promise<Output>=>{
+  const r=await readFinancePreview(db,userId),asOf=r?.reportDate??null;
+  const detail=r?'Dated '+r.status+' coverage'+(r.currentSpending!==null?' · MTD posted spending '+financeMoney(r.currentSpending):'')+(r.netWorth!==null?' · tracked net worth '+financeMoney(r.netWorth):''):'No report yet';
+  return {health:health('finance',asOf,r?.status??null,day,detail),signals:r&&r.status!=='unavailable'?[{id:'finance:'+asOf,scope:'finance',title:'Review personal finance report',reason:'Saved '+r.reportDate+' report, not live balances.',action:'Review spending, cash-flow coverage and the finance agent’s actions.',deadline:null,weight:76,asOf}]:[]};
+ };
+ const funding=async():Promise<Output>=>{
+  const r=await readFunding(db,userId),asOf=r.latest?.run_date??null;
+  const active=r.opportunities.filter(x=>x.review_status!=='dismissed'&&fundingState(x,now)!=='closed');
+  return {health:health('funding',asOf,r.latest?.status??null,day,active.length+' active loaded opportunities'+bounded(r.opportunities.length,r.total)),signals:active.map(x=>({id:'funding:'+x.program_key,scope:'funding',title:'Review funding: '+x.title,reason:x.sponsor+' · reported fit '+x.fit_score+'/100',action:fundingState(x,now)==='ready'?'Confirm requirements before preparing an application.':'Recheck eligibility, terms and source.',deadline:x.deadline,weight:55+x.fit_score/5,asOf:x.checked_at.slice(0,10)}))};
+ };
+ const contracts=async():Promise<Output>=>{
+  const r=await readContracts(db,userId),asOf=r.latest?.run_date??null;
+  const active=r.opportunities.filter(x=>x.review_status!=='dismissed'&&contractState(x,now)!=='closed');
+  return {health:health('contracting',asOf,r.latest?.status??null,day,active.length+' active loaded notices'+bounded(r.opportunities.length,r.total)),signals:active.map(x=>{const researchOnly=contractState(x,now)==='research';return {id:'contracting:'+x.contract_key,scope:'contracting',title:(researchOnly?'Research only: ':'Review notice: ')+x.title,reason:x.buyer+' · reported fit '+x.fit_score+'/100',action:researchOnly?'Market intelligence only; do not pursue a bid.':'Verify eligibility, notice and independent agency ethics guidance before pursuit.',deadline:researchOnly?null:x.deadline,weight:researchOnly?20:50+x.fit_score/5,asOf:x.checked_at.slice(0,10),researchOnly};})};
+ };
+ const markets=async():Promise<Output>=>{
+  const r=await readMarketPreview(db,userId),asOf=r.reportDate;
+  return {health:health('markets',asOf,r.status,day,r.coveredCount+'/'+r.watchlistCount+' watchlist assets covered; dated prices'),signals:asOf&&r.status!=='unavailable'?[{id:'markets:'+asOf,scope:'markets',title:'Review stock & crypto briefing',reason:'Dated report '+asOf+' · finance coverage '+(r.financeStatus??'unknown'),action:'Review the source briefing and risk conditions; no trade or transfer authorized.',deadline:null,weight:45,asOf}]:[]};
+ };
+ const [feeds,storage,questions]=await Promise.all([
+  Promise.allSettled([sales(),career(),finance(),funding(),contracts(),markets()]),
+  Promise.allSettled([
+   db.from('levelupos_chief_tasks').select(taskFields,{count:'exact'}).eq('user_id',userId).order('completed').order('due_date',{ascending:true,nullsFirst:false}).order('id').limit(500),
+   db.from('levelupos_chief_focus').select('scope').eq('user_id',userId).eq('day',day).maybeSingle(),
+   db.from('levelupos_chief_reviews').select('signal_id,title').eq('user_id',userId).eq('day',day).limit(500)
+  ]),
+  Promise.allSettled([
+   db.from('levelupos_agent_questions').select('id',{count:'exact',head:true}).eq('user_id',userId).eq('status','pending'),
+   db.from('levelupos_agent_questions').select('id,scope,question,answer').eq('user_id',userId).eq('status','answered').not('chief_request_id','is',null).order('answered_at',{ascending:false}).limit(5)
+  ])
+ ]);
+ const result=feeds.map((r,i)=>r.status==='fulfilled'?r.value:down(AGENT_SCOPES[i]));
+ const [tasks,focus,reviews]=storage,[pending,answers]=questions;
+ const rows=tasks.status==='fulfilled'&&!tasks.value.error?(tasks.value.data??[]) as Task[]:[];
+ const storageReady=storage.every(r=>r.status==='fulfilled'&&!r.value.error)&&tasks.status==='fulfilled'&&tasks.value.count===rows.length;
+ return makeBrief({day,generatedAt:now.toISOString(),agents:result.map(r=>r.health),signals:result.flatMap(r=>r.signals),tasks:rows,
+ focus:focus.status==='fulfilled'&&!focus.value.error?(focus.value.data?.scope??null) as AgentScope|null:null,
+ reviewed:reviews.status==='fulfilled'&&!reviews.value.error?(reviews.value.data??[]).map(r=>({id:r.signal_id,title:r.title})):[],
+ pending:pending.status==='fulfilled'&&!pending.value.error?pending.value.count:null,
+ answers:answers.status==='fulfilled'&&!answers.value.error?(answers.value.data??[]) as Brief['answers']:[],storageReady});
+}
