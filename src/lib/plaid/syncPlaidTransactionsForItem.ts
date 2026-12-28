@@ -84,6 +84,7 @@ export async function syncPlaidTransactionsForItem(params: {
     }
 
     const userId = params.userId ?? (plaidItem.user_id as string);
+    if(userId!==plaidItem.user_id)throw Error('Bank item ownership mismatch.');
     const lockCutoff = new Date(Date.now() - SYNC_LOCK_MINUTES * 60 * 1000);
 
     if (
@@ -206,7 +207,8 @@ export async function syncPlaidTransactionsForItem(params: {
             .update(itemUpdate)
             .eq('id', plaidItemId);
 
-        if (!cursorError && cursor) cursorUpdated = true;
+        if(cursorError)throw Error('Bank cursor update failed; staged rows will be retried safely.');
+        if (cursor) cursorUpdated = true;
 
         // Durable safety net: catch any synced rows the per-transaction ingest path left
         // uncategorized (e.g. Plaid "modified" events that skip re-categorization), so the
@@ -269,3 +271,4 @@ export async function syncPlaidTransactionsForItem(params: {
             .eq('id', plaidItemId);
     }
 }
+

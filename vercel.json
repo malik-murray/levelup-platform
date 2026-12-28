@@ -43,6 +43,10 @@
     {
       "path": "/api/cron/calendar",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/finance-review-push",
+      "schedule": "* * * * *"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {normalizePriorityFlow} from './chief-priorities';
 import {AGENT_SCOPES,type AgentScope} from './agent-context';
 import {easternDay,parseCommand,resolveFollowup,scopeLabel,type Brief,type Command,type ConversationContext} from './chief';
 export type MemoryRow={id:string;kind:'turn'|'note';message:string;reply:string|null;context:ConversationContext;created_at:string};
@@ -8,6 +9,7 @@ export function normalizeContext(value:unknown):ConversationContext{
  if(!value||typeof value!=='object')return {};const v=value as Record<string,unknown>,c:ConversationContext={};
  if(typeof v.taskId==='string'&&uuid.test(v.taskId)){c.taskId=v.taskId;if(v.awaitingDeadline===true)c.awaitingDeadline=true;}
  if(typeof v.agent==='string'&&(AGENT_SCOPES as readonly string[]).includes(v.agent))c.agent=v.agent as AgentScope;
+ const flow=normalizePriorityFlow(v.priorityFlow);if(flow)c.priorityFlow=flow;
  return c;
 }
 export function riskyCredential(value:string){return /\b(?:password|passcode|pin|api key|secret key|recovery code|private key|social security number|ssn|credit card number|routing number|bank account number)\s*(?:is|:|=)\s*\S/i.test(value)||/\b\d{3}-\d{2}-\d{4}\b/.test(value)||/\b(?:sk-[A-Za-z0-9_-]{16,}|\d{13,19})\b/.test(value);}
@@ -83,5 +85,5 @@ export function conversationalCommand(raw:string,context:ConversationContext,bri
    else if(!exact.length&&term.length>=4){const opts=brief.tasks.filter(t=>t.title.toLowerCase().includes(term));if(opts.length===1)command={...command,target:opts[0].id};else if(opts.length>1)return {reply:'I found multiple matching tasks: '+opts.slice(0,5).map(t=>t.title).join('; ')+'. Which one did you mean? Say its exact title.',context:{}};}
   }
   return {command};
- }catch{return {reply:'I’m not sure what action you want. I can update your plan, discuss the latest agent reports, remember a note, or queue research. Try saying which task or agent you mean. No changes made.',context:{}};}
+ }catch{return {reply:'I didn’t catch exactly what you want to change. Should we update your priorities, check your deadlines, or talk about an agent? Say one of those in your own words. No changes made.',context:{}};}
 }

@@ -156,6 +156,7 @@ export async function linkInternalTransferPairsForUser(
             .from('transactions')
             .select('id, date, amount, account_id, name, note, is_transfer, transfer_group_id, category_id')
             .eq('user_id', userId)
+            .is('review_confirmed_at',null)
             .gte('date', cutoffStr),
         supabase.from('accounts').select('id, name').eq('user_id', userId),
     ]);
@@ -242,3 +243,4 @@ export async function linkInternalTransferPairsForUser(
 
     return { pairsLinked, transferRowsCategoryFixed };
 }
+

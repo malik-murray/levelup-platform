@@ -335,7 +335,8 @@ async function persistCategorizationToTransaction(
             categorization_merchant_mapping_id: result.merchant_mapping_id ?? null,
         })
         .eq('id', transactionId)
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .is('review_confirmed_at',null);
 
     if (error) {
         console.warn('persistCategorizationToTransaction:', error);

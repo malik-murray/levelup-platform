@@ -6,15 +6,12 @@ import {
     type TransactionToCategorize,
 } from '@/lib/financial-concierge/categoryEngine';
 import {
-    findConfidentPendingMatch,
     mapPlaidAmount,
     parsePlaidDatetime,
     snapshotPlaidPfc,
 } from '@/lib/plaid/plaidTransactionUtils';
-import {
-    maybeNotifyUserOfNewTransaction,
-    type TransactionForNotification,
-} from '@/lib/plaid/maybeNotifyUserOfNewTransaction';
+import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
+import { drainReviewNotifications } from '@/lib/finance/review-push';
 
 export type PlaidSyncStats = {
     added: number;
@@ -27,22 +24,6 @@ export type PlaidSyncStats = {
 };
 
 export type PlaidAccountIdMap = Map<string, string>;
-
-type DbTxRow = {
-    id: string;
-    user_id: string;
-    account_id: string | null;
-    plaid_transaction_id: string | null;
-    pending: boolean;
-    pending_transaction_id: string | null;
-    original_pending_transaction_id: string | null;
-    notified_at: string | null;
-    amount: number;
-    date: string;
-    name: string | null;
-    note: string | null;
-    removed_at: string | null;
-};
 
 function emptyStats(): PlaidSyncStats {
     return {
@@ -86,6 +67,7 @@ export async function syncPlaidAccountsForItem(params: {
             .from('accounts')
             .select('id, name')
             .eq('plaid_account_id', plaidAccount.account_id)
+            .eq('user_id', userId)
             .maybeSingle();
 
         const liveBalance = plaidAccount.balances.current ?? 0;
@@ -95,7 +77,7 @@ export async function syncPlaidAccountsForItem(params: {
             // account nickname (e.g. "Spending Account") was overwriting renames.
             // starting_balance stores the institution current balance for Plaid rows;
             // the UI treats it as a live balance and does not add transaction nets on top.
-            await supabase
+            const {error}=await supabase
                 .from('accounts')
                 .update({
                     type: mapPlaidAccountType(plaidAccount.type, plaidAccount.subtype),
@@ -103,7 +85,8 @@ export async function syncPlaidAccountsForItem(params: {
                     plaid_item_id: plaidItemDbId,
                     user_id: userId,
                 })
-                .eq('id', existingAccount.id);
+                .eq('id', existingAccount.id).eq('user_id',userId);
+            if(error)throw Error('Bank account refresh failed.');
         } else {
             const { error } = await supabase.from('accounts').insert({
                 name: plaidAccount.name,
@@ -113,7 +96,8 @@ export async function syncPlaidAccountsForItem(params: {
                 plaid_item_id: plaidItemDbId,
                 user_id: userId,
             });
-            if (!error) count++;
+            if(error)throw Error('Bank account insert failed.');
+            count++;
         }
     }
 
@@ -205,59 +189,6 @@ function buildRowFromPlaid(params: {
     return row;
 }
 
-async function loadTxByPlaidId(
-    supabase: SupabaseClient,
-    userId: string,
-    plaidTransactionId: string
-): Promise<DbTxRow | null> {
-    const { data } = await supabase
-        .from('transactions')
-        .select(
-            'id, user_id, account_id, plaid_transaction_id, pending, pending_transaction_id, original_pending_transaction_id, notified_at, amount, date, name, note, removed_at'
-        )
-        .eq('user_id', userId)
-        .eq('plaid_transaction_id', plaidTransactionId)
-        .maybeSingle();
-    return (data as DbTxRow | null) ?? null;
-}
-
-async function loadPendingCandidatesForAccount(
-    supabase: SupabaseClient,
-    userId: string,
-    accountId: string
-): Promise<DbTxRow[]> {
-    const { data } = await supabase
-        .from('transactions')
-        .select(
-            'id, user_id, account_id, plaid_transaction_id, pending, pending_transaction_id, original_pending_transaction_id, notified_at, amount, date, name, note, removed_at'
-        )
-        .eq('user_id', userId)
-        .eq('account_id', accountId)
-        .eq('pending', true)
-        .is('removed_at', null);
-    return (data as DbTxRow[]) ?? [];
-}
-
-async function applyCategorization(
-    supabase: SupabaseClient,
-    userId: string,
-    txId: string,
-    plaidTransaction: Transaction
-): Promise<void> {
-    const amount = mapPlaidAmount(plaidTransaction.amount);
-    await categorizeTransaction(
-        {
-            id: txId,
-            name: plaidTransaction.name || null,
-            note: plaidTransaction.merchant_name || null,
-            amount,
-            date: plaidTransaction.date,
-            plaid_personal_finance_category: snapshotPlaidPfc(plaidTransaction),
-        },
-        { supabase, userId, persistToTransaction: true }
-    );
-}
-
 /**
  * Durable safety net: categorize any still-uncategorized synced transactions for an item.
  * Ingest categorizes on insert, but the "modified" branch preserves the existing category
@@ -283,6 +214,7 @@ export async function categorizeUncategorizedSyncedForItem(params: {
         .eq('plaid_item_id', plaidItemDbId)
         .eq('synced_from_plaid', true)
         .is('category_id', null)
+        .is('review_confirmed_at',null)
         .is('removed_at', null)
         .limit(limit);
 
@@ -312,17 +244,11 @@ export async function categorizeUncategorizedSyncedForItem(params: {
     return categorized;
 }
 
-async function notifyIfNeeded(
-    supabase: SupabaseClient,
-    row: TransactionForNotification,
-    stats: PlaidSyncStats
-): Promise<void> {
-    const result = await maybeNotifyUserOfNewTransaction(supabase, row);
-    if (result.notified) {
-        stats.notifications_sent++;
-    }
-}
-
+/**
+ * All live, manual and backfill ingestion share this path. The service-role RPC validates
+ * item/account ownership, atomically stages an unseen transaction, or updates a prior record.
+ * An error stops cursor advancement so the same batch can be replayed safely.
+ */
 export async function processPlaidSyncBatch(params: {
     supabase: SupabaseClient;
     userId: string;
@@ -332,198 +258,35 @@ export async function processPlaidSyncBatch(params: {
     modified: Transaction[];
     removed: RemovedTransaction[];
 }): Promise<PlaidSyncStats> {
-    const stats = emptyStats();
-    const { supabase, userId, plaidItemDbId, accountIdMap } = params;
-
-    for (const removed of params.removed) {
-        const { error } = await supabase
-            .from('transactions')
-            .update({ removed_at: new Date().toISOString() })
-            .eq('user_id', userId)
-            .eq('plaid_transaction_id', removed.transaction_id);
-        if (!error) stats.removed++;
+    const stats=emptyStats();
+    const {supabase,userId,plaidItemDbId,accountIdMap}=params;
+    const admin=getServiceRoleSupabase();
+    for(const removed of params.removed){
+        const r=await admin.rpc('levelupos_ingest_transaction_review',{p_owner:userId,p_item:plaidItemDbId,p_row:{},p_removed:removed.transaction_id});
+        if(r.error)throw Error('Bank removal could not be staged; retry required.');
+        stats.removed++;
     }
-
-    for (const plaidTx of params.modified) {
-        const accountId = accountIdMap.get(plaidTx.account_id);
-        if (!accountId) continue;
-
-        const existing = await loadTxByPlaidId(supabase, userId, plaidTx.transaction_id);
-        if (!existing) {
-            await processAddedTransaction({
-                supabase,
-                userId,
-                plaidItemDbId,
-                accountId,
-                plaidTransaction: plaidTx,
-                stats,
-                accountIdMap,
-            });
-            continue;
-        }
-
-        const row = buildRowFromPlaid({
-            plaidTransaction: plaidTx,
-            userId,
-            accountId,
-            plaidItemDbId,
-            preserveNotifiedAt: existing.notified_at,
-            preserveOriginalPendingId: existing.original_pending_transaction_id,
-            existingId: existing.id,
-        });
-        delete row.category_id;
-        const { error } = await supabase.from('transactions').update(row).eq('id', existing.id);
-        if (!error) stats.modified++;
+    for(const plaidTransaction of [...params.modified,...params.added]){
+        const accountId=accountIdMap.get(plaidTransaction.account_id);
+        if(!accountId)throw Error('Bank account mapping unavailable; retry required.');
+        const row=buildRowFromPlaid({plaidTransaction,userId,accountId,plaidItemDbId});
+        // Existing rules and merchant mappings only suggest a category. No AI and no ledger write.
+        let suggested:string|null=null;
+        try{
+            const result=await categorizeTransaction({
+                name:plaidTransaction.name||null,note:plaidTransaction.merchant_name||null,
+                amount:mapPlaidAmount(plaidTransaction.amount),date:plaidTransaction.date,
+                plaid_personal_finance_category:snapshotPlaidPfc(plaidTransaction)
+            },{supabase,userId,persistToTransaction:false,enableML:false});
+            suggested=result?.category_id??null;
+        }catch{/* A suggestion failure must never drop the bank transaction. */}
+        const r=await admin.rpc('levelupos_ingest_transaction_review',{p_owner:userId,p_item:plaidItemDbId,p_row:row,p_suggested:suggested});
+        if(r.error)throw Error('Transaction review staging failed; retry required.');
+        if(r.data==='staged_new'){stats.added++;if(plaidTransaction.pending)stats.pending_inserted++;}
+        else if(r.data==='posted'){stats.pending_merged_to_posted++;stats.modified++;}
+        else stats.modified++;
     }
-
-    for (const plaidTx of params.added) {
-        const accountId = accountIdMap.get(plaidTx.account_id);
-        if (!accountId) continue;
-        await processAddedTransaction({
-            supabase,
-            userId,
-            plaidItemDbId,
-            accountId,
-            plaidTransaction: plaidTx,
-            stats,
-            accountIdMap,
-        });
-    }
-
+    // Webhooks deliver immediately after staging; cron retries undelivered alerts.
+    try{stats.notifications_sent=await drainReviewNotifications(admin,userId);}catch{/* Persistent inbox remains available. */}
     return stats;
-}
-
-async function processAddedTransaction(params: {
-    supabase: SupabaseClient;
-    userId: string;
-    plaidItemDbId: string;
-    accountId: string;
-    plaidTransaction: Transaction;
-    stats: PlaidSyncStats;
-    accountIdMap: PlaidAccountIdMap;
-}): Promise<void> {
-    const { supabase, userId, plaidItemDbId, accountId, plaidTransaction, stats } = params;
-
-    const existingById = await loadTxByPlaidId(
-        supabase,
-        userId,
-        plaidTransaction.transaction_id
-    );
-    if (existingById && !existingById.removed_at) {
-        const row = buildRowFromPlaid({
-            plaidTransaction,
-            userId,
-            accountId,
-            plaidItemDbId,
-            preserveNotifiedAt: existingById.notified_at,
-            preserveOriginalPendingId: existingById.original_pending_transaction_id,
-            existingId: existingById.id,
-        });
-        delete row.category_id;
-        await supabase.from('transactions').update(row).eq('id', existingById.id);
-        stats.duplicate_posted_skipped++;
-        return;
-    }
-
-    let mergeTarget: DbTxRow | null = null;
-
-    if (!plaidTransaction.pending && plaidTransaction.pending_transaction_id) {
-        mergeTarget = await loadTxByPlaidId(
-            supabase,
-            userId,
-            plaidTransaction.pending_transaction_id
-        );
-    }
-
-    if (!mergeTarget && !plaidTransaction.pending) {
-        const candidates = await loadPendingCandidatesForAccount(supabase, userId, accountId);
-        mergeTarget =
-            findConfidentPendingMatch(
-                {
-                    accountId,
-                    date: plaidTransaction.date,
-                    amount: mapPlaidAmount(plaidTransaction.amount),
-                    name: plaidTransaction.name,
-                    merchantName: plaidTransaction.merchant_name ?? null,
-                },
-                candidates
-            ) as DbTxRow | null;
-    }
-
-    if (mergeTarget) {
-        const row = buildRowFromPlaid({
-            plaidTransaction,
-            userId,
-            accountId,
-            plaidItemDbId,
-            preserveNotifiedAt: mergeTarget.notified_at,
-            preserveOriginalPendingId:
-                mergeTarget.original_pending_transaction_id ||
-                mergeTarget.plaid_transaction_id,
-            existingId: mergeTarget.id,
-        });
-        delete row.category_id;
-        const { error } = await supabase.from('transactions').update(row).eq('id', mergeTarget.id);
-        if (error) return;
-
-        stats.pending_merged_to_posted++;
-        stats.duplicate_posted_skipped++;
-        await applyCategorization(supabase, userId, mergeTarget.id, plaidTransaction);
-        return;
-    }
-
-    const insertRow = buildRowFromPlaid({
-        plaidTransaction,
-        userId,
-        accountId,
-        plaidItemDbId,
-        preserveOriginalPendingId: plaidTransaction.pending
-            ? plaidTransaction.transaction_id
-            : plaidTransaction.pending_transaction_id,
-    });
-    delete insertRow.category_id;
-
-    const { data: inserted, error } = await supabase
-        .from('transactions')
-        .insert(insertRow)
-        .select(
-            'id, user_id, amount, name, note, date, pending, notified_at, plaid_transaction_id, original_pending_transaction_id'
-        )
-        .single();
-
-    if (error || !inserted) {
-        if (error?.code === '23505') {
-            stats.duplicate_posted_skipped++;
-        }
-        return;
-    }
-
-    stats.added++;
-    if (plaidTransaction.pending) stats.pending_inserted++;
-
-    await applyCategorization(supabase, userId, inserted.id, plaidTransaction);
-
-    const { data: refreshed } = await supabase
-        .from('transactions')
-        .select('category_id')
-        .eq('id', inserted.id)
-        .maybeSingle();
-
-    await notifyIfNeeded(
-        supabase,
-        {
-            id: inserted.id,
-            user_id: inserted.user_id,
-            amount: inserted.amount,
-            name: inserted.name,
-            note: inserted.note,
-            date: inserted.date as string | null,
-            pending: inserted.pending,
-            notified_at: inserted.notified_at,
-            plaid_transaction_id: inserted.plaid_transaction_id,
-            original_pending_transaction_id: inserted.original_pending_transaction_id,
-            category_id: refreshed?.category_id ?? null,
-        },
-        stats
-    );
 }

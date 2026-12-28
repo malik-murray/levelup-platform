@@ -1,3 +1,4 @@
+import type {PriorityFlow} from './chief-priorities';
 import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from './agent-context';
 export type Scope=AgentScope|'personal';
 export const agentLinks:Record<Scope,string>={sales:'/levelupos/sales',career:'/career',finance:'/finance/agent',funding:'/levelupos/funding',contracting:'/levelupos/contracts',markets:'/markets/agent',personal:'/levelupos/chief-of-staff'};
@@ -42,7 +43,7 @@ export type Command=
  | {kind:'ask';scope:AgentScope;question:string}
  | {kind:'context';scope:AgentScope;note:string}
  | {kind:'review'|'restore';id:string};
-export const help='Try “What should I do today?”, “Remind me to review my resume by tomorrow”, “Complete task: Review resume”, “Move task: Review resume to 2027-01-04”, “Focus on sales today”, “Ask career: Which job should I apply for?”, or “Add sales context: Focus on small law firms”. Use today, tomorrow, a weekday, a named date, or YYYY-MM-DD.';
+export const help='Say “Update my priorities” and I’ll guide you. Try “What should I do today?”, “Remind me to review my resume by tomorrow”, “Complete task: Review resume”, “Move task: Review resume to 2027-01-04”, “Focus on sales today”, “Ask career: Which job should I apply for?”, or “Add sales context: Focus on small law firms”. Use today, tomorrow, a weekday, a named date, or YYYY-MM-DD.';
 function parseDue(s:string,day:string):string|null{
  const v=s.trim().toLowerCase().replace(/[.!?]$/,'').replace(/^on /,'');
  if(v==='today')return day;if(v==='tomorrow')return addDays(day,1);if(validDay(v))return v;
@@ -92,7 +93,7 @@ export function parseCommand(value:string,day:string):Command {
 }
 // Context for a single conversation, derived only from a successful, authenticated operation.
 // A pronoun is never resolved against a guessed title or an arbitrary dashboard item.
-export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean};
+export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean;priorityFlow?:PriorityFlow};
 export type Followup={message:string}|{reply:string;context?:ConversationContext};
 export function resolveFollowup(value:string,context:ConversationContext,day=easternDay()):Followup{
  const s=value.trim().replace(/^(?:hey chief[, ]+|chief[, ]+|please\s+)/i,'').replace(/[.!?]+$/,'').trim();
