@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
+import { FUNDING_TYPES } from '@/lib/levelupos/funding';
 import type { DashboardPreview } from '@/lib/levelupos/dashboard-preview';
 import { neon } from '../neonTheme';
 
@@ -35,16 +36,16 @@ export default function AgentPreviewCards() {
         return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
     }, [refresh]);
 
-    const sales = data?.sales, career = data?.career, finance = data?.finance;
+    const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding;
     const loading = !data && !failed;
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
         <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
-            <button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button>
+            <div className="flex flex-wrap gap-2"><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button></div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-2">
             <article className={panel} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Sales Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
@@ -100,6 +101,23 @@ export default function AgentPreviewCards() {
                         {finance.priorSpending !== null && <p className="mt-3 text-sm text-slate-100">{financeChangeLabel(finance.currentSpending,finance.priorSpending)}</p>}
                         <p className={small + ' mt-2'}>Latest report · {financeDate(finance.reportDate)} · {finance.status === 'complete' ? 'Coverage reported complete' : finance.status === 'partial' ? 'Partial coverage' : 'Data unavailable'}</p>
                         <p className={small + ' mt-1'}>Dated snapshot, not live balances. Open finance for coverage and actions.</p>
+                    </>}
+            </article>
+            <article className={panel} aria-label="Grants and funding agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className={heading}>Grants &amp; Funding Agent</h3><p className={small}>Daily research · Around 9 AM ET</p></div>
+                    <Link href="/levelupos/funding" className={neon.buttonOutline}>Open funding</Link>
+                </div>
+                {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading funding opportunities…</p> :
+                    !funding ? <p className="mt-3 text-sm text-amber-200">Funding feed unavailable. Refresh to retry.</p> :
+                    <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                            <div><p className={label}>Ready to review</p><p className={number}>{funding.readyCount}</p></div>
+                            <div><p className={label}>Needs verification</p><p className={number}>{funding.verificationCount}</p></div>
+                        </div>
+                        <p className={small+' mt-1'}>{funding.latest?'Latest scan · '+dateLabel(funding.latest.run_date)+' · '+funding.latest.added+' new · '+funding.latest.reviewed+' reviewed · '+(funding.latest.status==='complete'?'Coverage complete as reported':funding.latest.status==='partial'?'Coverage incomplete':'Unavailable'):'Waiting for first scan.'}</p>
+                        {funding.total>funding.loaded&&<p className={small}>Counts from {funding.loaded} of {funding.total} tracked.</p>}
+                        {funding.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{funding.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{FUNDING_TYPES[c.funding_type]} · {c.fit_score}/100</span></li>)}</ul>}
                     </>}
             </article>
         </div>
