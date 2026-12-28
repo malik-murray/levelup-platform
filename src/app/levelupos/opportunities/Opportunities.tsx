@@ -69,6 +69,7 @@ export default function Opportunities() {
     return <main className="mx-auto max-w-5xl px-5 py-24">
         <nav className="flex flex-wrap gap-4" aria-label="Opportunities navigation">
             <Link href="/levelupos" className="text-sm text-amber-700 dark:text-amber-300">← LevelUpOS</Link>
+            <Link href="/levelupos/contracts" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Live Government Contracting →</Link>
             <Link href="/levelupos/funding" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Live Grants &amp; Funding →</Link>
             <Link href="/levelupos/sales" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Sales Command Center →</Link>
         </nav>

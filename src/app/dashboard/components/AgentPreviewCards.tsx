@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
+import { NOTICE_TYPES } from '@/lib/levelupos/contracts';
 import { FUNDING_TYPES } from '@/lib/levelupos/funding';
 import type { DashboardPreview } from '@/lib/levelupos/dashboard-preview';
 import { neon } from '../neonTheme';
@@ -36,7 +37,7 @@ export default function AgentPreviewCards() {
         return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
     }, [refresh]);
 
-    const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding;
+    const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding, contracts = data?.contracts;
     const loading = !data && !failed;
     const latest = sales?.latest;
     const digest = career?.latest;
@@ -118,6 +119,24 @@ export default function AgentPreviewCards() {
                         <p className={small+' mt-1'}>{funding.latest?'Latest scan · '+dateLabel(funding.latest.run_date)+' · '+funding.latest.added+' new · '+funding.latest.reviewed+' reviewed · '+(funding.latest.status==='complete'?'Coverage complete as reported':funding.latest.status==='partial'?'Coverage incomplete':'Unavailable'):'Waiting for first scan.'}</p>
                         {funding.total>funding.loaded&&<p className={small}>Counts from {funding.loaded} of {funding.total} tracked.</p>}
                         {funding.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{funding.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{FUNDING_TYPES[c.funding_type]} · {c.fit_score}/100</span></li>)}</ul>}
+                    </>}
+            </article>
+            <article className={panel} aria-label="Government contracting agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className={heading}>Government Contracting Agent</h3><p className={small}>Daily research · Around 8 AM ET</p></div>
+                    <Link href="/levelupos/contracts" className={neon.buttonOutline}>Open contracts</Link>
+                </div>
+                {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading contracts…</p> :
+                    !contracts ? <p className="mt-3 text-sm text-amber-200">Contract feed unavailable. Refresh to retry.</p> :
+                    <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                            <div><p className={label}>Needs review</p><p className={number}>{contracts.reviewCount}</p></div>
+                            <div><p className={label}>Research only</p><p className={number}>{contracts.researchCount}</p></div>
+                        </div>
+                        <p className={small+' mt-1'}>{contracts.latest?'Latest scan · '+dateLabel(contracts.latest.run_date)+' · '+contracts.latest.added+' new · '+contracts.latest.reviewed+' reviewed · '+(contracts.latest.status==='complete'?'Coverage complete as reported':contracts.latest.status==='partial'?'Coverage incomplete':'Unavailable'):'Waiting for first scan.'}</p>
+                        {contracts.total>contracts.loaded&&<p className={small}>Counts from {contracts.loaded} of {contracts.total} tracked.</p>}
+                        {contracts.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{contracts.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{c.state==='research'?'Research only':NOTICE_TYPES[c.notice_type]} · {c.fit_score}/100</span></li>)}</ul>}
+                        <p className={small+' mt-2'}>Federal notices are research only; all bids require independent ethics review.</p>
                     </>}
             </article>
         </div>

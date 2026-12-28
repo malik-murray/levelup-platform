@@ -68,6 +68,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
             <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
             {!preview && <Link href="/levelupos/opportunities" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Opportunities →</Link>}
             {!preview && <Link href="/levelupos/funding" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Grants &amp; Funding →</Link>}
+            {!preview && <Link href="/levelupos/contracts" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Government Contracting →</Link>}
             {!preview && <Link href="/levelupos/context" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Agent Context →</Link>}
             {!preview && <Link href="/levelupos/sales" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Sales Command Center →</Link>}
         </nav>

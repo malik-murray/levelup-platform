@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {parseContractOpportunity,parseContractRun,contractState,contractStale,summarizeContracts,validSourceURL} from '../src/lib/levelupos/contracts.ts';
+const now=new Date('2026-12-27T20:00:00Z');
+const base={contract_key:'local-test',notice_id:'RFP-123',title:'Test',buyer:'Test buyer',jurisdiction:'local',category:'automation',notice_type:'rfp',availability:'open',source_status:'listing_checked',eligibility:'verified',published_value:'Not disclosed',deadline:'2027-01-01',deadline_details:'Verify time',source_url:'https://example.gov/bids',checked_at:'2026-12-27T19:00:00Z',fit_score:80,reason:'Test',requirements:'Test',blockers:'Ethics review',next_step:'Review',review_status:'new'};
+const local=parseContractOpportunity(base);assert.equal(local.eligibility,'needs_verification');assert.equal(contractState(local,now),'verify');
+const federal=parseContractOpportunity({...base,contract_key:'fed-test',jurisdiction:'federal',fit_score:100});assert.equal(contractState(federal,now),'research');
+assert.equal(contractState(parseContractOpportunity({...base,notice_type:'rfi'}),now),'research');
+assert.equal(contractState(parseContractOpportunity({...base,deadline:'2026-12-26'}),now),'closed');
+assert.equal(contractStale(parseContractOpportunity({...base,checked_at:'2026-12-20T00:00:00Z'}),now),true);
+assert.equal(parseContractOpportunity({...base,deadline:'2026-02-30'}),null);assert.equal(parseContractOpportunity({...base,blockers:''}),null);
+assert.equal(validSourceURL('javascript:alert(1)'),null);assert.equal(validSourceURL('https://user:pass@example.gov'),null);assert.equal(parseContractOpportunity({...base,fit_score:101}),null);
+assert.equal(parseContractRun({run_date:'2026-12-27',checked_at:base.checked_at,status:'partial',reviewed:1,added:2,refreshed:0,rejected:0,unresolved:0,coverage:'Test'}),null);
+const s=summarizeContracts([federal,local,parseContractOpportunity({...base,contract_key:'dismissed',review_status:'dismissed'})],null,3,now);
+assert.equal(s.reviewCount,1);assert.equal(s.researchCount,1);assert.equal(s.candidates[0].state,'verify');console.log('Contract parser, ethics gate, stale/closed checks and dashboard ranking passed.');
