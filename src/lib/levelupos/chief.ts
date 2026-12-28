@@ -1,7 +1,8 @@
+import type {BusinessDraft} from './business';
 import type {PriorityFlow} from './chief-priorities';
 import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from './agent-context';
 export type Scope=AgentScope|'personal';
-export const agentLinks:Record<Scope,string>={sales:'/levelupos/sales',career:'/career',finance:'/finance/agent',funding:'/levelupos/funding',contracting:'/levelupos/contracts',markets:'/markets/agent',personal:'/levelupos/chief-of-staff'};
+export const agentLinks:Record<Scope,string>={sales:'/levelupos/business',career:'/career',finance:'/finance/agent',funding:'/levelupos/funding',contracting:'/levelupos/contracts',markets:'/markets/agent',personal:'/levelupos/chief-of-staff'};
 export const scopeLabel=(scope:Scope)=>scope==='personal'?'Personal':SCOPE_LABELS[scope];
 export type Task={id:string;title:string;scope:Scope;due_date:string|null;priority:'normal'|'high';completed:boolean;version:number};
 export type Signal={id:string;scope:Scope;title:string;reason:string;action:string;deadline:string|null;weight:number;asOf:string|null;researchOnly?:boolean;task?:Task};
@@ -93,7 +94,7 @@ export function parseCommand(value:string,day:string):Command {
 }
 // Context for a single conversation, derived only from a successful, authenticated operation.
 // A pronoun is never resolved against a guessed title or an arbitrary dashboard item.
-export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean;priorityFlow?:PriorityFlow;priorityReceipt?:string[]};
+export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean;priorityFlow?:PriorityFlow;priorityReceipt?:string[];businessDraft?:BusinessDraft};
 export type Followup={message:string}|{reply:string;context?:ConversationContext};
 export function resolveFollowup(value:string,context:ConversationContext,day=easternDay()):Followup{
  const s=value.trim().replace(/^(?:hey chief[, ]+|chief[, ]+|please\s+)/i,'').replace(/[.!?]+$/,'').trim();

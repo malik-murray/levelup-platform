@@ -1,3 +1,5 @@
+import {chiefBusiness} from '@/lib/levelupos/business-server';
+import {businessIntent} from '@/lib/levelupos/business';
 import {priorityConversation,isPriorityConfirmation} from '@/lib/levelupos/chief-priorities';
 import {chiefCalendar} from '@/lib/levelupos/calendar-server';
 import { NextRequest, NextResponse } from 'next/server';
@@ -25,7 +27,7 @@ export async function GET(request:NextRequest){
 async function body(request:NextRequest){
  if(!request.body)throw new Error('Missing request.');
  const reader=request.body.getReader(),decoder=new TextDecoder();let size=0,text='';
- try{for(;;){const b=await reader.read();if(b.done)break;size+=b.value.length;if(size>12000){await reader.cancel();throw new Error('Request is too large.');}text+=decoder.decode(b.value,{stream:true});}text+=decoder.decode();}
+ try{for(;;){const b=await reader.read();if(b.done)break;size+=b.value.length;if(size>32000){await reader.cancel();throw new Error('Request is too large.');}text+=decoder.decode(b.value,{stream:true});}text+=decoder.decode();}
  finally{reader.releaseLock();}
  return JSON.parse(text) as {message?:unknown;requestId?:unknown;review?:unknown;restore?:unknown;conversation?:unknown;context?:unknown;memoryAction?:unknown;enabled?:unknown;noteId?:unknown};
 }
@@ -52,6 +54,11 @@ export async function POST(request:NextRequest){
    if(conversation&&keep&&memory.enabled)saved=await saveTurn(db,userId,input.requestId as string,raw,reply,context).catch(()=>false);
    return json({reply,brief,context,...(conversation?{memoryEnabled:memory.enabled,memoryAvailable:memory.available,memorySaved:saved,memoryWarning:keep&&memory.enabled&&!saved?'The action may have succeeded, but this exchange could not be saved to memory.':!memory.available?'Saved memory is unavailable right now.':undefined}:{})});
   };
+  if(conversation&&(currentContext.businessDraft||businessIntent(raw))){
+   if(currentContext.priorityFlow)return finish('Finish or discard your priority draft before updating Business. Nothing changed.',null,currentContext);
+   const b=await chiefBusiness(db,userId,raw,input.requestId as string,currentContext.businessDraft);
+   if(b){let next=null; if(b.changed)try{next=await readChief(db,userId);}catch{}return finish(b.reply,next,b.draft?{businessDraft:b.draft}:{agent:'sales'});}
+  }
   if(conversation){const intent=currentContext.priorityFlow&&(isPriorityConfirmation(raw)||/^(?:clear (?:the |my )?draft|delete (?!.*\b(?:memory|history|conversation|note)\b).+)[.!?]*$/i.test(raw))?null:memoryIntent(raw);if(intent){const reply=intent.kind==='remember'?await saveNote(db,userId,input.requestId as string,intent.note,memory):memoryReply(intent,memory);return finish(reply,null,currentContext,false);}}
   if(conversation){const calendarReply=await chiefCalendar(db,userId,raw,input.requestId as string);if(calendarReply!==null)return finish(calendarReply,null,currentContext,false);}
   const brief=await readChief(db,userId);

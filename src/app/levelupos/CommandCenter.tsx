@@ -72,7 +72,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
             {!preview && <Link href="/levelupos/funding" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Grants &amp; Funding →</Link>}
             {!preview && <Link href="/levelupos/contracts" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Government Contracting →</Link>}
             {!preview && <Link href="/levelupos/context" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Agent Context →</Link>}
-            {!preview && <Link href="/levelupos/sales" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Sales Command Center →</Link>}
+            {!preview && <Link href="/levelupos/business" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Business Command Center →</Link>}
         </nav>
         <header className="mb-8 mt-6">
             <p className="text-sm font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">Your agent command center</p>

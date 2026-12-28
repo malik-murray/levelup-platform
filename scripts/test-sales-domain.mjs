@@ -117,3 +117,67 @@ test('mutation parser accepts only scoped action fields and bounded data', () =>
     assert.throws(() => parseAction({ id, version, action: { kind: 'send_email' } }));
     assert.throws(() => parseAction({ id, version, action: { kind: 'notes', notes: 'x'.repeat(5001) } }));
 });
+
+
+test('package catalog and recovered-capacity ROI use reproducible math', async () => {
+    const { servicePackages, newDealPlan, roi } = await import('../src/lib/levelupos/sales.ts');
+    assert.deepEqual(servicePackages.map(p => [p.setup, p.monthly]), [[2500,250],[5000,500],[10000,900]]);
+    const plan = { ...newDealPlan(), weekly_hours: 15, hourly_cost: 35, weeks: 48, realization: 60, other_annual_cost: 500 };
+    const result = roi(plan);
+    assert.equal(result.annual, 15120);
+    assert.equal(result.firstYear, 11500);
+    assert.equal(result.net, 3620);
+    assert.ok(Math.abs(result.returnPct - 31.47826) < 0.001);
+    assert.equal(roi(newDealPlan()).payback, null);
+});
+test('deal plans can be saved only in active post-reply stages, with approval reset', async () => {
+    const { newDealPlan } = await import('../src/lib/levelupos/sales.ts');
+    const plan = {...newDealPlan(), approved_at: t0, approved_text: 'forged'};
+    const initial = make();
+    assert.throws(() => apply(initial, { kind: 'save_deal', plan }));
+    const discovery = apply(approvedContact(), { kind: 'stage', stage: 'discovery' });
+    const parsed = parseAction({ id: discovery.id, version: discovery.version, action: { kind: 'save_deal', plan } });
+    assert.equal(parsed.action.plan.approved_at, null);
+    assert.equal(parsed.action.plan.approved_text, null);
+    const saved = apply(discovery, parsed.action);
+    assert.equal(saved.deal_plan.package_id, 'growth');
+    assert.equal(saved.deal_plan.approved_at, null);
+    assert.throws(() => apply(saved, { kind: 'approve_deal' }));
+    assert.throws(() => apply(saved, { kind: 'stage', stage: 'proposal' }));
+    const closed = apply(saved, { kind: 'stage', stage: 'opt_out' });
+    assert.throws(() => apply(closed, parsed.action));
+});
+test('approved proposal is an exact text snapshot; editing invalidates approval', async () => {
+    const { newDealPlan, proposalText } = await import('../src/lib/levelupos/sales.ts');
+    const discovery = apply(approvedContact(), { kind: 'stage', stage: 'discovery' });
+    const plan = { ...newDealPlan(), problem: 'Manually triaged calls', buyer: 'Owner', success: 'Route 95% of test inquiries', next_action: 'Review pilot next Tuesday' };
+    const saved = apply(discovery, { kind: 'save_deal', plan });
+    const approved = apply(saved, { kind: 'approve_deal' });
+    assert.equal(approved.deal_plan.approved_at, t0);
+    assert.equal(approved.deal_plan.approved_text, proposalText(discovery.title, saved.deal_plan));
+    assert.match(approved.deal_plan.approved_text, /No ROI estimate supplied/);
+    const proposed = apply(approved, { kind: 'stage', stage: 'proposal' });
+    assert.equal(proposed.deal_plan.approved_at, t0);
+    const revised = apply(proposed, { kind: 'save_deal', plan: { ...proposed.deal_plan, setup: 5200 } });
+    assert.equal(revised.deal_plan.approved_text, null);
+    assert.throws(() => apply(revised, { kind: 'stage', stage: 'won' }));
+    const won = apply(apply(revised, { kind: 'approve_deal' }), { kind: 'stage', stage: 'won' });
+    assert.equal(won.deal_plan.setup, 5200);
+    assert.throws(() => apply(won, { kind: 'save_deal', plan }));
+});
+test('deal input rejects malformed, out-of-range, or improperly priced data', async () => {
+    const { newDealPlan } = await import('../src/lib/levelupos/sales.ts');
+    const { id, version } = make();
+    for (const patch of [{package_id:'fake'}, {setup:-1}, {setup:5000.99}, {weekly_hours:Infinity}, {realization:101}, {weeks:0}, {scope:'a'.repeat(2001)}]) {
+        assert.throws(() => parseAction({ id, version, action: { kind:'save_deal', plan:{...newDealPlan(), ...patch} } }));
+    }
+});
+test('playbook starters stop at the close-the-loop step and require personalization', async () => {
+    const { outreachStarter } = await import('../src/lib/levelupos/sales.ts');
+    const first = outreachStarter(0, 'email');
+    assert.match(first.body, /\[verified public hiring or workflow signal\]/);
+    assert.equal(canApprove({ ...make(), draft: {...make().draft, ...first} }), false);
+    assert.match(outreachStarter(4,'linkedin').body, /not follow up again/);
+    assert.equal(outreachStarter(2,'phone').subject, '');
+});
+
