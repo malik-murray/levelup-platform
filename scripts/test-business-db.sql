@@ -1,0 +1,31 @@
+begin;
+insert into auth.users(id,email) values ('b9000000-0000-4000-8000-000000000001','biz-fixture-one@example.invalid'),('b9000000-0000-4000-8000-000000000002','biz-fixture-two@example.invalid');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b9000000-0000-4000-8000-000000000001',true);
+insert into public.levelupos_business_records (id,user_id,kind,title,status,amount_cents,last_request) values ('b9000000-0000-4000-8000-000000000011','b9000000-0000-4000-8000-000000000001','client','Synthetic client','active',50000,'b9000000-0000-4000-8000-000000000011');
+insert into public.levelupos_business_records (id,user_id,kind,title,status,parent_id,due_date,last_request) values ('b9000000-0000-4000-8000-000000000012','b9000000-0000-4000-8000-000000000001','project','Synthetic project','planned','b9000000-0000-4000-8000-000000000011','2027-01-01','b9000000-0000-4000-8000-000000000012');
+insert into public.levelupos_business_records (id,user_id,kind,title,status,parent_id,due_date,last_request) values ('b9000000-0000-4000-8000-000000000013','b9000000-0000-4000-8000-000000000001','milestone','Synthetic milestone','planned','b9000000-0000-4000-8000-000000000012','2027-01-01','b9000000-0000-4000-8000-000000000013');
+insert into public.levelupos_business_records (id,user_id,kind,title,status,amount_cents,event_date,last_request) values ('b9000000-0000-4000-8000-000000000014','b9000000-0000-4000-8000-000000000001','transaction','Synthetic payment','revenue',12345,'2026-12-28','b9000000-0000-4000-8000-000000000014');
+insert into public.levelupos_business_records (id,user_id,kind,title,status,metric,target,period_start,period_end,last_request) values ('b9000000-0000-4000-8000-000000000015','b9000000-0000-4000-8000-000000000001','goal','Synthetic goal','active','revenue',1000000,'2026-12-01','2026-12-31','b9000000-0000-4000-8000-000000000015');
+do $$ declare n int; begin
+ select count(*) into n from public.levelupos_business_records; if n<>5 then raise exception 'owner read failure';end if;
+ update public.levelupos_business_records set status='complete',progress=100,version=1 where id='b9000000-0000-4000-8000-000000000012' and version=0;
+ get diagnostics n=row_count; if n<>1 then raise exception 'owner update failure';end if;
+ update public.levelupos_business_records set progress=42 where id='b9000000-0000-4000-8000-000000000012' and version=0;
+ get diagnostics n=row_count; if n<>0 then raise exception 'stale version failure';end if;
+ begin update public.levelupos_business_records set amount_cents=-5 where id='b9000000-0000-4000-8000-000000000014';raise exception 'bad amount accepted';exception when check_violation then null;end;
+ begin update public.levelupos_business_records set kind='goal' where id='b9000000-0000-4000-8000-000000000011';raise exception 'kind changed';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','b9000000-0000-4000-8000-000000000002',true);
+do $$ declare n int; begin
+ select count(*) into n from public.levelupos_business_records;if n<>0 then raise exception 'cross-owner read failure';end if;
+ update public.levelupos_business_records set title='Unauthorized' where id='b9000000-0000-4000-8000-000000000011';get diagnostics n=row_count;if n<>0 then raise exception 'cross-owner write failure';end if;
+ begin insert into public.levelupos_business_records(id,user_id,kind,title,status,last_request) values ('b9000000-0000-4000-8000-000000000016','b9000000-0000-4000-8000-000000000001','client','Blocked','active','b9000000-0000-4000-8000-000000000016');raise exception 'cross-owner insert accepted';exception when insufficient_privilege then null;end;
+ begin insert into public.levelupos_business_records(id,user_id,kind,title,status,parent_id,last_request) values ('b9000000-0000-4000-8000-000000000016','b9000000-0000-4000-8000-000000000002','project','Blocked','planned','b9000000-0000-4000-8000-000000000011','b9000000-0000-4000-8000-000000000016');raise exception 'cross-owner parent accepted';exception when foreign_key_violation then null;end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin begin perform count(*) from public.levelupos_business_records;raise exception 'anon read accepted';exception when insufficient_privilege then null;end;end $$;
+reset role;
+rollback;
+select 'business owner CRUD, all five kinds, stale version, invalid amount, immutable kind, cross-owner isolation and anon denial passed; rolled back' as result;

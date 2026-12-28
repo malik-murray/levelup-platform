@@ -4,6 +4,7 @@ import {usePathname} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {CHIEF_OPEN,ChiefRequestError,sendChief,getChiefMemory,updateChiefMemory} from '@/lib/levelupos/chief-client';
 import {help,type ConversationContext} from '@/lib/levelupos/chief';
+import type {BusinessDraft} from '@/lib/levelupos/business';
 import type {PriorityFlow} from '@/lib/levelupos/chief-priorities';
 import {normalizeContext,riskyCredential,type MemorySnapshot} from '@/lib/levelupos/chief-memory';
 
@@ -18,10 +19,11 @@ function Conversation(){
  const dialog=useRef<HTMLDialogElement|null>(null),input=useRef<HTMLTextAreaElement|null>(null),rec=useRef<Rec|null>(null),mounted=useRef(true);
  const [message,setMessage]=useState(''),[turns,setTurns]=useState<Turn[]>([]),[error,setError]=useState(''),[phase,setPhase]=useState<Phase>('idle'),[active,setActive]=useState(false),[busy,setBusy]=useState(false),[readAloud,setReadAloud]=useState(true);
  const session=useRef(false),readRef=useRef(true),lock=useRef(false),epoch=useRef(0),dialogEpoch=useRef(0),silence=useRef(0),context=useRef<ConversationContext|undefined>(undefined);
+ const [businessDraft,setBusinessDraft]=useState<BusinessDraft|null>(null);
  const [draft,setDraft]=useState<PriorityFlow|null>(null),[restored,setRestored]=useState(false);
  const [memory,setMemory]=useState<MemorySnapshot|null>(null),[memoryOpen,setMemoryOpen]=useState(false),[memoryBusy,setMemoryBusy]=useState(false),[confirmMemory,setConfirmMemory]=useState<string|null>(null),[memoryError,setMemoryError]=useState('');
  const memoryRevision=useRef(0);
- function applyContext(value:unknown){context.current=normalizeContext(value);setDraft(context.current.priorityFlow??null);}
+ function applyContext(value:unknown){context.current=normalizeContext(value);setDraft(context.current.priorityFlow??null);setBusinessDraft(context.current.businessDraft??null);}
  function hydrate(snapshot:MemorySnapshot){
   setMemory(snapshot);
   // Saved history remains in Memory. Never render historical messages as a live exchange.
@@ -109,7 +111,7 @@ function Conversation(){
   }catch{stopVoice('Microphone unavailable. Type your message instead.');}
  }
  function startConversation(){if(lock.current)return;stopVoice();session.current=true;silence.current=0;setActive(true);setError('');listen(true);}
- function show(start=false,prefill?:string){if(prefill){stopVoice();setMessage(prefill);}if(!dialog.current?.open){setTurns([]);setRestored(false);context.current=undefined;setDraft(null);setMemoryOpen(false);setMemoryError('');setMemory(null);dialog.current?.showModal();void loadMemory(true);}if(start)startConversation();else input.current?.focus();}
+ function show(start=false,prefill?:string){if(prefill){stopVoice();setMessage(prefill);}if(!dialog.current?.open){setTurns([]);setRestored(false);context.current=undefined;setDraft(null);setBusinessDraft(null);setMemoryOpen(false);setMemoryError('');setMemory(null);dialog.current?.showModal();void loadMemory(true);}if(start)startConversation();else input.current?.focus();}
  useEffect(()=>{const handler=(event:Event)=>{const detail=(event as CustomEvent<{message?:string}>).detail;show(false,detail?.message);};window.addEventListener(CHIEF_OPEN,handler);return()=>window.removeEventListener(CHIEF_OPEN,handler);});
  function close(){++dialogEpoch.current;++memoryRevision.current;stopVoice();applyContext({});setRestored(false);setMessage('');setTurns([]);setMemoryOpen(false);setConfirmMemory(null);dialog.current?.close();}
  const voiceStatus=busy?'Chief is thinking…':phase==='listening'?'Listening…':phase==='thinking'?'Chief is thinking…':phase==='speaking'?'Chief is speaking…':phase==='waiting'?'Getting ready to listen…':'Voice or text · No paid AI API';
@@ -143,7 +145,8 @@ function Conversation(){
      <div ref={scrollEnd}/></>}
     </div>
     {!memoryOpen&&<form onSubmit={e=>{e.preventDefault();void send(message,true);}} className="shrink-0 space-y-2 border-t border-slate-500/20 p-4">
-     {draft?.mode==='confirm'&&<section aria-label="Unsaved priority draft" className="rounded-xl border border-amber-500/40 p-3 text-sm space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Draft · {draft.items.length} {draft.items.length===1?'priority':'priorities'}</strong><span className="text-xs opacity-70">Not saved</span></div><ul className="max-h-24 overflow-auto list-disc pl-4 text-xs">{draft.items.map((i,n)=><li key={n}>{i.title}{i.due?' · '+i.due:''}</li>)}</ul><div className="flex gap-2"><button type="button" disabled={busy} className={controls+' bg-amber-400 text-slate-950'} onClick={()=>void send('Save them',active)}>Save priorities</button><button type="button" disabled={busy} className={controls} onClick={()=>void send('Cancel',active)}>Discard draft</button></div></section>}
+     {businessDraft&&<section aria-label="Unsaved business update" className="rounded-xl border border-amber-500/40 p-3 text-sm space-y-2"><strong>Business update · Not saved</strong><p className="max-h-28 overflow-auto break-words">{businessDraft.text}</p><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={controls+' bg-amber-400 text-slate-950'} onClick={()=>void send('Save it',active)}>Save business update</button><button type="button" disabled={busy} className={controls} onClick={()=>void send('Discard draft',active)}>Discard business update</button></div></section>}
+     {draft?.mode==='confirm' &&<section aria-label="Unsaved priority draft" className="rounded-xl border border-amber-500/40 p-3 text-sm space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Draft · {draft.items.length} {draft.items.length===1?'priority':'priorities'}</strong><span className="text-xs opacity-70">Not saved</span></div><ul className="max-h-24 overflow-auto list-disc pl-4 text-xs">{draft.items.map((i,n)=><li key={n}>{i.title}{i.due?' · '+i.due:''}</li>)}</ul><div className="flex gap-2"><button type="button" disabled={busy} className={controls+' bg-amber-400 text-slate-950'} onClick={()=>void send('Save them',active)}>Save priorities</button><button type="button" disabled={busy} className={controls} onClick={()=>void send('Cancel',active)}>Discard draft</button></div></section>}
      {active?<div className="flex flex-col gap-2"><div className="rounded-xl bg-amber-500/10 p-3 text-xs"><strong>Hands-free conversation</strong><p>Chief listens after each reply. Task drafts stay unsaved until you confirm. Say “stop conversation” to pause the microphone.</p></div><button type="button" onClick={()=>stopVoice()} className="min-h-12 rounded-xl bg-slate-800 px-4 font-bold text-white dark:bg-slate-200 dark:text-slate-900">End voice session</button></div>:<>
      <label htmlFor="chief-voice-input" className="sr-only">Your message to Chief</label>
      <textarea ref={input} id="chief-voice-input" value={message} onChange={e=>setMessage(e.target.value)} maxLength={1500} rows={2} placeholder="Tell Chief what to do…" className="min-h-16 w-full resize-y rounded-xl border border-slate-500/40 bg-transparent p-3 text-base" />

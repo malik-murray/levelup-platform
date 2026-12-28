@@ -9,7 +9,7 @@ const PAGE_SIZE = 100;
 const headers = { 'Cache-Control': 'private, no-store' };
 function json(value: unknown, status = 200) { return NextResponse.json(value, { status, headers }); }
 function dbFailure(error: { code?: string }) {
-    if (error.code === '42P01' || error.code === 'PGRST205' || error.code === 'PGRST202')
+    if (error.code === '42P01' || error.code === 'PGRST205' || error.code === 'PGRST204' || error.code === 'PGRST202')
         return json({ error: 'Sales database is not configured. Apply the sales migration in a preview database first.' }, 503);
     return json({ error: 'Unable to access sales records. Please try again.' }, 500);
 }
@@ -87,3 +87,4 @@ export async function PATCH(request: NextRequest) {
         return json({ lead: result.data });
     } catch (error) { return failure(error); }
 }
+

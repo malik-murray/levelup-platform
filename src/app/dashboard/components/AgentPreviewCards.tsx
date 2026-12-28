@@ -34,8 +34,8 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <article className={panel+(filter==='Sales'?'':' hidden lg:block')} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div><h3 className={heading}>Sales Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
-                    <Link href="/levelupos/sales" className={neon.buttonOutline}>Open sales</Link>
+                    <div><h3 className={heading}>Business Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
+                    <Link href="/levelupos/business" className={neon.buttonOutline}>Open business</Link>
                 </div>
                 {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading prospects…</p> :
                     !sales ? <p className="mt-3 text-sm text-amber-200">Sales status unavailable. Refresh to retry.</p> :

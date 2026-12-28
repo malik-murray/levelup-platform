@@ -1,3 +1,4 @@
+import {businessSignals} from './business-server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AGENT_SCOPES, type AgentScope } from './agent-context';
 import { readCareerWatch } from './career-watch-server';
@@ -29,7 +30,8 @@ export async function readChief(db:SupabaseClient,userId:string,now=new Date()):
   const signals:Signal[]=(leads.data??[]).map(p=>({id:'sales:new:'+p.id,scope:'sales',title:'Review prospect: '+p.title,reason:'Reported fit '+p.fit,action:'Verify fit and approve a draft before contacting.',deadline:null,weight:65,asOf:p.created_at?.slice(0,10)??asOf}));
   for(const p of touches.data??[]){if(!Array.isArray(p.touches))continue;const due=followUpAt(p as Pick<Prospect,'stage'|'touches'>);if(due)signals.push({id:'sales:follow:'+p.id+':'+p.touches.length,scope:'sales',title:'Follow up: '+p.title,reason:'CRM cadence; check current status and opt-outs.',action:'Review the draft in Sales; log contact only after it occurs.',deadline:easternDay(new Date(due)),weight:84,asOf});}
   const count=signals.filter(s=>s.deadline&&s.deadline<=day).length;
-  return {health:health('sales',asOf,run.data?.status??null,day,`${leads.count??0} new prospects · ${count} follow-ups due in loaded records`+bounded(touches.data?.length??0,touches.count??0)),signals};
+  const business=await businessSignals(db,userId,day).catch(()=>[]);signals.push(...business);
+  return {health:health('sales',asOf,run.data?.status??null,day,`${leads.count??0} new prospects · ${count} follow-ups due in loaded records`+bounded(touches.data?.length??0,touches.count??0)+(business.length?' · '+business.length+' business actions':'')),signals};
  };
  const career=async():Promise<Output>=>{
   const [r,tracker]=await Promise.all([readCareerWatch(db,userId,100),readApplications(db,userId).catch(()=>null)]),asOf=r.latest?.runDate??null;

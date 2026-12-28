@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import {CHIEF_CHANGED,openChief} from '@/lib/levelupos/chief-client';
 import ResearchPanel from './ResearchPanel';
+import { SalesPlaybookPanel, DealWorkspace } from './SalesPlaybook';
 import { easternClock } from '@/lib/levelupos/sales-research';
 import { useCallback, useEffect, useState } from 'react';
 import {
-    canApprove, canWork, channels, followUpAt, initialDraft, metrics, nextStages, stageLabels,
+    canApprove, canWork, channels, followUpAt, initialDraft, metrics, nextStages, stageLabels, outreachStarter, dollars,
     type Action, type Draft, type Prospect, type Stage,
 } from '@/lib/levelupos/sales';
 
@@ -103,7 +105,7 @@ function LeadReview({ lead, now, busy, update, announce }: {
                     if (event.target.value) void update({ kind: 'stage', stage: event.target.value as Stage });
                 }}>
                     <option value="">Choose an actual outcome…</option>
-                    {nextStages(lead.stage).map(stage => <option key={stage} value={stage}>{stageLabels[stage]}</option>)}
+                    {nextStages(lead.stage).map(stage => <option key={stage} value={stage}>{stage === 'proposal' ? 'Proposal sent manually' : stage === 'won' ? 'Won — agreement signed' : stageLabels[stage]}</option>)}
                 </select>
             </label>}
         </div>
@@ -117,10 +119,8 @@ function LeadReview({ lead, now, busy, update, announce }: {
                 {lead.suggestions.email_body && <button className={outline} type="button" disabled={busy || notes !== lead.notes} onClick={() => setDraft(initialDraft(lead.suggestions, draft.channel === 'email' ? draft.destination : '', 'email'))}>Use prepared email</button>}
                 {lead.suggestions.linkedin_body && <button className={outline} type="button" disabled={busy || notes !== lead.notes} onClick={() => setDraft(initialDraft(lead.suggestions, draft.channel === 'linkedin' ? draft.destination : '', 'linkedin'))}>Use prepared LinkedIn message</button>}
             </div>}
-            {lead.touches.length > 0 && <button className={`mt-3 ${outline}`} type="button" disabled={busy || notes !== lead.notes} onClick={() => draftPatch({
-                subject: draft.channel === 'email' ? 'Following up' : '',
-                body: 'Hi [name],\n\nI wanted to follow up on [specific workflow or earlier message]. Is a short workflow assessment worth exploring?\n\n[Signature]',
-            })}>Insert follow-up starter</button>}
+            <button className={`mt-3 ${outline}`} type="button" disabled={busy || notes !== lead.notes}
+                onClick={() => draftPatch(outreachStarter(lead.touches.length, draft.channel))}>Insert playbook {lead.touches.length ? 'follow-up' : 'starter'}</button>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">Channel
                     <select className={field} value={draft.channel} disabled={busy || notes !== lead.notes} onChange={e => draftPatch({ channel: e.target.value as Draft['channel'], destination: '' })}>
@@ -141,6 +141,7 @@ function LeadReview({ lead, now, busy, update, announce }: {
             </div>
             <p className="mt-2 text-xs text-slate-500">Use copy to contact the prospect yourself; only record a contact if you actually made it. Follow-ups are spaced from recorded contact dates.</p>
         </div>}
+        <DealWorkspace lead={lead} busy={busy} disabled={dirty || notes !== lead.notes} update={update} announce={announce} />
         <div className="mt-5 border-t border-slate-500/30 pt-4">
             <h3 className="font-semibold">CRM notes</h3>
             <label className="mt-2 block text-sm">Sales conversation notes (no confidential client or case information)
@@ -164,6 +165,7 @@ function LeadReview({ lead, now, busy, update, announce }: {
 }
 
 export default function SalesCommandCenter() {
+    const [view, setView] = useState<'pipeline' | 'playbook'>('pipeline');
     const [leads, setLeads] = useState<Prospect[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(0);
@@ -204,6 +206,7 @@ export default function SalesCommandCenter() {
         return () => window.clearInterval(timer);
     }, []);
 
+    useEffect(()=>{const changed=()=>{if(!selected&&!busy)void loadPage(0,false);else setStatus("Chief conversation updated. Save any manual edits, then Refresh to load current records.");};window.addEventListener(CHIEF_CHANGED,changed);return()=>window.removeEventListener(CHIEF_CHANGED,changed);},[selected,busy,loadPage]);
     async function importReport() {
         setBusy(true); setError(''); setStatus('');
         try {
@@ -225,24 +228,34 @@ export default function SalesCommandCenter() {
                 headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: lead.id, version: lead.version, action }) });
             setLeads(previous => previous.map(item => item.id === result.lead.id ? result.lead : item));
             setNow(Date.now());
-            setStatus(action.kind === 'approve' ? 'Saved version approved. Nothing sent.' : action.kind === 'record_contact' ? 'Manual contact recorded.' : 'Changes saved.');
+            setStatus(action.kind === 'approve_deal' ? 'Saved proposal approved. Nothing sent.' : action.kind === 'approve' ? 'Saved version approved. Nothing sent.' : action.kind === 'record_contact' ? 'Manual contact recorded.' : 'Changes saved.');
         } catch (err) { setError(err instanceof Error ? err.message : 'Update failed.'); }
         finally { setBusy(false); }
     }
 
     const stats = metrics(leads, now);
+    const quoted = leads.filter(p => ['replied','discovery','proposal'].includes(p.stage) && p.deal_plan?.approved_at);
+    const signed = leads.filter(p => p.stage === 'won' && p.deal_plan?.approved_at);
+    const quotedSetup = quoted.reduce((sum, p) => sum + (p.deal_plan?.setup ?? 0), 0);
+    const signedMonthly = signed.reduce((sum, p) => sum + (p.deal_plan?.monthly ?? 0), 0);
     const visible = leads.filter(item => matches(item, filter, now) && `${item.title} ${item.fit}`.toLowerCase().includes(query.toLowerCase()))
         .sort((a, b) => filter === 'Follow-ups due' ? (followUpAt(a) ?? '').localeCompare(followUpAt(b) ?? '') : a.rank - b.rank);
     const progress = (n: number, d: number) => d ? `${(n / d * 100).toFixed(1)}% (${n}/${d})` : '—';
     return <main className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <nav className="flex flex-wrap gap-4 text-sm font-medium text-amber-700 dark:text-amber-300" aria-label="Sales navigation">
-            <Link href="/levelupos">← LevelUpOS</Link>
+            <Link href="/levelupos/business">← Business Command Center</Link>
             <Link href="/levelupos/opportunities">Opportunities</Link>
         </nav>
         <header className="mt-5 flex flex-wrap items-end justify-between gap-3">
             <div><h1 className="text-3xl font-bold sm:text-4xl">Sales Command Center</h1><p className="mt-2 text-sm text-slate-500">Level Up Solutions · Review, approve and track qualified prospects.</p></div>
-            <button className={outline} type="button" disabled={busy} onClick={() => void loadPage(0, false)}>Refresh</button>
+            <div className="flex gap-2"><button className={outline} type="button" onClick={()=>openChief("Update my business")}>Talk to Chief</button><button className={outline} type="button" disabled={busy} onClick={() => void loadPage(0, false)}>Refresh</button></div>
         </header>
+        <div className="mt-5 flex gap-2" aria-label="Sales workspace">
+            <button type="button" disabled={busy} aria-pressed={view === 'pipeline'} className={view === 'pipeline' ? primary : outline} onClick={() => setView('pipeline')}>Pipeline</button>
+            <button type="button" disabled={busy} aria-pressed={view === 'playbook'} className={view === 'playbook' ? primary : outline} onClick={() => setView('playbook')}>Playbook &amp; packages</button>
+        </div>
+        {view === 'playbook' && <SalesPlaybookPanel />}
+        <div hidden={view !== 'pipeline'}>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {([['New', stats.new], ['Approved', stats.approved], ['Follow-ups due', stats.due], ['Clients won', stats.won]] as const).map(([label, number]) =>
                 <div key={label} className={panel}><p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-3xl font-bold tabular-nums">{loaded ? number : '—'}</p></div>)}
@@ -252,6 +265,11 @@ export default function SalesCommandCenter() {
             <span>Contacted: {stats.contacted}</span><span>Replied: {progress(stats.replied, stats.contacted)}</span>
             <span>Discovery calls: {progress(stats.discovery, stats.contacted)}</span><span>Won: {progress(stats.won, stats.contacted)}</span>
         </div>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className={panel}><p className="text-xs text-slate-500">Approved open setup quotes</p><p className="mt-1 text-xl font-bold">{loaded ? dollars(quotedSetup) : '—'}</p></div>
+            <div className={panel}><p className="text-xs text-slate-500">Won monthly care quoted</p><p className="mt-1 text-xl font-bold">{loaded ? dollars(signedMonthly) : '—'}</p></div>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">Approved deal terms on loaded prospects only, not cash collected or verified recurring revenue.</p>
         <ResearchPanel showToday={() => { setFilter("Today’s AI leads"); setQuery(""); void loadPage(0, false); }} reload={() => loadPage(0, false)} />
         <details className={`my-6 ${panel}`}>
             <summary className="cursor-pointer font-semibold">Manual import (optional fallback)</summary>
@@ -291,5 +309,7 @@ export default function SalesCommandCenter() {
             {lead ? <LeadReview key={`${lead.id}:${lead.version}`} lead={lead} now={now} busy={busy} update={update} announce={setStatus} /> :
                 <section className={`${panel} flex min-h-40 items-center justify-center text-sm text-slate-500`}>Select a firm to review its evidence and outreach.</section>}
         </div>
+        </div>
     </main>;
 }
+

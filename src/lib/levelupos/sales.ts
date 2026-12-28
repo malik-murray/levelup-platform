@@ -14,6 +14,7 @@ export type Prospect = {
     stage: Stage; draft: Draft; approved_at: string | null; touches: Touch[];
     replied_at: string | null; discovery_at: string | null; won_at: string | null;
     notes: string; version: number; created_at: string; updated_at: string;
+    deal_plan?: DealPlan | null;
     research_domain?: string | null; research_run_id?: string | null; research_evidence?: ResearchEvidence | null;
 };
 export type ImportRow = Pick<Prospect, 'firm_key' | 'source_id' | 'title' | 'rank' | 'fit' | 'outlook' | 'reason' | 'blocker' | 'source' | 'recipient' | 'suggested_channel' | 'suggestions' | 'draft'>;
@@ -153,7 +154,8 @@ export function nextStages(stage: Stage): Stage[] {
     }
 }
 export type Action = { kind: 'save_draft'; draft: Draft } | { kind: 'approve' } |
-    { kind: 'record_contact' } | { kind: 'stage'; stage: Stage } | { kind: 'notes'; notes: string };
+    { kind: 'record_contact' } | { kind: 'stage'; stage: Stage } | { kind: 'notes'; notes: string } |
+    { kind: 'save_deal'; plan: DealPlan } | { kind: 'approve_deal' };
 export function parseAction(value: unknown): { id: string; version: number; action: Action } {
     const raw = object(value);
     const id = str(raw.id, 'prospect ID', 36, true);
@@ -163,6 +165,11 @@ export function parseAction(value: unknown): { id: string; version: number; acti
     const action = object(raw.action);
     switch (action.kind) {
         case 'save_draft': return { id, version, action: { kind: 'save_draft', draft: parseDraft(action.draft) } };
+        case 'save_deal': {
+            try { return { id, version, action: { kind: 'save_deal', plan: parseDealPlan(action.plan) } }; }
+            catch (error) { if (error instanceof DealInputError) throw new SalesInputError(error.message); throw error; }
+        }
+        case 'approve_deal':
         case 'approve': case 'record_contact': return { id, version, action: { kind: action.kind } };
         case 'stage': return { id, version, action: { kind: 'stage', stage: oneOf(action.stage, stages, 'stage') } };
         case 'notes': return { id, version, action: { kind: 'notes', notes: str(action.notes, 'notes', 5000) } };
@@ -173,6 +180,17 @@ export function changesFor(lead: Prospect, action: Action, now: string): Partial
     const update = { version: lead.version + 1, updated_at: now };
     switch (action.kind) {
         case 'notes': return { ...update, notes: action.notes };
+        case 'save_deal': {
+            if (!dealStage(lead.stage)) throw new SalesInputError('Plan a deal only after a reply, during discovery or proposal.');
+            return { ...update, deal_plan: { ...action.plan, approved_at: null, approved_text: null } };
+        }
+        case 'approve_deal': {
+            if (!dealStage(lead.stage) || !lead.deal_plan || !proposalReady(lead.deal_plan))
+                throw new SalesInputError('Save a complete deal plan with no placeholders before approval.');
+            // Snapshot the exact text approved, so later catalog edits cannot change it.
+            const plan = parseDealPlan(lead.deal_plan);
+            return { ...update, deal_plan: { ...plan, approved_at: now, approved_text: proposalText(lead.title, plan) } };
+        }
         case 'save_draft':
             if (!canWork(lead)) throw new SalesInputError('Outreach is closed for this prospect.');
             return { ...update, draft: action.draft, approved_at: null };
@@ -190,6 +208,8 @@ export function changesFor(lead: Prospect, action: Action, now: string): Partial
         }
         case 'stage': {
             if (!nextStages(lead.stage).includes(action.stage)) throw new SalesInputError('That stage transition is not available.');
+            if (['proposal', 'won'].includes(action.stage) && lead.deal_plan && (!lead.deal_plan.approved_at || !lead.deal_plan.approved_text || !proposalReady(lead.deal_plan)))
+                throw new SalesInputError('Approve the saved deal plan before recording a proposal or win.');
             return { ...update, stage: action.stage, approved_at: null,
                 ...(action.stage === 'replied' && !lead.replied_at ? { replied_at: now } : {}),
                 ...(action.stage === 'discovery' && !lead.discovery_at ? { discovery_at: now } : {}),
@@ -208,3 +228,114 @@ export function metrics(leads: Prospect[], now: number) {
         won: leads.filter(p => p.won_at).length,
     };
 }
+
+
+// Deterministic catalog and proposal rules. No model, network or sending.
+export const servicePackages = [
+    { id: 'launch', name: 'Intake Launch', setup: 2500, monthly: 250, timeline: '1–2 weeks', scope: 'One intake form and route, acknowledgment, task notification, handoff guide, testing and one training session.', support: 'Monitoring and up to 1 hour/month of minor changes.' },
+    { id: 'growth', name: 'Intake & Follow-up', setup: 5000, monthly: 500, timeline: '2–4 weeks', scope: 'Up to 3 workflows: intake/routing, scheduling/reminders, follow-up/dashboard; up to 2 supported integrations.', support: 'Monitoring and up to 2 hours/month of minor changes.' },
+    { id: 'ops', name: 'Practice Ops', setup: 10000, monthly: 900, timeline: '4–6 weeks', scope: 'Up to 5 workflows and 3 supported integrations, reporting, permissions review, training and monitoring.', support: 'Monitoring and up to 4 hours/month of minor changes.' },
+] as const;
+export type PackageId = typeof servicePackages[number]['id'];
+export type DealPlan = {
+    package_id: PackageId; setup: number; monthly: number; other_annual_cost: number;
+    weekly_hours: number; hourly_cost: number; weeks: number; realization: number;
+    problem: string; buyer: string; success: string; scope: string; next_action: string; timeline: string;
+    approved_at: string | null; approved_text: string | null;
+};
+export const discoveryQuestions = [
+    'Which repetitive task is slowing down intake or staff? How is it handled today?',
+    'What is the weekly volume, time per item, and rework?',
+    'What systems are used, and what access and data handling would be authorized?',
+    'What measurable result would make a pilot worthwhile?',
+    'Who approves the pilot, what is the budget and when is the decision?',
+];
+export const objectionResponses = [
+    ['We already have software', 'Keep it. Identify one handoff or supported integration that still requires manual effort.'],
+    ['We are hiring', 'Automation can complement staffing and recover capacity; do not promise headcount reductions.'],
+    ['Too expensive', 'Scope down to one bottleneck and compare a conservative value scenario with total cost.'],
+    ['Data security', 'Use firm-approved access, synthetic test data and a permissions review. Never guarantee compliance.'],
+    ['Not now', 'Ask if a future check-in is welcome and honor opt-outs.'],
+] as const;
+export const packageFor = (id: PackageId) => servicePackages.find(p => p.id === id)!;
+export function newDealPlan(id: PackageId = 'growth'): DealPlan {
+    const p = packageFor(id);
+    return { package_id: id, setup: p.setup, monthly: p.monthly, other_annual_cost: 0, weekly_hours: 0, hourly_cost: 0,
+        weeks: 48, realization: 60, problem: '', buyer: '', success: '', scope: p.scope, next_action: '', timeline: p.timeline, approved_at: null, approved_text: null };
+}
+export class DealInputError extends Error {}
+export function parseDealPlan(value: unknown): DealPlan {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DealInputError('Invalid deal plan.');
+    const raw = value as Record<string, unknown>;
+    const id = raw.package_id;
+    if (!servicePackages.some(p => p.id === id)) throw new DealInputError('Choose a service package.');
+    const num = (key: string, max: number, min = 0) => {
+        const v = raw[key];
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new DealInputError('Invalid ' + key.replaceAll('_', ' ') + '.');
+        return v;
+    };
+    const str = (key: string, max: number) => {
+        const v = raw[key];
+        if (typeof v !== 'string' || v.length > max) throw new DealInputError('Invalid ' + key.replaceAll('_', ' ') + '.');
+        return v.trim();
+    };
+    const wholeDollars = (key: string, max: number) => {
+        const v = num(key, max);
+        if (!Number.isInteger(v)) throw new DealInputError('Quote fees in whole US dollars.');
+        return v;
+    };
+    return { package_id: id as PackageId, setup: wholeDollars('setup', 1000000), monthly: wholeDollars('monthly', 100000),
+        other_annual_cost: wholeDollars('other_annual_cost', 1000000), weekly_hours: num('weekly_hours', 500),
+        hourly_cost: num('hourly_cost', 1000), weeks: num('weeks', 52, 1), realization: num('realization', 100),
+        problem: str('problem', 1000), buyer: str('buyer', 180), success: str('success', 700),
+        scope: str('scope', 2000), next_action: str('next_action', 500), timeline: str('timeline', 160), approved_at: null, approved_text: null };
+}
+export function proposalReady(plan: DealPlan): boolean {
+    return plan.setup > 0 && plan.monthly >= 0 && [plan.problem, plan.buyer, plan.success, plan.scope, plan.next_action, plan.timeline]
+        .every(v => typeof v === 'string' && v.trim() && !/\[[^\]\n]+\]/.test(v));
+}
+export function dealStage(stage: string) { return ['replied', 'discovery', 'proposal'].includes(stage); }
+export function roi(plan: DealPlan) {
+    const annual = plan.weekly_hours * plan.hourly_cost * plan.weeks * plan.realization / 100;
+    const firstYear = plan.setup + plan.monthly * 12 + plan.other_annual_cost;
+    const monthlyNet = (annual - plan.other_annual_cost) / 12 - plan.monthly;
+    return { annual, firstYear, net: annual - firstYear,
+        returnPct: firstYear > 0 ? (annual - firstYear) / firstYear * 100 : null,
+        payback: monthlyNet > 0 ? plan.setup / monthlyNet : null };
+}
+export const dollars = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export function proposalText(firm: string, plan: DealPlan) {
+    const p = packageFor(plan.package_id), r = roi(plan);
+    return [
+        'Level Up Solutions | Proposed automation pilot for ' + firm,
+        'Current process: ' + plan.problem,
+        'Proposed package: ' + p.name,
+        'Agreed scope: ' + plan.scope,
+        'Success criterion: ' + plan.success,
+        'Estimated delivery: ' + plan.timeline + ' after agreed scope, deposit, approved access and test data.',
+        'Implementation: ' + dollars(plan.setup) + ' (suggested 50% kickoff / 50% acceptance).',
+        'Monthly care: ' + dollars(plan.monthly) + '. ' + (plan.monthly > 0 ? p.support : 'No ongoing support included.'),
+        'Other annual cost estimate: ' + dollars(plan.other_annual_cost) + '. Confirm client-owned subscriptions, taxes and usage fees before signing.',
+        'First-year estimated cost: ' + dollars(r.firstYear) + '.',
+        ...(plan.weekly_hours > 0 && plan.hourly_cost > 0 ? [
+            'Illustrative annual recovered labor value: ' + dollars(r.annual) + ' (' + plan.weekly_hours + ' hrs/week × ' + plan.hourly_cost.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }) + '/hr × ' + plan.weeks + ' weeks × ' + plan.realization + '% realization).',
+            'Illustrative first-year net value: ' + dollars(r.net) + '. Recovered capacity is not guaranteed cash savings.',
+        ] : ['No ROI estimate supplied; establish a baseline before claiming savings.']),
+        'Exclusions: client licenses and usage costs unless included in writing, complex migrations, custom APIs, legal advice or judgments, and out-of-scope work. Use approved access and synthetic/redacted test data; confidentiality and actual security requirements must be agreed separately.',
+        'Next step: ' + plan.next_action,
+        'For discussion; subject to final written agreement.',
+    ].join('\n\n');
+}
+export function outreachStarter(touchCount: number, channel: string) {
+    const asks = [
+        'I noticed [verified public hiring or workflow signal]. I help small firms streamline intake and administrative handoffs. Would a 20-minute workflow assessment be useful?',
+        'Is [specific workflow] something your team is looking to improve? I would be happy to map the process with you.',
+        'A focused pilot could address [verified bottleneck]. Would it help to discuss how to measure time saved?',
+        'Who handles [specific workflow] at your firm? I would appreciate a brief conversation if relevant.',
+        'I will close the loop here. If [specific workflow] becomes a priority, feel free to reach out. I will not follow up again.',
+    ];
+    const body = (channel === 'phone' ? 'Hi [name], this is [your name] with Level Up Solutions. ' : 'Hi [name],\n\n') +
+        asks[Math.max(0, Math.min(4, touchCount))] + (channel === 'phone' ? '' : '\n\n[Signature]');
+    return { subject: channel === 'email' ? touchCount === 0 ? 'A question about your intake workflow' : 'Following up on intake workflow' : '', body };
+}
+
