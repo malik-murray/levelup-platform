@@ -1,3 +1,4 @@
+import {chiefCalendar} from '@/lib/levelupos/calendar-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
@@ -51,6 +52,7 @@ export async function POST(request:NextRequest){
    return json({reply,brief,context,...(conversation?{memoryEnabled:memory.enabled,memoryAvailable:memory.available,memorySaved:saved,memoryWarning:keep&&memory.enabled&&!saved?'The action may have succeeded, but this exchange could not be saved to memory.':!memory.available?'Saved memory is unavailable right now.':undefined}:{})});
   };
   if(conversation){const intent=memoryIntent(raw);if(intent){const reply=intent.kind==='remember'?await saveNote(db,userId,input.requestId as string,intent.note,memory):memoryReply(intent,memory);return finish(reply,null,currentContext,false);}}
+  if(conversation){const calendarReply=await chiefCalendar(db,userId,raw,input.requestId as string);if(calendarReply!==null)return finish(calendarReply,null,{},false);}
   const brief=await readChief(db,userId);
   let command:Command;
   try{

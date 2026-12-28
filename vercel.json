@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/agent-push",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/calendar",
+      "schedule": "* * * * *"
     }
   ]
 }
