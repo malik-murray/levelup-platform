@@ -30,7 +30,10 @@ export async function GET(request: NextRequest) {
             return { newCount: newLeads.count, latest: run.data, leads: newLeads.data ?? [] };
         };
         // One unavailable agent must not hide the other or the rest of the dashboard.
-        const [sales, career, finance, funding, contracts, markets] = await Promise.allSettled([readSales(), readCareerWatch(supabase, user.id, 3), readFinancePreview(supabase, user.id), readFundingPreview(supabase,user.id), readContractPreview(supabase,user.id), readMarketPreview(supabase,user.id)]);
+        const [sales, career, finance, funding, contracts, markets, replies] = await Promise.allSettled([readSales(), readCareerWatch(supabase, user.id, 3), readFinancePreview(supabase, user.id), readFundingPreview(supabase,user.id), readContractPreview(supabase,user.id), readMarketPreview(supabase,user.id),
+            supabase.from('levelupos_agent_questions').select('id,scope,answered_at')
+                .eq('user_id',user.id).order('created_at',{ascending:false}).limit(50)
+        ]);
         const result: DashboardPreview = {
             sales: sales.status === 'fulfilled' ? sales.value : null,
             career: career.status === 'fulfilled' ? career.value : null,
@@ -40,6 +43,7 @@ export async function GET(request: NextRequest) {
             contracts: contracts.status === 'fulfilled' ? contracts.value : null,
             markets: markets.status === 'fulfilled' ? markets.value : null,
         };
-        return json(result);
+        return json({ ...result, owner:user.id, replies:replies.status==='fulfilled' ? replies.value.data : null });
     } catch { return json({ error: 'Agent previews unavailable.' }, 503); }
 }
+

@@ -153,7 +153,7 @@ export default function HabitDailyEntrySection({
     const [dailyPlanOpen, setDailyPlanOpen] = useState(true);
     const [prioritiesOpen, setPrioritiesOpen] = useState(true);
     const [habitsOpen, setHabitsOpen] = useState(false);
-    const [todosOpen, setTodosOpen] = useState(true);
+    const [todosOpen, setTodosOpen] = useState(false);
     const [habitSubsectionsOpen, setHabitSubsectionsOpen] = useState({
         morning: true,
         afternoon: true,
@@ -1132,7 +1132,7 @@ export default function HabitDailyEntrySection({
                 }`}
             >
             <div className={`min-w-0 ${planClassName ?? ''}`}>
-        <div className={`${neon.panel} min-w-0 overflow-x-clip`}>
+        <div className={`rounded-2xl border border-white/10 bg-[#0d1421] min-w-0 overflow-x-clip`}>
             {/* Daily Plan - collapsible header */}
             <button
                 type="button"
@@ -1140,7 +1140,7 @@ export default function HabitDailyEntrySection({
                 aria-expanded={dailyPlanOpen}
                 className="flex w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
             >
-                <h2 className="text-2xl font-bold text-[#ffe066]" style={{ textShadow: '0 0 14px rgba(255,200,80,0.25)' }}>
+                <h2 className="text-lg font-semibold text-white">
                     Daily Plan
                 </h2>
                 <svg
@@ -1154,11 +1154,10 @@ export default function HabitDailyEntrySection({
                 </svg>
             </button>
             <CollapsiblePanel open={dailyPlanOpen}>
-            <div className="min-w-0 space-y-6 overflow-hidden px-4 pb-4">
+            <div className="min-w-0 space-y-3 overflow-hidden px-3 pb-3">
             <p className="text-xs text-slate-400">
-                Priorities and to-dos stay linked with your task backlog.{' '}
                 <Link href="/todo" className="text-[#ffe066] underline-offset-2 hover:underline">
-                    Triage on To-Do page
+                    Manage task backlog →
                 </Link>
             </p>
             {/* Priorities - collapsible */}
@@ -1257,7 +1256,7 @@ export default function HabitDailyEntrySection({
                     aria-expanded={todosOpen}
                     className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
                 >
-                    <span className="text-base font-bold tracking-tight text-[#a7f3d0]">Today&apos;s To-Do List</span>
+                    <span className="text-base font-bold tracking-tight text-[#a7f3d0]">To-dos · {todos.length}</span>
                     <svg
                         className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${todosOpen ? 'rotate-180' : ''}`}
                         fill="none"

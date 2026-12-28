@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { changeLabel, marketStatus } from '@/lib/levelupos/market-agent';
 import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
 import { NOTICE_TYPES } from '@/lib/levelupos/contracts';
@@ -12,43 +12,25 @@ import { neon } from '../neonTheme';
 const heading = 'text-base font-semibold text-[#ffe066] sm:text-lg';
 const small = 'text-xs text-slate-300';
 const label = 'text-[11px] uppercase tracking-wide text-slate-400';
-const panel = neon.widget + ' min-w-0 p-4';
+const panel = 'min-w-0 rounded-2xl border border-white/10 bg-[#0d1421] p-4';
 const number = 'text-2xl font-bold tabular-nums text-white';
 const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-export default function AgentPreviewCards() {
-    const [data, setData] = useState<DashboardPreview | null>(null);
-    const [failed, setFailed] = useState(false);
-    const refresh = useCallback(async (signal?: AbortSignal) => {
-        try {
-            const response = await fetch('/api/levelupos/dashboard-preview', { cache: 'no-store', signal });
-            if (!response.ok) throw new Error('Unable to load previews.');
-            const next: DashboardPreview = await response.json();
-            if (!signal?.aborted) { setData(next); setFailed(false); }
-        } catch {
-            if (!signal?.aborted) { setFailed(true); setData(null); }
-        }
-    }, []);
-    useEffect(() => {
-        const controller = new AbortController();
-        void refresh(controller.signal);
-        const timer = window.setInterval(() => { if (!document.hidden) void refresh(controller.signal); }, 60000);
-        const focus = () => void refresh(controller.signal);
-        window.addEventListener('focus', focus);
-        return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
-    }, [refresh]);
-
+export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardPreview|null;failed:boolean;refresh:()=>void}) {
+    const [filter,setFilter]=useState('Sales');
+    const names=['Sales','Career','Finance','Funding','Contracts','Markets'];
     const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding, contracts = data?.contracts, markets = data?.markets;
     const loading = !data && !failed;
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
-            <div className="flex flex-wrap gap-2"><Link href="/levelupos/ask" className={neon.buttonOutline}>Ask an agent</Link><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button></div>
+            <div className="flex flex-wrap gap-2"><Link href="/levelupos/ask" className={neon.buttonOutline}>Inbox</Link><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh</button></div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-2">
-            <article className={panel} aria-label="Sales agent preview">
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 text-sm lg:hidden">{names.map(name=><button key={name} className="h-11 rounded-lg aria-pressed:bg-white/10 aria-pressed:text-[#ffe066]" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <article className={panel+(filter==='Sales'?'':' hidden lg:block')} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Sales Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
                     <Link href="/levelupos/sales" className={neon.buttonOutline}>Open sales</Link>
@@ -68,7 +50,7 @@ export default function AgentPreviewCards() {
                         </ul>}
                     </>}
             </article>
-            <article className={panel} aria-label="Career agent preview">
+            <article className={panel+(filter==='Career'?'':' hidden lg:block')} aria-label="Career agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>GS-13 OTW Job Watch</h3><p className={small}>Weekly · Monday 8 AM ET</p></div>
                     <Link href="/career" className={neon.buttonOutline}>Open career</Link>
@@ -88,7 +70,7 @@ export default function AgentPreviewCards() {
                         </ul>}
                     </>}
             </article>
-            <article className={panel} aria-label="Personal finance agent preview">
+            <article className={panel+(filter==='Finance'?'':' hidden lg:block')} aria-label="Personal finance agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Personal Finance Agent</h3><p className={small}>Weekly · Saturday 8 AM ET</p></div>
                     <Link href="/finance/agent" className={neon.buttonOutline}>Open finance</Link>
@@ -105,7 +87,7 @@ export default function AgentPreviewCards() {
                         <p className={small + ' mt-1'}>Dated snapshot, not live balances. Open finance for coverage and actions.</p>
                     </>}
             </article>
-            <article className={panel} aria-label="Grants and funding agent preview">
+            <article className={panel+(filter==='Funding'?'':' hidden lg:block')} aria-label="Grants and funding agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Grants &amp; Funding Agent</h3><p className={small}>Daily research · Around 9 AM ET</p></div>
                     <Link href="/levelupos/funding" className={neon.buttonOutline}>Open funding</Link>
@@ -122,7 +104,7 @@ export default function AgentPreviewCards() {
                         {funding.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{funding.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{FUNDING_TYPES[c.funding_type]} · {c.fit_score}/100</span></li>)}</ul>}
                     </>}
             </article>
-            <article className={panel} aria-label="Government contracting agent preview">
+            <article className={panel+(filter==='Contracts'?'':' hidden lg:block')} aria-label="Government contracting agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Government Contracting Agent</h3><p className={small}>Daily research · Around 8 AM ET</p></div>
                     <Link href="/levelupos/contracts" className={neon.buttonOutline}>Open contracts</Link>
@@ -140,7 +122,7 @@ export default function AgentPreviewCards() {
                         <p className={small+' mt-2'}>Federal notices are research only; all bids require independent ethics review.</p>
                     </>}
             </article>
-            <article className={panel} aria-label="Stock and crypto agent preview">
+            <article className={panel+(filter==='Markets'?'':' hidden lg:block')} aria-label="Stock and crypto agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className={heading}>Stock &amp; Crypto AI Agent</h3><p className={small}>Weekly · Saturday around 8 AM ET</p></div><Link href="/markets/agent" className={neon.buttonOutline}>Open markets AI</Link></div>
                 {loading?<p className="mt-3 text-sm">Loading market briefing…</p>:!markets?<p className="mt-3 text-sm text-amber-200">Market briefing unavailable. Refresh to retry.</p>:<>
                     <div className="mt-3 grid grid-cols-2 gap-3"><div><p className={label}>Watchlist</p><p className={number}>{markets.watchlistCount}</p></div><div><p className={label}>Covered</p><p className={number}>{markets.coveredCount}/{markets.watchlistCount}</p></div></div>
@@ -154,3 +136,4 @@ export default function AgentPreviewCards() {
         </div>
     </section>;
 }
+
