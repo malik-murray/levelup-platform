@@ -1,0 +1,7 @@
+# Career application tracker
+
+The Career agent separates its GS-13 opportunity watch from the application tracker at `/career/applications`. Add an application manually (including jobs from outside the watch) or prefill from a watch vacancy. Closed vacancy listings no longer remove the corresponding tracked application. Identical USAJOBS control numbers or announcement/agency combinations are unique per owner.
+
+The tracker stores confirmed stage, status date, optional original application date, follow-up and interview date, notes and evidence. A database trigger appends dated stage/evidence changes and increments the version atomically. Authenticated users can only access their own rows. History is not client-writable; concurrent edits use optimistic version checks. The tracker uses conservative local notice parsing with user confirmation, not live USAJOBS account or inbox syncing. Referral is not an interview invitation. Chief includes active applications and their follow-up dates in the daily career signals. No paid AI calls or automatic submissions. Follow-up dates are dashboard priorities rather than a dedicated new push schedule.
+
+Run `node --experimental-strip-types --test scripts/test-career-applications.mjs` for parser and validation tests. Database tests should use synthetic owner fixtures inside rolled-back transactions, including history, version, owner isolation and duplicate prevention.

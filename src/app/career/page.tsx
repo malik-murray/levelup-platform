@@ -22,10 +22,12 @@ export default async function CareerPage() {
             <Link href="/dashboard" className="hover:underline">← Dashboard</Link>
             <Link href="/levelupos" className="hover:underline">LevelUpOS</Link>
             <Link href="/career" className="hover:underline">Refresh career report</Link>
+            <Link href="/career/applications" className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950">My applications →</Link>
         </nav>
         <header className="mb-6">
             <h1 className="text-3xl font-bold">GS-13 OTW · Career Agent</h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">USAJOBS · Series 2210 and 0343 · GS-13 with GS-14/15 promotion potential · permanent · DC area or eligible remote.</p>
+            <p className="mt-2 text-sm"><Link className="font-semibold underline" href="/career/applications">Track applications, referrals, interviews and follow-ups →</Link></p>
             <p className="mt-2 text-sm">ChatGPT job watch · Monday 8 AM Eastern. Research and application preparation only; nothing is submitted.</p>
         </header>
         {!watch ? <div role="status" className={panel}>Career watch unavailable. Refresh the page to retry.</div> : <>
@@ -57,6 +59,7 @@ export default async function CareerPage() {
                         {job.blockers && <p className="mt-2 text-sm"><strong>Verify:</strong> {job.blockers}</p>}
                         <p className="mt-2 text-sm"><strong>Application preparation:</strong> {job.packageStatus || 'Not verified. Review the latest ChatGPT job-watch report.'}</p>
                         <a href={usajobsLink(job.control)!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300">Open official announcement ↗</a>
+                        <Link href={'/career/applications?job='+job.control} className="ml-2 mt-3 inline-flex rounded-lg border border-slate-500/40 px-3 py-2 text-sm font-semibold">Track application</Link>
                     </article>)}</div>}
                 {watch.total > watch.jobs.length && <p className="mt-2 text-xs text-slate-500">Showing up to 50 current records.</p>}
             </section>
@@ -70,3 +73,4 @@ export default async function CareerPage() {
         </>}
     </main>;
 }
+
