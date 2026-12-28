@@ -37,7 +37,7 @@ export type Command=
  | {kind:'agent';scope:AgentScope}
  | {kind:'add';title:string;scope:Scope;due:string|null;priority:Task['priority']}
  | {kind:'complete'|'reopen'|'prioritize';target:string}
- | {kind:'move';target:string;due:string}
+ | {kind:'move';target:string;due:string;priority?:'high'}
  | {kind:'focus';scope:AgentScope|null}
  | {kind:'ask';scope:AgentScope;question:string}
  | {kind:'context';scope:AgentScope;note:string}

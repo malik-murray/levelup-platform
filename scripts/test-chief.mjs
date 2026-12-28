@@ -36,3 +36,39 @@ test('agent follow-ups require an explicitly selected agent',()=>{
  assert.ok('reply' in resolveFollowup('Tell them to research',{},day));
  assert.ok('reply' in resolveFollowup('Thank you',{},day));
 });
+const {conversationalCommand,memoryIntent,memoryReply,normalizeContext,riskyCredential}=await import('../src/lib/levelupos/chief-memory.ts');
+const taskId='1c9582d5-adcd-4699-bc7e-d2a8e4a0c153';
+const naturalBrief=makeBrief({...base,tasks:[{...task,id:taskId,title:'review outreach emails'}]});
+test('natural requests and embedded dates',()=>{
+ const parse=s=>conversationalCommand(s,{},naturalBrief).command;
+ assert.equal(parse('What is on my plate today?').kind,'brief');
+ assert.equal(parse('What’s on my plate?').kind,'brief');
+ assert.equal(parse('What is on my plate?').kind,'brief');
+ assert.equal(parse('Anything due soon?').kind,'deadlines');
+ assert.equal(parse('Could you put review prospects on my list for tomorrow?').due,'2026-12-28');
+ assert.equal(parse('I need to review our pipeline tomorrow').due,'2026-12-28');
+ assert.equal(parse('Any updates from sales?').scope,'sales');
+ assert.equal(parse('Have the career agent to check jobs').kind,'ask');
+ assert.equal(parse('I want to focus on sales today').kind,'focus');
+});
+test('persistent task reference and compound update resolve exact owner task',()=>{
+ const ctx=normalizeContext({taskId,awaitingDeadline:true});
+ const cmd=conversationalCommand('Tomorrow, and make it high priority',ctx,naturalBrief).command;
+ assert.deepEqual(cmd,{kind:'move',target:taskId,due:'2026-12-28',priority:'high'});
+ assert.equal(conversationalCommand('I took care of outreach emails',{},naturalBrief).command.target,taskId);
+ const amb=makeBrief({...base,tasks:[{...task,id:taskId,title:'review outreach emails'},{...task,id:'b',title:'draft outreach emails'}]});
+ assert.match(conversationalCommand('I took care of outreach emails',{},amb).reply,/multiple matching/);
+ assert.ok('reply' in conversationalCommand('Send all external messages now',{},naturalBrief));
+});
+test('memory intent, recall, pause and credentials',()=>{
+ const note={id:'n',kind:'note',message:'I prefer morning outreach',reply:null,context:{},created_at:'2026-12-27T12:00:00Z'};
+ const turn={id:'t',kind:'turn',message:'Review sales pipeline',reply:'Saved a task.',context:{},created_at:'2026-12-27T12:00:00Z'};
+ const snapshot={available:true,enabled:true,notes:[note],turns:[turn]};
+ assert.deepEqual(memoryIntent('Remember that I prefer morning outreach'),{kind:'remember',note:'I prefer morning outreach'});
+ assert.match(memoryReply(memoryIntent('What did we talk about sales?'),snapshot),/Review sales pipeline/);
+ assert.match(memoryReply(memoryIntent('What do you remember about me?'),snapshot),/prefer morning outreach/);
+ assert.match(memoryReply(memoryIntent('What do you remember about me?'),{...snapshot,enabled:false}),/paused/);
+ assert.equal(riskyCredential('My password is test123'),true);
+ assert.equal(riskyCredential('Review my resume'),false);
+ assert.deepEqual(normalizeContext({taskId:'fake',agent:'unknown'}),{});
+});
