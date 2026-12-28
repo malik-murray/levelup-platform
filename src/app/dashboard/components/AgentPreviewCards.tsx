@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import ChiefPanel from '@/app/levelupos/chief-of-staff/ChiefPanel';
 import { useState } from 'react';
 import { changeLabel, marketStatus } from '@/lib/levelupos/market-agent';
 import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
@@ -24,6 +25,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
+        <div className="mb-4"><ChiefPanel compact/></div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
             <div className="flex flex-wrap gap-2"><Link href="/levelupos/ask" className={neon.buttonOutline}>Inbox</Link><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh</button></div>

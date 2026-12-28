@@ -3,6 +3,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthHashErrorHandler } from "@/components/AuthHashErrorHandler";
 import { GlobalHomeButton } from "@/components/GlobalHomeButton";
+import ChiefVoiceButton from "@/components/ChiefVoiceButton";
 import { ServiceWorkerUpdater } from "@/components/ServiceWorkerUpdater";
 import { PlaidSyncPoller } from "@/components/PlaidSyncPoller";
 import { PlaidWebhookBootstrap } from "@/components/PlaidWebhookBootstrap";
@@ -45,6 +46,7 @@ export default function RootLayout({
             <AuthHashErrorHandler />
             <GlobalHomeButton />
             {children}
+            <ChiefVoiceButton />
         </ThemeProvider>
         </body>
         </html>
