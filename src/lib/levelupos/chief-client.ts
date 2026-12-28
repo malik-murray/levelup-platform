@@ -1,13 +1,14 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import type {Brief} from './chief';
+import type {Brief,ConversationContext} from './chief';
 export const CHIEF_CHANGED='levelup-chief-changed';
 export const CHIEF_OPEN='levelup-chief-open';
 export type ChiefPayload={message:string}|{review:string}|{restore:string};
 export function openChief(message?:string){window.dispatchEvent(new CustomEvent(CHIEF_OPEN,{detail:{message}}));}
-export async function sendChief(payload:ChiefPayload,requestId:string):Promise<{reply:string;brief:Brief|null}>{
+export class ChiefRequestError extends Error{constructor(message:string,public readonly status:number){super(message);}}
+export async function sendChief(payload:ChiefPayload,requestId:string):Promise<{reply:string;brief:Brief|null;context?:ConversationContext}>{
  const res=await fetch('/api/levelupos/chief-of-staff',{method:'POST',credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,requestId})});
- const data=await res.json();if(!res.ok)throw new Error(data.error??'Chief request failed.');
+ const data=await res.json();if(!res.ok)throw new ChiefRequestError(data.error??'Chief request failed.',res.status);
  window.dispatchEvent(new Event(CHIEF_CHANGED));return data;
 }
 export function useChief(enabled=true){

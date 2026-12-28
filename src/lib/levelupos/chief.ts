@@ -90,6 +90,31 @@ export function parseCommand(value:string,day:string):Command {
  if(m)return {kind:'move',target:m[1].trim(),due:needDue(m[2],day)};
  throw new Error(help);
 }
+// Context for a single conversation, derived only from a successful, authenticated operation.
+// A pronoun is never resolved against a guessed title or an arbitrary dashboard item.
+export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean};
+export type Followup={message:string}|{reply:string;context?:ConversationContext};
+export function resolveFollowup(value:string,context:ConversationContext,day=easternDay()):Followup{
+ const s=value.trim().replace(/^(?:hey chief[, ]+|chief[, ]+|please\s+)/i,'').replace(/[.!?]+$/,'').trim();
+ if(/^(?:thanks|thank you|okay|ok|got it|sounds good)$/i.test(s))return {reply:'You’re welcome. What else can I help with?'};
+ if(/^(?:hello|hi|hey|good morning|good evening)$/i.test(s))return {reply:'Hi! What would you like to work on? I can brief you, update your plan, or ask an agent.'};
+ if(context.awaitingDeadline&&context.taskId){
+  if(/^(?:no|no deadline|no due date|not now|skip)$/i.test(s))return {reply:'No problem. I’ll leave that task without a deadline.',context:{taskId:context.taskId}};
+  const due=parseDue(s.replace(/^(?:by|on) /i,''),day);
+  if(due)return {message:'Move task: '+context.taskId+' to '+due};
+ }
+ let m=s.match(/^(?:move|reschedule|change|push|set) (?:it|that|the task|that task)(?: (?:deadline|due date))? (?:to|for|by|on) (.+)$/i);
+ if(!m)m=s.match(/^(?:make it due|make that due|change the deadline to|change the due date to) (.+)$/i);
+ if(m)return context.taskId?{message:'Move task: '+context.taskId+' to '+m[1]}:{reply:'Which task should I reschedule? Say its exact title and the new deadline.'};
+ if(/^(?:mark (?:it|that|that task) (?:done|complete|completed)|complete (?:it|that|that task)|i (?:finished|completed) (?:it|that)|(?:it|that) is done)$/i.test(s))return context.taskId?{message:'Complete task: '+context.taskId}:{reply:'Which task did you finish? Say its exact title.'};
+ if(/^(?:prioritize (?:it|that|that task)|make (?:it|that) (?:a |high |a high )?priority|make (?:it|that) high priority)$/i.test(s))return context.taskId?{message:'Prioritize task: '+context.taskId}:{reply:'Which task should I prioritize? Say its exact title.'};
+ if(/^(?:reopen|undo completing) (?:it|that|that task)$/i.test(s))return context.taskId?{message:'Reopen task: '+context.taskId}:{reply:'Which completed task should I reopen?'};
+ m=s.match(/^(?:ask|tell) (?:them|that agent|the agent|it) (?:to )?(.+)$/i);
+ if(m)return context.agent?{message:'Ask '+context.agent+': '+m[1]}:{reply:'Which agent should I ask? Choose sales, career, finance, funding, contracting, or markets.'};
+ m=s.match(/^(?:what about|how about|and) (?:my )?(.+?)(?: agent)?$/i);
+ if(m&&agent(m[1]))return {message:'Show '+agent(m[1])};
+ return {message:value};
+}
 export function matchTask(tasks:Task[],target:string){
  const t=target.trim().toLocaleLowerCase(),matches=tasks.filter(task=>task.id===target||task.title.toLocaleLowerCase()===t);
  if(matches.length!==1)throw new Error(matches.length?'Several tasks have that title. Select the exact task in the dashboard.':'Task not found. Use its exact title or select it on the dashboard.');
