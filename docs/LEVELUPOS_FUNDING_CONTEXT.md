@@ -1,0 +1,7 @@
+# Grants & Funding Agent and Agent Context
+Daily ChatGPT task researches sponsor-verified funding opportunities, writing owner-scoped records and run counts. Distinguish intake availability, eligibility and review decision. Missing gates, incomplete scans, and stale sources must remain visible. Fit score means relevance, not probability. Funding type and actual funding recipient are explicit; no fee, application, investment, or commitment is executed automatically.
+- /levelupos/funding: searchable categorized feed, save/dismiss, sponsor links, award descriptions, deadlines and blocker/next-step details.
+- /dashboard: summary card and link to Agent Context.
+- /levelupos/context: private scope-specific goals/preferences only, seeded with reviewed editable summaries, no raw history. Scheduled tasks read enabled notes and may propose a new limited goal/preference when Personal Context is available. User must review and approve suggestions. No arbitrary chat archive API or private conversation data in source code. Disable or clear a scope to control what agents consume. Do not put sensitive financial values, credentials, or unrelated personal records in notes.
+- All reads use user-scoped authenticated Supabase session and owner RLS. Only review_status is authenticated-writable on funding opportunities. Context is owner editable. User review state must not be overwritten by automated source refresh.
+- `node --experimental-strip-types scripts/test-funding-agent.mjs` verifies parser and readiness gates.

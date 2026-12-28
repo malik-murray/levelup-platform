@@ -1,0 +1,3 @@
+alter table public.levelupos_agent_context add column suggested_notes text check(suggested_notes is null or char_length(suggested_notes) between 1 and 1600), add column suggested_at timestamptz;
+alter table public.levelupos_agent_context add constraint levelupos_context_suggestion_pair check ((suggested_notes is null) = (suggested_at is null));
+grant update(suggested_notes,suggested_at) on public.levelupos_agent_context to service_role;
