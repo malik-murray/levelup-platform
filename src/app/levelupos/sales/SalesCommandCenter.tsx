@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {CHIEF_CHANGED,openChief} from '@/lib/levelupos/chief-client';
 import ResearchPanel from './ResearchPanel';
+import {GmailPanel,GmailLead,useGmail} from './GmailPanel';
 import { SalesPlaybookPanel, DealWorkspace } from './SalesPlaybook';
 import { easternClock } from '@/lib/levelupos/sales-research';
 import { useCallback, useEffect, useState } from 'react';
@@ -41,8 +42,8 @@ function matches(lead: Prospect, filter: Filter, now: number) {
     }
 }
 
-function LeadReview({ lead, now, busy, update, announce }: {
-    lead: Prospect; now: number; busy: boolean; update: (action: Action) => Promise<void>; announce: (message: string) => void;
+function LeadReview({ lead, now, busy, update, announce, gmailConnected, send, refresh }: {
+    lead: Prospect; now: number; busy: boolean; update: (action: Action) => Promise<void>; announce: (message: string) => void; gmailConnected:boolean; send:(id:string,version:number)=>Promise<void>; refresh:()=>Promise<void>;
 }) {
     const [draft, setDraft] = useState<Draft>({ ...lead.draft });
     const [notes, setNotes] = useState(lead.notes);
@@ -141,6 +142,7 @@ function LeadReview({ lead, now, busy, update, announce }: {
             </div>
             <p className="mt-2 text-xs text-slate-500">Use copy to contact the prospect yourself; only record a contact if you actually made it. Follow-ups are spaced from recorded contact dates.</p>
         </div>}
+        <GmailLead lead={lead} connected={gmailConnected} eligible={canCopy && draft.channel==='email' && notes===lead.notes} busy={busy} send={send} refresh={refresh} />
         <DealWorkspace lead={lead} busy={busy} disabled={dirty || notes !== lead.notes} update={update} announce={announce} />
         <div className="mt-5 border-t border-slate-500/30 pt-4">
             <h3 className="font-semibold">CRM notes</h3>
@@ -165,6 +167,7 @@ function LeadReview({ lead, now, busy, update, announce }: {
 }
 
 export default function SalesCommandCenter() {
+    const gmail=useGmail();
     const [view, setView] = useState<'pipeline' | 'playbook'>('pipeline');
     const [leads, setLeads] = useState<Prospect[]>([]);
     const [total, setTotal] = useState(0);
@@ -233,6 +236,14 @@ export default function SalesCommandCenter() {
         finally { setBusy(false); }
     }
 
+    async function send(id:string,version:number){
+        if(busy)return;setBusy(true);setError('');setStatus('');
+        try{const result=await request<{recorded:boolean}>('/api/levelupos/gmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'send',id,version,confirm:true})});
+            setStatus(result.recorded?'Gmail accepted the email and CRM recorded the contact.':'Gmail accepted the email; CRM review required. Do not resend.');
+            await loadPage(0,false);await gmail.refresh();
+        }catch(e){setError(e instanceof Error?e.message:'Send not confirmed. Check Gmail before retrying.');await gmail.refresh();}
+        finally{setBusy(false);}
+    }
     const stats = metrics(leads, now);
     const quoted = leads.filter(p => ['replied','discovery','proposal'].includes(p.stage) && p.deal_plan?.approved_at);
     const signed = leads.filter(p => p.stage === 'won' && p.deal_plan?.approved_at);
@@ -250,6 +261,7 @@ export default function SalesCommandCenter() {
             <div><h1 className="text-3xl font-bold sm:text-4xl">Sales Command Center</h1><p className="mt-2 text-sm text-slate-500">Level Up Solutions · Review, approve and track qualified prospects.</p></div>
             <div className="flex gap-2"><button className={outline} type="button" onClick={()=>openChief("Update my business")}>Talk to Chief</button><button className={outline} type="button" disabled={busy} onClick={() => void loadPage(0, false)}>Refresh</button></div>
         </header>
+        <GmailPanel {...gmail} />
         <div className="mt-5 flex gap-2" aria-label="Sales workspace">
             <button type="button" disabled={busy} aria-pressed={view === 'pipeline'} className={view === 'pipeline' ? primary : outline} onClick={() => setView('pipeline')}>Pipeline</button>
             <button type="button" disabled={busy} aria-pressed={view === 'playbook'} className={view === 'playbook' ? primary : outline} onClick={() => setView('playbook')}>Playbook &amp; packages</button>
@@ -306,7 +318,7 @@ export default function SalesCommandCenter() {
                 </div>
                 {leads.length < total && <button className={`mt-4 w-full ${outline}`} type="button" disabled={busy} onClick={() => void loadPage(page + 1, true)}>Load more prospects ({leads.length}/{total})</button>}
             </section>
-            {lead ? <LeadReview key={`${lead.id}:${lead.version}`} lead={lead} now={now} busy={busy} update={update} announce={setStatus} /> :
+            {lead ? <LeadReview key={`${lead.id}:${lead.version}`} lead={lead} now={now} busy={busy} update={update} announce={setStatus} gmailConnected={!!gmail.status?.connected} send={send} refresh={async()=>{await loadPage(0,false);await gmail.refresh();}} /> :
                 <section className={`${panel} flex min-h-40 items-center justify-center text-sm text-slate-500`}>Select a firm to review its evidence and outreach.</section>}
         </div>
         </div>
