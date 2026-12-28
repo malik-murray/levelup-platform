@@ -8,7 +8,7 @@ const navBtnClass =
 
 export function GlobalHomeButton() {
     const pathname = usePathname();
-    if (pathname === '/dashboard') return null;
+    if (pathname === '/dashboard' || pathname === '/levelupos/ask') return null;
 
     return (
         <div className="fixed right-4 top-8 z-50 flex items-center gap-2">
@@ -25,3 +25,4 @@ export function GlobalHomeButton() {
         </div>
     );
 }
+
