@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AGENT_SCOPES, type AgentScope } from './agent-context';
 import { readCareerWatch } from './career-watch-server';
+import { readApplications } from './career-applications-server';
+import { closedStages, recommendation, stageLabel } from './career-applications';
 import { readFinancePreview } from './finance-agent-server';
 import { financeMoney } from './finance-agent';
 import { readFunding } from './funding-server';
@@ -30,8 +32,12 @@ export async function readChief(db:SupabaseClient,userId:string,now=new Date()):
   return {health:health('sales',asOf,run.data?.status??null,day,`${leads.count??0} new prospects · ${count} follow-ups due in loaded records`+bounded(touches.data?.length??0,touches.count??0)),signals};
  };
  const career=async():Promise<Output>=>{
-  const r=await readCareerWatch(db,userId,100),asOf=r.latest?.runDate??null;
-  return {health:health('career',asOf,r.latest?.fullCoverage?'complete':'incomplete',day,r.total+' open tracked jobs'+bounded(r.jobs.length,r.total)),signals:r.jobs.filter(j=>!['applied','submitted','interview','offered','hired'].includes(j.stage.toLowerCase())).map(j=>({id:'career:'+j.control,scope:'career',title:'Review job: '+j.title,reason:j.agency+' · '+j.ladder+(j.score!==null?' · reported fit '+j.score+'/100':''),action:'Confirm eligibility, closing time and application package in USAJOBS.',deadline:j.deadline.length===10?j.deadline:easternDay(new Date(j.deadline)),weight:66+(j.score??0)/5,asOf}))};
+  const [r,tracker]=await Promise.all([readCareerWatch(db,userId,100),readApplications(db,userId).catch(()=>null)]),asOf=r.latest?.runDate??null;
+  const active=tracker?.applications.filter(a=>!closedStages.includes(a.stage))??[];
+  const tracked=new Set(tracker?.applications.map(a=>a.usajobs_id)??[]);
+  const appSignals:Signal[]=active.filter(a=>a.stage!=='considering').map(a=>({id:'career:application:'+a.id,scope:'career',title:(a.stage==='referred'?'Prepare for potential interview: ':a.stage==='interview_scheduled'?'Prepare for interview: ':a.followup_on&&a.followup_on<=day?'Follow up: ':'Check application: ')+a.title,reason:[a.agency,stageLabel[a.stage]].filter(Boolean).join(' · '),action:recommendation(a)+' Open Career → My applications to log updates.',deadline:a.stage==='interview_scheduled'?a.interview_on??a.followup_on:a.followup_on,weight:a.stage==='interview_scheduled'?99:a.stage==='referred'?93:a.followup_on&&a.followup_on<=day?91:65,asOf:a.status_date}));
+  const jobSignals:Signal[]=r.jobs.filter(j=>!tracked.has(j.control)&&!['applied','submitted','interview','offered','hired'].includes(j.stage.toLowerCase())).map(j=>({id:'career:'+j.control,scope:'career',title:'Review job: '+j.title,reason:j.agency+' · '+j.ladder+(j.score!==null?' · reported fit '+j.score+'/100':''),action:'Confirm eligibility, closing time and application package in USAJOBS.',deadline:j.deadline.length===10?j.deadline:easternDay(new Date(j.deadline)),weight:66+(j.score??0)/5,asOf}));
+  return {health:health('career',asOf,r.latest?.fullCoverage?'complete':'incomplete',day,r.total+' open tracked jobs'+bounded(r.jobs.length,r.total)+(tracker?' · '+active.length+' active applications · '+active.filter(a=>a.stage==='referred').length+' referred':' · application tracker unavailable')),signals:[...appSignals,...jobSignals]};
  };
  const finance=async():Promise<Output>=>{
   const [r,queue]=await Promise.all([readFinancePreview(db,userId),Promise.resolve().then(()=>db.from('levelupos_transaction_review').select('id',{count:'exact',head:true}).eq('user_id',userId).is('removed_at',null)).catch(()=>({error:true,count:null}))]),asOf=r?.reportDate??null;
