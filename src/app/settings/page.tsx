@@ -131,6 +131,10 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [emailEditOpen, setEmailEditOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailChangeBusy, setEmailChangeBusy] = useState(false);
+  const [emailChangeMessage, setEmailChangeMessage] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editSaving, setEditSaving] = useState(false);
@@ -252,6 +256,35 @@ export default function SettingsPage() {
     });
     if (error) setPasswordMessage(error.message);
     else setPasswordMessage('Check your email for a link to reset your password.');
+  };
+
+  const requestEmailChange = async () => {
+    if (!email || emailChangeBusy) return;
+    const next = newEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) || next === email.toLowerCase()) {
+      setEmailChangeMessage('Enter a valid, different email address.');
+      return;
+    }
+    setEmailChangeBusy(true);
+    setEmailChangeMessage(null);
+    try {
+      // Supabase verifies the current session and controls email confirmation.
+      // Never change the user UUID, password, or account-owned application records.
+      const { error } = await supabase.auth.updateUser(
+        { email: next },
+        { emailRedirectTo: `${window.location.origin}/auth/callback?next=/settings` },
+      );
+      if (error) setEmailChangeMessage(error.message);
+      else {
+        setEmailEditOpen(false);
+        setNewEmail('');
+        setEmailChangeMessage('Email change requested. Check your current and new inboxes for confirmation links. Your current login remains active until the change is confirmed.');
+      }
+    } catch {
+      setEmailChangeMessage('Could not request the email change. Try again later.');
+    } finally {
+      setEmailChangeBusy(false);
+    }
   };
 
   const openEdit = () => {
@@ -376,6 +409,31 @@ export default function SettingsPage() {
                   <IconPencil />
                 </button>
               </div>
+
+              <button
+                type="button"
+                className={`${rowShell()} w-full text-left`}
+                aria-expanded={emailEditOpen}
+                onClick={() => { setEmailEditOpen(!emailEditOpen); setNewEmail(''); setEmailChangeMessage(null); }}
+                disabled={emailChangeBusy}
+              >
+                <span className="flex-1 text-slate-600 dark:text-[#e8dcc4]/90">Change login email</span>
+                <IconChevron />
+              </button>
+              {emailEditOpen && (
+                <form className="space-y-3 rounded-xl border border-amber-500/40 p-3" onSubmit={(e) => { e.preventDefault(); void requestEmailChange(); }}>
+                  <p className="text-sm text-slate-600 dark:text-[#e8dcc4]/90">Use an email you control. Your account and saved data stay the same. Supabase will require email confirmation before the change is complete.</p>
+                  <label htmlFor="new-login-email" className="block text-sm font-semibold">New login email</label>
+                  <input id="new-login-email" type="email" autoComplete="email" required maxLength={254}
+                    value={newEmail} onChange={(e) => setNewEmail(e.target.value)} disabled={emailChangeBusy}
+                    className="w-full min-h-11 rounded-lg border border-amber-500/40 bg-transparent px-3 text-sm" />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={emailChangeBusy || !newEmail.trim()} className="min-h-11 rounded-lg bg-amber-400 px-3 font-semibold text-slate-950 disabled:opacity-50">{emailChangeBusy ? 'Requesting…' : 'Send confirmation'}</button>
+                    <button type="button" disabled={emailChangeBusy} className="min-h-11 rounded-lg border border-amber-500/40 px-3" onClick={() => { setEmailEditOpen(false); setEmailChangeMessage(null); }}>Cancel</button>
+                  </div>
+                </form>
+              )}
+              {emailChangeMessage && <p role="status" className="px-1 text-sm text-amber-800 dark:text-[#ffe066]/90">{emailChangeMessage}</p>}
 
               <button type="button" className={`${rowShell()} w-full text-left`} onClick={sendPasswordReset}>
                 <span className="flex-1 text-slate-600 dark:text-[#e8dcc4]/90">Change password</span>
