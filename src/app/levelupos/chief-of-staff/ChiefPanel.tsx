@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {CalendarPreview} from '../calendar/CalendarPanel';
+import {ReviewPreview} from '@/app/finance/review/ReviewPanel';
 import {useState} from 'react';
 import {AGENT_SCOPES} from '@/lib/levelupos/agent-context';
 import {agentLinks,daysUntil,scopeLabel,type Signal} from '@/lib/levelupos/chief';
@@ -19,8 +20,9 @@ export default function ChiefPanel({compact=false}:{compact?:boolean}){
   {!compact&&<div className="flex flex-wrap gap-2">{x.scope!=='personal'&&<Link href={agentLinks[x.scope]} className={action}>Open</Link>}{x.task?<button type="button" className={action} disabled={!ready||busy} onClick={()=>void update({message:'Complete task: '+x.task!.id})}>Complete</button>:!deadlineView&&<button type="button" className={action} disabled={!ready||busy} onClick={()=>void update({review:x.id})}>Reviewed</button>}</div>}
  </li>;}
  return <section aria-label="Chief of Staff daily plan" className={'min-w-0 space-y-4 rounded-2xl border border-amber-500/30 p-4 sm:p-5 '+(compact?'bg-[#0d1421] text-slate-100':'bg-slate-500/5')}>
-  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold uppercase tracking-wider text-amber-500">Chief of Staff</p><h2 className="mt-1 text-xl font-bold">Your daily plan</h2><p className="mt-1 text-xs opacity-70">{brief?brief.day+' · Updated '+new Date(brief.generatedAt).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' ET':'Reading your six agent feeds…'}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>openChief()} className="min-h-10 rounded-lg bg-amber-400 px-3 py-2 text-sm font-bold text-slate-950">Talk to Chief</button><button type="button" onClick={()=>void refresh()} className={action}>Refresh</button></div></header>
+  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold uppercase tracking-wider text-amber-500">Chief of Staff</p><h2 className="mt-1 text-xl font-bold">Your daily plan</h2><p className="mt-1 text-xs opacity-70">{brief?brief.day+' · Updated '+new Date(brief.generatedAt).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' ET':'Reading your six agent feeds…'}</p></div><div className="flex flex-wrap gap-2"><button type="button" className={action} onClick={()=>openChief("Update my priorities")}>Update priorities</button><button type="button" onClick={()=>openChief()} className="min-h-10 rounded-lg bg-amber-400 px-3 py-2 text-sm font-bold text-slate-950">Talk to Chief</button><button type="button" onClick={()=>void refresh()} className={action}>Refresh</button></div></header>
   <CalendarPreview/>
+  <ReviewPreview/>
   {error&&<p role="alert" className="rounded-lg border border-rose-400/50 p-3 text-sm">{error}{brief?' · Last successful briefing shown.':''}</p>}
   {brief&&!ready&&<p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Planning storage unavailable or incomplete. Agent summaries are read-only until it is available.</p>}
   {notice&&<p role="status" className="text-sm text-emerald-500">{notice}</p>}

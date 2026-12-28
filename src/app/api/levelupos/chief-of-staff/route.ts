@@ -1,3 +1,4 @@
+import {priorityConversation} from '@/lib/levelupos/chief-priorities';
 import {chiefCalendar} from '@/lib/levelupos/calendar-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
@@ -54,6 +55,17 @@ export async function POST(request:NextRequest){
   if(conversation){const intent=memoryIntent(raw);if(intent){const reply=intent.kind==='remember'?await saveNote(db,userId,input.requestId as string,intent.note,memory):memoryReply(intent,memory);return finish(reply,null,currentContext,false);}}
   if(conversation){const calendarReply=await chiefCalendar(db,userId,raw,input.requestId as string);if(calendarReply!==null)return finish(calendarReply,null,{},false);}
   const brief=await readChief(db,userId);
+  if(conversation){
+   const guided=priorityConversation(raw,currentContext,brief);
+   if(guided){
+    if('reply' in guided)return finish(guided.reply,brief,guided.context);
+    if(!brief.storageReady)return finish('Your planning storage is unavailable. Nothing was changed. Try again later.',brief,currentContext);
+    const result=await db.rpc('levelupos_chief_save_priorities',{p_request:input.requestId,p_items:guided.save});
+    if(result.error)return finish('I couldn’t save your priority list. Nothing was changed. Say “save them” to retry.',brief,currentContext);
+    let next=null;try{next=await readChief(db,userId);}catch{}
+    return finish('Done. I marked '+guided.save.length+' priorit'+(guided.save.length===1?'y':'ies')+' high and updated your daily plan. Anything else you want to add or change?',next,{});
+   }
+  }
   let command:Command;
   try{
    if(typeof input.review==='string'&&input.review.length<=250)command={kind:'review',id:input.review};

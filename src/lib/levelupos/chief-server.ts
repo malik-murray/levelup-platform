@@ -34,9 +34,12 @@ export async function readChief(db:SupabaseClient,userId:string,now=new Date()):
   return {health:health('career',asOf,r.latest?.fullCoverage?'complete':'incomplete',day,r.total+' open tracked jobs'+bounded(r.jobs.length,r.total)),signals:r.jobs.filter(j=>!['applied','submitted','interview','offered','hired'].includes(j.stage.toLowerCase())).map(j=>({id:'career:'+j.control,scope:'career',title:'Review job: '+j.title,reason:j.agency+' · '+j.ladder+(j.score!==null?' · reported fit '+j.score+'/100':''),action:'Confirm eligibility, closing time and application package in USAJOBS.',deadline:j.deadline.length===10?j.deadline:easternDay(new Date(j.deadline)),weight:66+(j.score??0)/5,asOf}))};
  };
  const finance=async():Promise<Output>=>{
-  const r=await readFinancePreview(db,userId),asOf=r?.reportDate??null;
-  const detail=r?'Dated '+r.status+' coverage'+(r.currentSpending!==null?' · MTD posted spending '+financeMoney(r.currentSpending):'')+(r.netWorth!==null?' · tracked net worth '+financeMoney(r.netWorth):''):'No report yet';
-  return {health:health('finance',asOf,r?.status??null,day,detail),signals:r&&r.status!=='unavailable'?[{id:'finance:'+asOf,scope:'finance',title:'Review personal finance report',reason:'Saved '+r.reportDate+' report, not live balances.',action:'Review spending, cash-flow coverage and the finance agent’s actions.',deadline:null,weight:76,asOf}]:[]};
+  const [r,queue]=await Promise.all([readFinancePreview(db,userId),Promise.resolve().then(()=>db.from('levelupos_transaction_review').select('id',{count:'exact',head:true}).eq('user_id',userId).is('removed_at',null)).catch(()=>({error:true,count:null}))]),asOf=r?.reportDate??null;
+  const count=queue.error?null:queue.count??0;
+  const detail=(r?'Dated '+r.status+' coverage'+(r.currentSpending!==null?' · MTD posted spending '+financeMoney(r.currentSpending):'')+(r.netWorth!==null?' · tracked net worth '+financeMoney(r.netWorth):''):'No report yet')+(count!==null?' · '+count+' transactions waiting for review':'');
+  const signals:Signal[]=r&&r.status!=='unavailable'?[{id:'finance:'+asOf,scope:'finance',title:'Review personal finance report',reason:'Saved '+r.reportDate+' report, not live balances.',action:'Review spending, cash-flow coverage and the finance agent’s actions.',deadline:null,weight:76,asOf}]:[];
+  if(count)signals.unshift({id:'finance:review-inbox',scope:'finance',title:'Review '+count+' bank transaction'+(count===1?'':'s'),reason:'New bank activity is waiting outside your ledger.',action:'Open Finance → Review inbox to verify names and categories before saving.',deadline:null,weight:99,asOf:day});
+  return {health:health('finance',asOf,r?.status??null,day,detail),signals};
  };
  const funding=async():Promise<Output>=>{
   const r=await readFunding(db,userId),asOf=r.latest?.run_date??null;

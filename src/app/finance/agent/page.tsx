@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {ReviewPreview} from '../review/ReviewPanel';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
@@ -64,8 +65,9 @@ export default async function FinanceAgentPage() {
         <header>
             <h1 className="text-3xl font-bold">Personal Finance Agent</h1>
             <p className={muted + ' mt-2'}>ChatGPT Finances · Weekly, Saturday 8 AM Eastern · Private report snapshots, separate from your LevelUp transaction ledger.</p>
-            <p className="mt-2 text-sm">Read-only financial analysis. No transactions, budget edits, transfers or trades are made automatically.</p>
+            <p className="mt-2 text-sm">Weekly read-only analysis plus a live review inbox for your LevelUp ledger. No bank payments, transfers or trades are made.</p>
         </header>
+        <ReviewPreview detailed/>
         <section className={panel} aria-label="Latest personal finance report">
             <h2 className="text-xl font-bold">Latest weekly report</h2>
             {reports === null ? <p role="status" className="mt-3 text-sm">Finance reports unavailable. Refresh to retry.</p> : latest ? <Report report={latest}/> : <p className={muted + ' mt-3'}>Waiting for the first connected finance report. No financial amounts are assumed.</p>}
@@ -77,3 +79,4 @@ export default async function FinanceAgentPage() {
         </section>}
     </main>;
 }
+

@@ -1,5 +1,5 @@
 /* LevelUp push notifications — finance spend + habit reminders (v7) */
-const SW_VERSION = 'levelup-push-v8';
+const SW_VERSION = 'levelup-push-v9';
 const APP_NAME = 'LevelUpSolutions';
 const NEW_TRANSACTION_TITLE = 'New Transaction';
 
@@ -126,7 +126,7 @@ self.addEventListener('push', event => {
         body,
         icon: '/brand/levelup-app-icon-192.png',
         badge: '/brand/levelup-app-icon-192.png',
-        tag: data.kind === 'calendar' ? 'levelup-calendar-' + (data.tag || 'test') : data.kind === 'agent' ? 'levelup-agent-' + data.scope : habit ? `levelup-habit-${data.kind || data.type || 'reminder'}` : txId || 'levelup-spend',
+        tag: data.kind === 'transaction_review' ? 'levelup-finance-review' : data.kind === 'calendar' ? 'levelup-calendar-' + (data.tag || 'test') : data.kind === 'agent' ? 'levelup-agent-' + data.scope : habit ? `levelup-habit-${data.kind || data.type || 'reminder'}` : txId || 'levelup-spend',
         renotify: true,
         requireInteraction: false,
         data: {
