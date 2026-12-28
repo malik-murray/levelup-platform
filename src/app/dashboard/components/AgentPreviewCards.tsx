@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { changeLabel, marketStatus } from '@/lib/levelupos/market-agent';
 import { financeMoney, financeDate, financeChangeLabel } from '@/lib/levelupos/finance-agent';
 import { NOTICE_TYPES } from '@/lib/levelupos/contracts';
 import { FUNDING_TYPES } from '@/lib/levelupos/funding';
@@ -37,14 +38,14 @@ export default function AgentPreviewCards() {
         return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', focus); };
     }, [refresh]);
 
-    const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding, contracts = data?.contracts;
+    const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding, contracts = data?.contracts, markets = data?.markets;
     const loading = !data && !failed;
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
         <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
-            <div className="flex flex-wrap gap-2"><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button></div>
+            <div className="flex flex-wrap gap-2"><Link href="/levelupos/ask" className={neon.buttonOutline}>Ask an agent</Link><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh agents</button></div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-2">
             <article className={panel} aria-label="Sales agent preview">
@@ -138,6 +139,17 @@ export default function AgentPreviewCards() {
                         {contracts.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{contracts.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{c.state==='research'?'Research only':NOTICE_TYPES[c.notice_type]} · {c.fit_score}/100</span></li>)}</ul>}
                         <p className={small+' mt-2'}>Federal notices are research only; all bids require independent ethics review.</p>
                     </>}
+            </article>
+            <article className={panel} aria-label="Stock and crypto agent preview">
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className={heading}>Stock &amp; Crypto AI Agent</h3><p className={small}>Weekly · Saturday around 8 AM ET</p></div><Link href="/markets/agent" className={neon.buttonOutline}>Open markets AI</Link></div>
+                {loading?<p className="mt-3 text-sm">Loading market briefing…</p>:!markets?<p className="mt-3 text-sm text-amber-200">Market briefing unavailable. Refresh to retry.</p>:<>
+                    <div className="mt-3 grid grid-cols-2 gap-3"><div><p className={label}>Watchlist</p><p className={number}>{markets.watchlistCount}</p></div><div><p className={label}>Covered</p><p className={number}>{markets.coveredCount}/{markets.watchlistCount}</p></div></div>
+                    <p className={small+' mt-1'}>{markets.reportDate?'Latest report · '+dateLabel(markets.reportDate)+' · '+marketStatus(markets.status):'Waiting for first report.'}</p>
+                    <ul className="mt-3 divide-y divide-white/10">{markets.tickers.map((t,i)=><li key={t.ticker+i} className="flex justify-between gap-2 py-2 text-sm"><span>{t.ticker}</span><span className="tabular-nums">{changeLabel(t.change)}</span></li>)}</ul>
+                    {markets.action&&<p className={small+' mt-2'}>Next consideration: {markets.action}</p>}
+                    <p className={small+' mt-1'}>Dated prices · Finance: {marketStatus(markets.financeStatus)}</p>
+                    <Link href="/levelupos/ask?agent=markets" className={neon.buttonGhost}>Ask market agent</Link>
+                </>}
             </article>
         </div>
     </section>;

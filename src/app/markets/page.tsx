@@ -210,7 +210,7 @@ export default function MarketsDashboardPage() {
         <div className="space-y-6">
             {/* Header */}
             <div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Markets Dashboard</h1>
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Markets Dashboard</h1><div className="mt-3 flex flex-wrap gap-3"><Link href="/markets/agent" className="rounded-lg border border-amber-500/50 px-4 py-2 text-sm font-semibold">Weekly AI market briefing</Link><Link href="/levelupos/ask?agent=markets" className="rounded-lg border border-slate-500/50 px-4 py-2 text-sm font-semibold">Ask market agent</Link></div>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
                     Monitor your watchlist and positions. Analyze any ticker instantly.
                 </p>
