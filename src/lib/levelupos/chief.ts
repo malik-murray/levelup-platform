@@ -93,7 +93,7 @@ export function parseCommand(value:string,day:string):Command {
 }
 // Context for a single conversation, derived only from a successful, authenticated operation.
 // A pronoun is never resolved against a guessed title or an arbitrary dashboard item.
-export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean;priorityFlow?:PriorityFlow};
+export type ConversationContext={taskId?:string;agent?:AgentScope;awaitingDeadline?:boolean;priorityFlow?:PriorityFlow;priorityReceipt?:string[]};
 export type Followup={message:string}|{reply:string;context?:ConversationContext};
 export function resolveFollowup(value:string,context:ConversationContext,day=easternDay()):Followup{
  const s=value.trim().replace(/^(?:hey chief[, ]+|chief[, ]+|please\s+)/i,'').replace(/[.!?]+$/,'').trim();
