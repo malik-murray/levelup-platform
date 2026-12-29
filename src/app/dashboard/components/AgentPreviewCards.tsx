@@ -25,14 +25,24 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
-        <div className="mb-4"><ChiefPanel compact/></div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-[#ff9d00]">AI agents</h2>
-            <div className="flex flex-wrap gap-2"><Link href="/levelupos/ask" className={neon.buttonOutline}>Inbox</Link><Link href="/levelupos/context" className={neon.buttonOutline}>Agent context</Link><button type="button" onClick={() => void refresh()} className={neon.buttonGhost}>Refresh</button></div>
+            <h2 className="text-lg font-semibold">Agents</h2>
+            <div className="flex items-center gap-4 text-sm text-slate-300">
+                <Link href="/levelupos/ask" className="py-3 hover:text-white">Inbox</Link>
+                <Link href="/levelupos/context" className="py-3 hover:text-white">Context</Link>
+                <button type="button" onClick={() => void refresh()} className="py-3 hover:text-white">Refresh</button>
+            </div>
         </div>
-        <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 text-sm lg:hidden">{names.map(name=><button key={name} className="h-11 rounded-lg aria-pressed:bg-white/10 aria-pressed:text-[#ffe066]" aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <article className={panel+(filter==='Sales'?'':' hidden lg:block')} aria-label="Sales agent preview">
+        <div role="group" aria-label="Select agent" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 text-sm sm:grid-cols-6">
+            {names.map(name => (
+                <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}
+                    className="h-11 rounded-lg text-slate-300 hover:bg-white/5 aria-pressed:bg-amber-400/15 aria-pressed:font-semibold aria-pressed:text-[#ffe066]">
+                    {name}
+                </button>
+            ))}
+        </div>
+        <div>
+            <article className={panel+(filter==='Sales'?'':' hidden')} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Business Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
                     <Link href="/levelupos/business" className={neon.buttonOutline}>Open business</Link>
@@ -52,7 +62,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                         </ul>}
                     </>}
             </article>
-            <article className={panel+(filter==='Career'?'':' hidden lg:block')} aria-label="Career agent preview">
+            <article className={panel+(filter==='Career'?'':' hidden')} aria-label="Career agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>GS-13 OTW Job Watch</h3><p className={small}>Weekly · Monday 8 AM ET</p></div>
                     <Link href="/career" className={neon.buttonOutline}>Open career</Link>
@@ -72,7 +82,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                         </ul>}
                     </>}
             </article>
-            <article className={panel+(filter==='Finance'?'':' hidden lg:block')} aria-label="Personal finance agent preview">
+            <article className={panel+(filter==='Finance'?'':' hidden')} aria-label="Personal finance agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Personal Finance Agent</h3><p className={small}>Weekly · Saturday 8 AM ET</p></div>
                     <Link href="/finance/agent" className={neon.buttonOutline}>Open finance</Link>
@@ -89,7 +99,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                         <p className={small + ' mt-1'}>Dated snapshot, not live balances. Open finance for coverage and actions.</p>
                     </>}
             </article>
-            <article className={panel+(filter==='Funding'?'':' hidden lg:block')} aria-label="Grants and funding agent preview">
+            <article className={panel+(filter==='Funding'?'':' hidden')} aria-label="Grants and funding agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Grants &amp; Funding Agent</h3><p className={small}>Daily research · Around 9 AM ET</p></div>
                     <Link href="/levelupos/funding" className={neon.buttonOutline}>Open funding</Link>
@@ -106,7 +116,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                         {funding.candidates.length>0&&<ul className="mt-3 divide-y divide-white/10">{funding.candidates.map((c,i)=><li key={c.title+i} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm"><span className="truncate" title={c.title}>{c.title}</span><span className="shrink-0 text-xs text-amber-200">{FUNDING_TYPES[c.funding_type]} · {c.fit_score}/100</span></li>)}</ul>}
                     </>}
             </article>
-            <article className={panel+(filter==='Contracts'?'':' hidden lg:block')} aria-label="Government contracting agent preview">
+            <article className={panel+(filter==='Contracts'?'':' hidden')} aria-label="Government contracting agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Government Contracting Agent</h3><p className={small}>Daily research · Around 8 AM ET</p></div>
                     <Link href="/levelupos/contracts" className={neon.buttonOutline}>Open contracts</Link>
@@ -124,7 +134,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                         <p className={small+' mt-2'}>Federal notices are research only; all bids require independent ethics review.</p>
                     </>}
             </article>
-            <article className={panel+(filter==='Markets'?'':' hidden lg:block')} aria-label="Stock and crypto agent preview">
+            <article className={panel+(filter==='Markets'?'':' hidden')} aria-label="Stock and crypto agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className={heading}>Stock &amp; Crypto AI Agent</h3><p className={small}>Weekly · Saturday around 8 AM ET</p></div><Link href="/markets/agent" className={neon.buttonOutline}>Open markets AI</Link></div>
                 {loading?<p className="mt-3 text-sm">Loading market briefing…</p>:!markets?<p className="mt-3 text-sm text-amber-200">Market briefing unavailable. Refresh to retry.</p>:<>
                     <div className="mt-3 grid grid-cols-2 gap-3"><div><p className={label}>Watchlist</p><p className={number}>{markets.watchlistCount}</p></div><div><p className={label}>Covered</p><p className={number}>{markets.coveredCount}/{markets.watchlistCount}</p></div></div>
@@ -136,6 +146,12 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                 </>}
             </article>
         </div>
+        <details className="mt-3 rounded-2xl border border-white/10">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+                Daily plan <span className="ml-1 text-xs text-slate-400">Chief of Staff</span>
+            </summary>
+            <ChiefPanel compact />
+        </details>
     </section>;
 }
 
