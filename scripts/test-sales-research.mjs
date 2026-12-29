@@ -139,3 +139,18 @@ test('keeps alternate contact routes only with supporting retrieved sources', ()
     assert.equal(candidate(contactUrl).evidence.alternatives.linkedin.destination, linkedin);
     assert.equal(candidate(root+'/unseen').evidence.alternatives.linkedin, undefined);
 });
+
+
+test('every sector uses company-specific outcome-first outreach with evidence and truthful financial framing', () => {
+    for (const sector of ['Law', 'HVAC', 'AEC']) {
+        const prompt = researchPrompt(SEARCH_REGIONS[0], '2026-12-29', sector);
+        assert.match(prompt, /EVERY qualified prospect/);
+        assert.match(prompt, /specific company's desired outcome/);
+        assert.match(prompt, /exact hiring role and a concrete sourced responsibility/);
+        assert.match(prompt, /Never invent revenue, costs, savings or ROI/);
+        assert.match(prompt, /increased throughput by 30%/);
+        assert.match(prompt, /15-minute conversation next week/);
+        assert.match(prompt, /rewrite generic or unsupported drafts/);
+        assert.match(prompt, /Do not send anything/);
+    }
+});
