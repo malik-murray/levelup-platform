@@ -1393,6 +1393,7 @@ export default function HabitDailyEntrySection({
                 {timeOfDayOrder.map((time) => {
                     const timeHabits = habitsByTimeOfDay(time);
                     if (timeHabits.length === 0) return null;
+                    const completed = timeHabits.filter((habit) => habit.status === 'checked').length;
                     const subOpen = habitSubsectionsOpen[time];
 
                     return (
@@ -1407,9 +1408,11 @@ export default function HabitDailyEntrySection({
                                 }
                                 className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[#ff9d00]/5"
                                 aria-expanded={subOpen}
-                                aria-label={`${subOpen ? 'Collapse' : 'Expand'} ${timeOfDayLabels[time]}`}
+                                aria-label={`${subOpen ? 'Collapse' : 'Expand'} ${timeOfDayLabels[time]}, ${completed} of ${timeHabits.length} complete`}
                             >
-                                <h4 className="text-sm font-semibold text-slate-200">{timeOfDayLabels[time]}</h4>
+                                <h4 className="text-sm font-semibold text-slate-200">
+                                    {timeOfDayLabels[time]} · {completed}/{timeHabits.length}
+                                </h4>
                                 <svg
                                     className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${subOpen ? 'rotate-180' : ''}`}
                                     fill="none"
