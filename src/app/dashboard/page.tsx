@@ -83,7 +83,7 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
 
   return (
     <div
-      className="relative aspect-square w-20 shrink-0 sm:w-24"
+      className="relative aspect-square w-16 shrink-0 sm:w-20"
       role="group"
       aria-label={
         percent === null ? 'Daily score' : `Daily score ${percent} percent${grade ? `, grade ${grade}` : ''}`
@@ -113,7 +113,7 @@ function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: st
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-2 text-center">
         <p
-          className="text-base font-extrabold tabular-nums leading-none text-white sm:text-lg"
+          className="text-sm font-bold tabular-nums leading-none text-white sm:text-base"
           style={{ textShadow: `0 0 16px ${palette.glow}` }}
         >
           {percent === null ? '—' : `${Math.round(percent)}%`}
@@ -327,26 +327,26 @@ export default function DashboardPage() {
         >
           <div className="mx-auto max-w-6xl px-3 py-4 pb-24 sm:px-6">
             {view !== 'Agents' && (
-              <section className="mb-4 rounded-2xl border border-white/10 bg-[#0d1421] px-2">
+              <section className="mb-3 rounded-2xl border border-white/10 bg-[#0d1421] px-2 sm:px-4">
                 <div className="flex items-center justify-between gap-1">
                   <button
                     aria-label="Previous day"
                     onClick={handlePrevDay}
-                    className="size-11 text-3xl text-[#ffe066]"
+                    className="size-11 shrink-0 rounded-xl text-2xl text-slate-300 hover:bg-white/5 hover:text-[#ffe066]"
                   >
                     ‹
                   </button>
                   <button
                     onClick={handleToday}
                     title="Return to today"
-                    className="flex-1 text-base font-semibold sm:text-xl"
+                    className="min-h-11 flex-1 rounded-lg text-sm font-semibold hover:text-[#ffe066] sm:text-base"
                   >
                     {dateLine}
                   </button>
                   <button
                     aria-label="Next day"
                     onClick={handleNextDay}
-                    className="size-11 text-3xl text-[#ffe066]"
+                    className="size-11 shrink-0 rounded-xl text-2xl text-slate-300 hover:bg-white/5 hover:text-[#ffe066]"
                   >
                     ›
                   </button>
@@ -354,18 +354,28 @@ export default function DashboardPage() {
                 {view === 'Plan' && timeframe === 'daily' && (
                   <>
                     <button
-                      className="flex w-full items-center gap-3 border-t border-white/10 px-1 text-left sm:px-4"
+                      className="flex w-full items-center gap-2 rounded-b-xl border-t border-white/10 px-1 py-1 text-left hover:bg-white/[0.025] sm:gap-3"
                       aria-expanded={scoreBreakdownOpen}
                       onClick={() => setScoreBreakdownOpen((o) => !o)}
                     >
                       <DailyScoreGauge percent={overall} grade={headerScores?.grade} />
-                      <span className="flex-1 font-semibold">
-                        Daily score {headerScores?.grade && ' · ' + headerScores.grade}
-                        <span className="block text-sm font-normal text-slate-400">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2 font-semibold">
+                          Daily score
+                          {headerScores?.grade && (
+                            <span className="rounded-md bg-white/10 px-2 py-0.5 text-sm font-bold text-white">
+                              <span className="sr-only">Grade </span>{headerScores.grade}
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-xs text-slate-400 sm:text-sm">
                           {scoreBreakdownOpen ? 'Hide' : 'View'} breakdown
                         </span>
                       </span>
-                      <span className="mr-3 text-xl text-[#ffe066]">{scoreBreakdownOpen ? '−' : '+'}</span>
+                      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        className={`mr-2 size-5 shrink-0 text-slate-400 motion-safe:transition-transform ${scoreBreakdownOpen ? 'rotate-180' : ''}`}>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
                     </button>
                     <CollapsiblePanel open={scoreBreakdownOpen}>
                       <DashboardScoreBars scores={headerScores} />

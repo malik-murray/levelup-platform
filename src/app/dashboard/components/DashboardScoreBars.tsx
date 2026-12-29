@@ -28,9 +28,9 @@ const SCORE_GROUPS: { title: string; items: readonly BarItem[] }[] = [
         title: 'Core',
         items: [
             { key: 'score_overall', label: 'Overall', color: 'from-[#ff5a00] to-[#ffea8a]', textColor: 'text-[#ffcc66]' },
-            { key: 'score_priorities', label: 'Priorities', color: 'from-[#a855f7] to-[#e9d5ff]', textColor: 'text-[#d8b4fe]' },
+            { key: 'score_priorities', label: 'Priorities', color: 'from-amber-500 to-amber-200', textColor: 'text-amber-200' },
             { key: 'score_habits', label: 'Habits', color: 'from-[#3b82f6] to-[#93c5fd]', textColor: 'text-[#93c5fd]' },
-            { key: 'score_todos', label: 'To-Do List', color: 'from-[#10b981] to-[#a7f3d0]', textColor: 'text-[#6ee7b7]' },
+            { key: 'score_todos', label: 'To-dos', color: 'from-[#10b981] to-[#a7f3d0]', textColor: 'text-[#6ee7b7]' },
         ],
     },
     {
@@ -98,36 +98,30 @@ export default function DashboardScoreBars({ scores }: { scores: DashboardScores
     }, [scoreKey, scores]);
 
     return (
-        <div className="space-y-6 px-1 py-4">
+        <div className="grid gap-4 border-t border-white/10 px-2 py-4 lg:grid-cols-3 lg:gap-8">
             {SCORE_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-3">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                <div key={group.title} className="min-w-0 space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         {group.title}
                     </p>
-                    <div className="grid w-full grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1.5">
                         {group.items.map(({ key, label, color, textColor }) => {
                             const value = scores ? scores[key] : null;
                             const pct = value !== null ? Math.min(100, Math.max(0, Math.round(value))) : null;
                             const glowOn = Boolean(activeGlowKeys[key]);
 
                             return (
-                                <div key={key} className="flex flex-col gap-1.5">
-                                    <div className="flex items-baseline justify-between gap-2">
-                                        <span className="text-sm font-medium text-slate-200">{label}</span>
-                                        <span
-                                            className={`text-sm font-extrabold tabular-nums transition-all duration-500 ${
-                                                pct !== null ? textColor : 'text-slate-500'
-                                            } ${glowOn ? 'score-change-pulse' : ''}`}
-                                        >
-                                            {pct !== null ? `${pct}%` : '—%'}
-                                        </span>
-                                    </div>
-                                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                                <div key={key} className="grid grid-cols-[5rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+                                    <span className="text-slate-200">{label}</span>
+                                    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-white/10">
                                         <div
-                                            className={`h-full rounded-full bg-gradient-to-r ${color} transition-all duration-500 ease-out`}
+                                            className={`h-full rounded-full bg-gradient-to-r ${color} motion-safe:transition-[width] duration-500 ease-out`}
                                             style={{ width: `${pct ?? 0}%` }}
                                         />
                                     </div>
+                                    <span className={`text-right font-semibold tabular-nums ${pct !== null ? textColor : 'text-slate-400'} ${glowOn ? 'score-change-pulse' : ''}`}>
+                                        {pct !== null ? `${pct}%` : '—'}
+                                    </span>
                                 </div>
                             );
                         })}
