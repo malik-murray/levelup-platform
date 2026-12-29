@@ -477,7 +477,7 @@ export default function NewsfeedSettingsPage() {
                 <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
                     <Link href="/newsfeed" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                         <div className="relative h-8 w-8">
-                            <Image src={logo} alt="LevelUpSolutions logo" className="h-full w-full object-contain" fill />
+                            <Image src={logo} alt="LevelUp" className="h-full w-full object-contain" fill />
                         </div>
                         <div>
                             <h1 className="text-xl font-semibold text-amber-400">Newsfeed Settings</h1>

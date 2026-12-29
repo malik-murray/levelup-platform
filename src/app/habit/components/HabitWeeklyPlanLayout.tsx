@@ -8,7 +8,7 @@ import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
 
 const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function IconMenu() {
   return (
@@ -75,7 +75,7 @@ export default function HabitWeeklyPlanLayout() {
                 <div className="relative h-24 w-64 opacity-20 sm:h-28 sm:w-72">
                   <Image
                     src={LOGO_SRC}
-                    alt="Level Up Solutions"
+                    alt="LevelUp"
                     fill
                     unoptimized
                     className="object-contain object-center"

@@ -1,6 +1,6 @@
-/* LevelUp push notifications — finance spend + habit reminders (v7) */
-const SW_VERSION = 'levelup-push-v9';
-const APP_NAME = 'LevelUpSolutions';
+/* LevelUp push notifications — finance spend + habit reminders (v10) */
+const SW_VERSION = 'levelup-push-v10';
+const APP_NAME = 'LevelUp';
 const NEW_TRANSACTION_TITLE = 'New Transaction';
 
 /** Strip legacy "New Transaction\\n" prefix so server + SW never double-label. */
@@ -70,7 +70,7 @@ function quickCategorize(transactionId, categoryId, token) {
 function showDoneNotification(categoryName) {
     return self.registration.showNotification('Categorized', {
         body: categoryName ? `Saved as ${categoryName}` : 'Category saved',
-        icon: '/brand/levelup-app-icon-192.png',
+        icon: '/brand/levelup-app-icon-192.png?v=2',
         tag: 'levelup-cat-done',
     });
 }
@@ -124,8 +124,8 @@ self.addEventListener('push', event => {
 
     const options = {
         body,
-        icon: '/brand/levelup-app-icon-192.png',
-        badge: '/brand/levelup-app-icon-192.png',
+        icon: '/brand/levelup-app-icon-192.png?v=2',
+        badge: '/brand/levelup-app-icon-192.png?v=2',
         tag: data.kind === 'transaction_review' ? 'levelup-finance-review' : data.kind === 'calendar' ? 'levelup-calendar-' + (data.tag || 'test') : data.kind === 'agent' ? 'levelup-agent-' + data.scope : habit ? `levelup-habit-${data.kind || data.type || 'reminder'}` : txId || 'levelup-spend',
         renotify: true,
         requireInteraction: false,

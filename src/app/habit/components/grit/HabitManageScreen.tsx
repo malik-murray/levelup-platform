@@ -12,7 +12,7 @@ import { useGuestSidebar } from '@/app/guest/GuestShellContext';
 import { neon } from '@/app/dashboard/neonTheme';
 
 const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 interface HabitManageScreenProps {
   habits: GritHabitTemplate[];
@@ -189,7 +189,7 @@ export function HabitManageScreen({
                 <div className="relative h-16 w-36 sm:h-[4.5rem] sm:w-44">
                   <Image
                     src={LOGO_SRC}
-                    alt="Level Up Solutions"
+                    alt="LevelUp"
                     fill
                     unoptimized
                     className="object-contain object-center"
