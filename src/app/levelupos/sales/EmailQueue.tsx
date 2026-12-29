@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
-import { sectorOf } from '@/lib/levelupos/sales-research';
+import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
 
 const sender = 'malik@levelupsolutions1.com';
 const base = '/api/levelupos/sales';
@@ -13,25 +13,7 @@ const address = (s: string) => s.trim().toLowerCase();
 const key = (p: Prospect) => p.id + ':' + p.version;
 
 function compose(p: Prospect, destination: string): Draft {
-  const e = p.research_evidence;
-  const sector = e?.sector || sectorOf(e?.practice || '');
-  const role = e?.job.title.trim();
-  const signal = role ? 'I saw the ' + role + ' opening at ' + p.title + '.' : 'I have a workflow idea for ' + p.title + '.';
-  const [topic, question, offer] = /estimat|bidding/i.test(role || '') ?
-    ['Protecting bid margins', 'When a scope change comes in close to deadline, how does your estimator know it made it into the final price?', 'link scope changes to each bid and flag unpriced items before submission'] :
-    sector === 'HVAC' ?
-    ['Booking more service calls', 'When the phones get busy, how quickly can dispatch get back to someone who left a message?', 'queue missed calls for follow-up and clear them when a job is booked, so fewer service calls slip away'] :
-    sector === 'Law' ?
-    ['Turning inquiries into consultations', 'How does your team spot a potential client who called but never booked a consultation?', 'flag unbooked inquiries and assign the next callback, so staff can spend more time with prospective clients'] :
-    sector === 'AEC' || /proposal/i.test(role || '') ?
-    ['More time for proposal review', 'How much of the last day before a deadline goes into chasing contributions?', 'track outstanding sections and remind each contributor automatically, freeing up billable time for technical staff'] :
-    ['Fewer manual handoffs', 'How much time goes into checking who owns the next step on an open request?', 'assign each request an owner and flag overdue work to reduce administrative hours'];
-  const intro = e?.contact.direct_buyer && address(e.contact.destination) === address(destination) &&
-    /^[A-Z][a-z'-]+ [A-Z]/.test(e.contact.buyer) ? 'Hi ' + e.contact.buyer.split(' ')[0] + ',' : 'Hello,';
-  return {channel:'email', destination, subject: topic + ' at ' + p.title,
-    body: [intro, signal + ' ' + question, 'I could help your team ' + offer + '.',
-      'I built an intake system that increased throughput by 30%. Would you be open to a 15-minute call to see what a similar approach could save your team?',
-      'Malik Murray\nLevel Up\n' + sender, 'If you prefer no further emails, just reply “no thanks.”'].join('\n\n')};
+  return outcomeEmailDraft(p, destination, sender);
 }
 
 function existing(p: Prospect): Draft {
@@ -148,7 +130,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
             edit(r.id,{...r.draft,body:r.draft.body+'\n'+footer.trim()});
         }}>Add to unapproved drafts</button>
       </div>
-      <p className="text-xs">Generation previews new copy for untouched, unapproved rows. Review names, sources and your mailing address before approval. Approval saves over the current outreach draft.</p>
+      <p className="text-xs">Generation previews outcome-focused copy for untouched, unapproved rows, keeping newer personalized research drafts. Review names, sources and your mailing address before approval. Approval saves over the current outreach draft.</p>
       <div className="max-h-[55vh] space-y-2 overflow-auto">
         {rows.map(({p,id,draft,ready,reason})=><div key={id} className="rounded-xl border border-slate-500/30 p-3 text-sm [overflow-wrap:anywhere]">
           <label className="flex min-h-11 items-center gap-3 font-semibold">
