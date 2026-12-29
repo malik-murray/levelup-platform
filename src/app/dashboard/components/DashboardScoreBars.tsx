@@ -27,7 +27,6 @@ const SCORE_GROUPS: { title: string; items: readonly BarItem[] }[] = [
     {
         title: 'Core',
         items: [
-            { key: 'score_overall', label: 'Overall', color: 'from-[#ff5a00] to-[#ffea8a]', textColor: 'text-[#ffcc66]' },
             { key: 'score_priorities', label: 'Priorities', color: 'from-amber-500 to-amber-200', textColor: 'text-amber-200' },
             { key: 'score_habits', label: 'Habits', color: 'from-[#3b82f6] to-[#93c5fd]', textColor: 'text-[#93c5fd]' },
             { key: 'score_todos', label: 'To-dos', color: 'from-[#10b981] to-[#a7f3d0]', textColor: 'text-[#6ee7b7]' },
