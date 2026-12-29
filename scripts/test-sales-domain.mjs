@@ -185,7 +185,7 @@ test('playbook starters stop at the close-the-loop step and require personalizat
 import { knownContact, playbookDraft, validContact } from '../src/lib/levelupos/sales.ts';
 test('destination follows the channel and can be restored from history or evidence', () => {
     const lead = make();
-    const linkedin = 'https://www.linkedin.com/company/fictional/';
+    const linkedin = 'https://www.linkedin.com/company/fictional-p.c.';
     lead.research_evidence = { alternatives: { linkedin: {destination:linkedin,source:base.source} } };
     assert.equal(knownContact(lead, 'linkedin'), linkedin);
     lead.draft = {channel:'linkedin',destination:linkedin,...playbookDraft(0,'linkedin')};

@@ -342,7 +342,7 @@ export function validContact(channel: Channel, value: string) {
     try {
         const u = new URL(value);
         return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
-            /(^|\.)linkedin\.com$/.test(u.hostname) && /^\/(in|company)\/[\w%-]+\/?$/i.test(u.pathname);
+            /(^|\.)linkedin\.com$/.test(u.hostname) && /^\/(in|company)\/[\w%-][\w.%-]*\/?$/i.test(u.pathname);
     } catch { return false; }
 }
 
