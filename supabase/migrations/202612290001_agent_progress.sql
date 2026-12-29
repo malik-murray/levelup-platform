@@ -22,17 +22,39 @@ grant all on public.levelupos_agent_usage,public.levelupos_agent_progress to ser
 create policy own_usage on public.levelupos_agent_usage for select to authenticated using (user_id=(select auth.uid()));
 create policy own_progress on public.levelupos_agent_progress for select to authenticated using (user_id=(select auth.uid()));
 
+-- Some isolated previews have only a subset of the production feeds.
+create function public.levelupos_progress_facts() returns table(uid uuid,agent text,n bigint,r bigint)
+language plpgsql security invoker set search_path=public,pg_temp as $$
+begin
+ if to_regclass('public.levelupos_chief_tasks') is not null then
+  return query select user_id,'chief',count(*),count(*) filter(where completed) from levelupos_chief_tasks group by user_id;
+ end if;
+ if to_regclass('public.levelupos_sales_prospects') is not null then
+  return query select user_id,'sales',count(*),count(replied_at) from levelupos_sales_prospects group by user_id;
+ end if;
+ if to_regclass('public.levelupos_career_applications') is not null then
+  return query select user_id,'career',count(applied_on),count(interview_on) from levelupos_career_applications group by user_id;
+ end if;
+ if to_regclass('public.levelupos_funding_opportunities') is not null then
+  return query select user_id,'funding',count(*),count(*) filter(where review_status='saved') from levelupos_funding_opportunities group by user_id;
+ end if;
+ if to_regclass('public.levelupos_contract_opportunities') is not null then
+  return query select user_id,'contracting',count(*),count(*) filter(where review_status='saved') from levelupos_contract_opportunities group by user_id;
+ end if;
+ if to_regclass('public.levelupos_finance_reports') is not null then
+  return query select user_id,'finance',count(*),count(*) filter(where status='complete') from levelupos_finance_reports group by user_id;
+ end if;
+ if to_regclass('public.levelupos_market_reports') is not null then
+  return query select user_id,'markets',count(*),count(*) filter(where status='complete') from levelupos_market_reports group by user_id;
+ end if;
+end;
+$$;
+revoke all on function public.levelupos_progress_facts() from public,anon,authenticated;
+grant execute on function public.levelupos_progress_facts() to service_role;
+
 create function public.levelupos_daily_progress() returns void language sql security invoker set search_path=public,pg_temp as $$
 with clock as (select (now() at time zone 'America/New_York')::date d),
-facts(uid,agent,n,r) as (
- select user_id,'chief',count(*),count(*) filter(where completed) from levelupos_chief_tasks group by user_id
- union all select user_id,'sales',count(*),count(replied_at) from levelupos_sales_prospects group by user_id
- union all select user_id,'career',count(applied_on),count(interview_on) from levelupos_career_applications group by user_id
- union all select user_id,'funding',count(*),count(*) filter(where review_status='saved') from levelupos_funding_opportunities group by user_id
- union all select user_id,'contracting',count(*),count(*) filter(where review_status='saved') from levelupos_contract_opportunities group by user_id
- union all select user_id,'finance',count(*),count(*) filter(where status='complete') from levelupos_finance_reports group by user_id
- union all select user_id,'markets',count(*),count(*) filter(where status='complete') from levelupos_market_reports group by user_id
-), q as (
+facts as (select * from levelupos_progress_facts()), q as (
  select user_id uid,scope agent,count(*) filter(where status='answered' and answered_at>=now()-interval '7 days') answers,
  count(*) filter(where status='pending') pending from levelupos_agent_questions group by user_id,scope
 ), daily as (
