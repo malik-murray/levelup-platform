@@ -44,6 +44,14 @@ jobs = Table(
     Column("created_at", Float, nullable=False),
     Column("updated_at", Float, nullable=False),
 )
+usage_events = Table(
+    "levelupos_model_events", metadata,
+    Column("event_key", String, primary_key=True),
+    Column("user_id", String, nullable=False, index=True),
+    Column("job_id", String, nullable=False, index=True),
+    Column("created_at", Float, nullable=False),
+    Column("metrics", Text, nullable=False),
+)
 MODEL = os.environ.get("LEVELUPOS_MODEL", "gpt-4o-mini")
 manager = Agent(
     id="levelupos-manager", name="LevelUpOS Manager",
@@ -101,14 +109,32 @@ def completed_content(result, agent_name):
     return result.content
 
 
+def record_metrics(result, user_id, job_id, phase):
+    # Never log a prompt, response or credential in the usage ledger.
+    try:
+        metrics = getattr(result, "metrics", None)
+        counts = {}
+        for field in ("input_tokens", "output_tokens", "cache_read_tokens"):
+            value = getattr(metrics, field, None)
+            counts[field] = value if type(value) is int and value >= 0 else None
+        with engine.begin() as db:
+            db.execute(usage_events.insert().values(
+                event_key=f"{phase}:{job_id}", user_id=str(user_id), job_id=str(job_id),
+                created_at=now(), metrics=json.dumps(dict(model=MODEL, **counts))))
+    except Exception:
+        logger.warning("Usage capture unavailable for %s", phase)
+
+
 async def execute_workout(prompt, user_id, job_id):
     # Fresh sessions prevent history from leaking between users or growing token costs.
     brief = await manager.arun(prompt, user_id=user_id, session_id=f"{job_id}:manager")
+    record_metrics(brief, user_id, job_id, "manager")
     brief_text = completed_content(brief, "Manager Agent")
     result = await workout.arun(
         json.dumps({"original_request": prompt, "manager_brief": brief_text}),
         user_id=user_id, session_id=f"{job_id}:workout",
     )
+    record_metrics(result, user_id, job_id, "workout")
     return completed_content(result, "Workout Agent")[:30000]
 
 
@@ -183,7 +209,13 @@ def list_jobs(user_id: UUID):
     with engine.connect() as db:
         rows = db.execute(select(jobs).where(jobs.c.user_id == str(user_id))
                           .order_by(jobs.c.created_at.desc()).limit(20)).mappings()
-        return {"jobs": [public_job(row) for row in rows]}
+        items = [public_job(row) for row in rows]
+        events = db.execute(select(usage_events).where(
+            usage_events.c.user_id == str(user_id),
+            usage_events.c.job_id.in_([item["id"] for item in items]))).mappings()
+        return {"jobs": items, "usage": [
+            dict(event_key=e["event_key"], created_at=e["created_at"], **json.loads(e["metrics"]))
+            for e in events]}
 
 
 @api.post("/levelupos/jobs", status_code=202)
@@ -234,3 +266,4 @@ async def require_service_key(request: Request, call_next):
     if not secrets.compare_digest(provided, f"Bearer {KEY}"):
         return JSONResponse({"detail": "Unauthorized"}, status_code=401)
     return await call_next(request)
+

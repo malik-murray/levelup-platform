@@ -166,3 +166,22 @@ def test_provider_error_text_never_becomes_a_completed_plan(monkeypatch, stage):
     assert "Sensitive" not in str(caught.value)
     if stage == "manager":
         workout.arun.assert_not_awaited()
+
+
+
+def test_usage_ownership_and_two_phases(client):
+    user = str(uuid4())
+    job = str(uuid4())
+    result = SimpleNamespace(metrics=SimpleNamespace(input_tokens=700, output_tokens=60,
+                                                     cache_read_tokens=12))
+    with backend.engine.begin() as db:
+        db.execute(backend.jobs.insert().values(
+            id=job, user_id=user, request_id=str(uuid4()), status="completed",
+            request="test workout", created_at=backend.now(), updated_at=backend.now()))
+    for phase in ["manager", "workout"]:
+        backend.record_metrics(result, user, job, phase)
+    own = client.get(f"/levelupos/jobs?user_id={user}", headers=HEADERS).json()
+    assert len(own["usage"]) == 2
+    assert all(e["input_tokens"] == 700 and "request" not in e for e in own["usage"])
+    other = client.get(f"/levelupos/jobs?user_id={uuid4()}", headers=HEADERS).json()
+    assert other["usage"] == []

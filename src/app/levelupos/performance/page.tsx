@@ -5,8 +5,9 @@ import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { easternClock } from '@/lib/levelupos/sales-research';
 import { SCOPE_LABELS } from '@/lib/levelupos/agent-context';
 
-const agents = { chief: 'Chief of Staff', ...SCOPE_LABELS, workout: 'Workout' };
+const agents = { chief: 'Chief of Staff', ...SCOPE_LABELS, workout: 'Workout', manager: 'Workout manager' };
 const labels: Record<string, string> = {
+  workout: 'Sessions · completed (30 days)',
   chief: 'Tasks · completed',
   sales: 'Prospects · replies',
   career: 'Applications · interviews',
@@ -29,7 +30,9 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const [events, history] = await Promise.all([
     db
       .from('levelupos_agent_usage')
-      .select('agent,day,model,input_tokens,output_tokens,estimated_usd,search_calls', { count: 'exact' })
+      .select('agent,event_key,day,model,input_tokens,output_tokens,estimated_usd,search_calls', {
+        count: 'exact',
+      })
       .eq('user_id', user.id)
       .gte('day', start)
       .lte('day', today)
@@ -43,7 +46,11 @@ export default async function Performance({ searchParams }: { searchParams: Prom
       .lte('day', today)
       .order('day', { ascending: false }),
   ]);
-  const rows = events.data ?? [];
+  const all = (events.data ?? []).map((r) => ({
+    ...r,
+    agent: r.agent === 'workout' && r.event_key?.startsWith('manager:') ? 'manager' : r.agent,
+  }));
+  const rows = all.filter((r) => !r.model.startsWith('External '));
   const priced = rows.filter((r) => r.estimated_usd !== null);
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 pb-28 pt-8">
@@ -75,13 +82,14 @@ export default async function Performance({ searchParams }: { searchParams: Prom
       {(events.error || history.error) && (
         <p role="alert">Some tracking data is unavailable. Check the database migration.</p>
       )}
-      {(events.count ?? 0) > rows.length && <p>Partial totals · latest {rows.length} calls</p>}
+      {(events.count ?? 0) > all.length && <p>Partial totals · latest {rows.length} calls</p>}
       <p className="text-sm">
-        A dash means missing data. External agents must report usage. Estimates include recorded web searches
-        and may differ from billing.
+        A dash means missing data. ChatGPT reports and answers have no token breakdown. Chief runs locally in
+        the app. Estimates include recorded web searches and may differ from billing.
       </p>
       <div className="divide-y divide-slate-500/20">
         {Object.entries(agents).map(([key, label]) => {
+          const external = all.filter((r) => r.agent === key && r.model.startsWith('External ')).length;
           const calls = rows.filter((r) => r.agent === key),
             known = calls.filter((r) => r.input_tokens !== null && r.output_tokens !== null),
             costs = calls.filter((r) => r.estimated_usd !== null);
@@ -98,11 +106,18 @@ export default async function Performance({ searchParams }: { searchParams: Prom
                   {costs.length ? usd(costs.reduce((n, r) => n + Number(r.estimated_usd), 0)) : '—'}
                 </span>
                 <span className="mt-1 block text-sm opacity-75">
-                  {known.length ? (input + output).toLocaleString() + ' tokens' : 'Usage unavailable'}
+                  {known.length
+                    ? (input + output).toLocaleString() + ' tokens'
+                    : external
+                      ? external + ' external deliveries · tokens unavailable'
+                      : key === 'chief'
+                        ? 'Rule-based planning · no model call'
+                        : 'Usage unavailable'}
                   {known.length < calls.length || costs.length < calls.length ? ' · partial' : ''}
                 </span>
               </summary>
               <div className="mt-3 space-y-2 rounded-xl bg-slate-500/10 p-4 text-sm">
+                {external > 0 && <p>{external} external deliveries excluded from API totals</p>}
                 {calls.length > 0 && (
                   <p>
                     {[...new Set(calls.map((c) => c.model))].join(', ')} ·{' '}
@@ -125,7 +140,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
                         Change since {first.day} · {latest.results - first.results} results
                       </p>
                     )}
-                    {key !== 'chief' && <p>Chief priority adjustment +{latest.boost} / 6</p>}
+                    {key === 'workout' && latest.activity >= 3 && latest.results / latest.activity < 0.5 && (
+                      <p>Try a shorter session and check that you log completed workouts.</p>
+                    )}
+                    {key !== 'chief' && key !== 'workout' && (
+                      <p>Chief priority adjustment +{latest.boost} / 6</p>
+                    )}
                     {daily.map((r) => (
                       <p key={r.day} className="tabular-nums">
                         {r.day} · {r.activity} / {r.results}
@@ -133,7 +153,11 @@ export default async function Performance({ searchParams }: { searchParams: Prom
                     ))}
                   </>
                 ) : (
-                  <p>No daily snapshot in this period.</p>
+                  <p>
+                    {key === 'manager'
+                      ? 'Planning calls are shown separately from workout generation.'
+                      : 'No daily snapshot in this period.'}
+                  </p>
                 )}
               </div>
             </details>

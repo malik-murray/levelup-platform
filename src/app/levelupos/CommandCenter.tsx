@@ -18,6 +18,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
     const [jobs, setJobs] = useState<Job[]>(preview ? sampleJobs : []);
     const [message, setMessage] = useState('Create a 30-minute beginner workout using bodyweight exercises. Include warm-up, rest, and cool-down.');
     const [error, setError] = useState('');
+    const [shortOption,setShortOption] = useState(false);
     const [connected, setConnected] = useState(false);
     const [sending, setSending] = useState(false);
     const [checking, setChecking] = useState(!preview);
@@ -29,7 +30,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
             const response = await fetch('/api/levelupos/jobs', { cache: 'no-store' });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error ?? 'Unable to load runs.');
-            setJobs(data.jobs); setConnected(true); setError('');
+            setShortOption(data.shortOption===true); setJobs(data.jobs); setConnected(true); setError('');
         } catch (err) {
             setConnected(false); setError(err instanceof Error ? err.message : 'Unable to load runs.');
         } finally { setChecking(false); }
@@ -94,6 +95,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         <form onSubmit={submit} className="my-8 rounded-2xl border border-amber-500/40 p-6">
             <label htmlFor="agent-request" className="block text-lg font-semibold">What should your workout include?</label>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Include your available time, equipment, goals, and any limitations you want considered.</p>
+            {shortOption&&!message.includes("Include a shorter alternative")&&<button type="button" className="my-2 text-sm underline" disabled={sending||message.length>1900} onClick={()=>{setMessage(m=>m+' Include a shorter alternative within the stated limits.');setShortOption(false)}}>Few sessions logged as complete · Include a shorter option</button>}
             <textarea id="agent-request" required minLength={10} maxLength={2000} rows={4} value={message}
                 onChange={event => setMessage(event.target.value)}
                 className="mt-4 w-full rounded-xl border border-slate-400 bg-transparent p-3" />

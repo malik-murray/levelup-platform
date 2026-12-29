@@ -29,13 +29,18 @@ export function measure(model: string, body: unknown) {
     /^gpt-6\.2-sol(-\d{4}-\d\d-\d\d)?$/.test(actual) &&
     ['default', 'standard'].includes(data?.service_tier ?? 'default');
   const known = input !== null && output !== null && input + output > 0;
+  const mini =
+    /^gpt-4o-mini(-2024-07-18)?$/.test(actual) &&
+    ['default', 'standard'].includes(data?.service_tier ?? 'default');
   const cost =
-    known && priced && calls !== null && cached + writes <= input
-      ? (((input - cached - writes) * 2 + cached * 0.1 + writes * 2.5) * (input > 272000 ? 2 : 1) +
-          output * (input > 272000 ? 15 : 10)) /
-          1e6 +
-        calls * 0.01
-      : null;
+    known && mini && calls === 0 && cached <= input && !writes
+      ? ((input - cached) * 0.15 + cached * 0.075 + output * 0.6) / 1e6
+      : known && priced && calls !== null && cached + writes <= input
+        ? (((input - cached - writes) * 2 + cached * 0.1 + writes * 2.5) * (input > 272000 ? 2 : 1) +
+            output * (input > 272000 ? 15 : 10)) /
+            1e6 +
+          calls * 0.01
+        : null;
   return {
     model: actual,
     input_tokens: known ? input : null,
@@ -60,4 +65,39 @@ export async function recordResponse(
       { onConflict: 'user_id,agent,event_key', ignoreDuplicates: true },
     );
   if (error) throw new Error('Usage unavailable');
+}
+
+export function workoutEvents(user_id: string, raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 40).flatMap((e) => {
+    if (
+      typeof e?.event_key !== 'string' ||
+      !/^(manager|workout):[0-9a-f-]{36}$/.test(e.event_key) ||
+      typeof e.model !== 'string' ||
+      typeof e.created_at !== 'number' ||
+      e.created_at < 1e9 ||
+      e.created_at > Date.now() / 1000 + 300 ||
+      !Number.isFinite(e.created_at)
+    )
+      return [];
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(
+      new Date(e.created_at * 1000),
+    );
+    return [
+      {
+        user_id,
+        agent: 'workout',
+        day,
+        event_key: e.event_key,
+        ...measure(e.model, {
+          usage: {
+            input_tokens: e.input_tokens,
+            output_tokens: e.output_tokens,
+            input_tokens_details: { cached_tokens: e.cache_read_tokens },
+          },
+          output: [],
+        }),
+      },
+    ];
+  });
 }
