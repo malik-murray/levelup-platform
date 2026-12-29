@@ -181,3 +181,21 @@ test('playbook starters stop at the close-the-loop step and require personalizat
     assert.equal(outreachStarter(2,'phone').subject, '');
 });
 
+
+import { knownContact, playbookDraft, validContact } from '../src/lib/levelupos/sales.ts';
+test('destination follows the channel and can be restored from history or evidence', () => {
+    const lead = make();
+    const linkedin = 'https://www.linkedin.com/company/fictional/';
+    lead.research_evidence = { alternatives: { linkedin: {destination:linkedin,source:base.source} } };
+    assert.equal(knownContact(lead, 'linkedin'), linkedin);
+    lead.draft = {channel:'linkedin',destination:linkedin,...playbookDraft(0,'linkedin')};
+    assert.equal(knownContact(lead, 'email'), base.recipient);
+    assert.equal(canApprove(lead), true);
+    lead.touches = [lead.draft];
+    lead.draft = {channel:'email',destination:base.recipient,...playbookDraft(1,'email')};
+    delete lead.research_evidence;
+    assert.equal(knownContact(lead,'linkedin'), linkedin);
+    assert.equal(canApprove(lead), true);
+    for (const value of ['https://linkedin.com/jobs','https://linkedin.com.evil.test/in/name','https://linkedin.com@evil.test/in/x',base.recipient])
+        assert.equal(validContact('linkedin',value), false);
+});

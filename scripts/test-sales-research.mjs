@@ -132,3 +132,10 @@ test('research is disabled by default, production cron is owner-configured, prev
     assert.equal(researchConfigFor({ ...env, VERCEL_ENV: 'production', OPENAI_API_KEY: '' }).scheduled, false);
     assert.equal(researchConfigFor({ ...env, VERCEL_ENV: 'production', LEVELUPOS_SALES_RESEARCH_OWNER_ID: 'not-a-uuid' }).scheduled, false);
 });
+
+test('keeps alternate contact routes only with supporting retrieved sources', () => {
+    const linkedin = 'https://www.linkedin.com/company/example';
+    const candidate = source => vet({...base,contact:{...base.contact,linkedin,linkedin_source:source}});
+    assert.equal(candidate(contactUrl).evidence.alternatives.linkedin.destination, linkedin);
+    assert.equal(candidate(root+'/unseen').evidence.alternatives.linkedin, undefined);
+});
