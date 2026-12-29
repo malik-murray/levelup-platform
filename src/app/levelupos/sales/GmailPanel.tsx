@@ -38,7 +38,7 @@ export function GmailPanel({status,error,refresh}:{status:MailStatus|null;error:
    </div>
    {status?.configured&&<div className="flex flex-wrap gap-2">{status.connected&&<button type="button" className={button} disabled={busy} onClick={()=>void action('connect')}>Reconnect Gmail</button>}<button type="button" className={status.connected?button:primary} disabled={busy} onClick={()=>void action(status.connected?'disconnect':'connect')}>{status.connected?'Disconnect Gmail':'Connect Gmail'}</button></div>}
   </div>
-  {status?.connected&&<p className="mt-2 text-xs opacity-75">Send only individually approved emails. Maximum 20 send attempts per rolling 24 hours. Replies are checked in tracked conversations.</p>}
+  {status?.connected&&<p className="mt-2 text-xs opacity-75">Use the email queue to review and send approved drafts. Maximum 20 send attempts per rolling 24 hours. Replies are checked in tracked conversations.</p>}
   {!!status?.review&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{status.review} delivery attempt(s) require manual reconciliation. Do not resend until checked in Gmail.</p>}
   {(message||error)&&<p role="status" className="mt-2 text-sm">{message||error}</p>}
  </section>;

@@ -1,0 +1,189 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
+import { sectorOf } from '@/lib/levelupos/sales-research';
+
+const sender = 'malik@levelupsolutions1.com';
+const base = '/api/levelupos/sales';
+const button = 'min-h-11 rounded-lg border border-slate-500/50 px-3 py-2 text-sm font-semibold hover:border-amber-500 disabled:opacity-40';
+const primary = button + ' bg-amber-400 text-slate-950';
+const field = 'block w-full min-w-0 rounded-lg border border-slate-500/50 bg-transparent p-2 text-base';
+const address = (s: string) => s.trim().toLowerCase();
+const key = (p: Prospect) => p.id + ':' + p.version;
+
+function compose(p: Prospect, destination: string): Draft {
+  const e = p.research_evidence;
+  const sector = e?.sector || sectorOf(e?.practice || '');
+  const role = e?.job.title.trim();
+  const signal = role ? 'I saw the ' + role + ' opening at ' + p.title + '.' : 'I have a workflow idea for ' + p.title + '.';
+  const [topic, question, offer] = /estimat|bidding/i.test(role || '') ?
+    ['Protecting bid margins', 'When a scope change comes in close to deadline, how does your estimator know it made it into the final price?', 'link scope changes to each bid and flag unpriced items before submission'] :
+    sector === 'HVAC' ?
+    ['Booking more service calls', 'When the phones get busy, how quickly can dispatch get back to someone who left a message?', 'queue missed calls for follow-up and clear them when a job is booked, so fewer service calls slip away'] :
+    sector === 'Law' ?
+    ['Turning inquiries into consultations', 'How does your team spot a potential client who called but never booked a consultation?', 'flag unbooked inquiries and assign the next callback, so staff can spend more time with prospective clients'] :
+    sector === 'AEC' || /proposal/i.test(role || '') ?
+    ['More time for proposal review', 'How much of the last day before a deadline goes into chasing contributions?', 'track outstanding sections and remind each contributor automatically, freeing up billable time for technical staff'] :
+    ['Fewer manual handoffs', 'How much time goes into checking who owns the next step on an open request?', 'assign each request an owner and flag overdue work to reduce administrative hours'];
+  const intro = e?.contact.direct_buyer && address(e.contact.destination) === address(destination) &&
+    /^[A-Z][a-z'-]+ [A-Z]/.test(e.contact.buyer) ? 'Hi ' + e.contact.buyer.split(' ')[0] + ',' : 'Hello,';
+  return {channel:'email', destination, subject: topic + ' at ' + p.title,
+    body: [intro, signal + ' ' + question, 'I could help your team ' + offer + '.',
+      'I built an intake system that increased throughput by 30%. Would you be open to a 15-minute call to see what a similar approach could save your team?',
+      'Malik Murray\nLevel Up\n' + sender, 'If you prefer no further emails, just reply “no thanks.”'].join('\n\n')};
+}
+
+function existing(p: Prospect): Draft {
+  if (p.draft.channel === 'email') return {...p.draft, destination: knownContact(p,'email')};
+  const destination = knownContact(p,'email');
+  return p.suggestions.email_body ? {channel:'email', destination, subject:p.suggestions.email_subject, body:p.suggestions.email_body} : compose(p,destination);
+}
+
+async function post<T>(url:string, body:object, method='POST'):Promise<T> {
+  const res = await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || 'Request failed');
+  return data;
+}
+
+type Props = {
+  leads: Prospect[]; busy:boolean; setBusy:(v:boolean)=>void; connected?:string;
+  replaceLead:(lead:Prospect)=>void; refresh:()=>Promise<void>; total:number;
+};
+export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,refresh,total}:Props) {
+  const [edits,setEdits] = useState<Record<string,Draft>>({});
+  const [footer,setFooter] = useState('');
+  const [matches,setMatches] = useState<Record<string,ContactOption[]>>({});
+  const [selected,setSelected] = useState<string[]>([]);
+  const [report,setReport] = useState<string[]>([]);
+  const [progress,setProgress] = useState('');
+  const [confirm,setConfirm] = useState('');
+  const lock = useRef(false);
+  const stop = useRef(false);
+  const used = new Set([sender,...leads.flatMap(p=>p.touches.map(t=>address(t.destination)))]);
+  for (const p of leads) if(p.stage !== 'new') used.add(address(knownContact(p,'email')));
+  const rows = leads.filter(p=>p.stage==='new' && !p.touches.length && !p.replied_at && (!p.approved_at || p.draft.channel==='email'))
+    .map(p=>{
+      const id=key(p), draft=edits[id] || existing(p);
+      const ready=!!p.approved_at && !edits[id] && draft.destination===p.draft.destination;
+      const reason=draft.subject.length>200 || draft.body.length>5000 || !canApprove({...p,draft}) ? 'Check address, subject and message' :
+        used.has(address(draft.destination)) ? 'Already used or excluded' : '';
+      return {p,id,draft,ready,reason};
+    });
+  const eligible=rows.filter(r=>!r.reason);
+  const chosen=eligible.filter(r=>selected.includes(r.id));
+  const pending=chosen.filter(r=>!r.ready);
+  const approved=chosen.filter(r=>r.ready);
+  const missing=rows.filter(r=>!r.draft.destination && !r.p.approved_at);
+  const duplicate=new Set(chosen.map(r=>address(r.draft.destination))).size!==chosen.length;
+  const signature=JSON.stringify(approved.map(r=>[r.id,r.draft]));
+  const allowed=connected===sender && approved.length>0 && approved.length<=20 && !pending.length && !duplicate;
+  function edit(id:string,draft:Draft){
+    setEdits(prev=>({...prev,[id]:draft}));
+    setConfirm('');
+  }
+  async function run(mode:'find'|'approve'|'send'){
+    if(lock.current || busy || (mode==='send' && (!allowed || confirm!==signature)))return;
+    lock.current=true; stop.current=false; setBusy(true); setConfirm(''); setReport([]);
+    const batch=mode==='find'?missing:mode==='approve'?pending:approved;
+    const keep=approved.map(r=>r.id);
+    let count=0;
+    try{
+      for(const {p,id,draft} of batch){
+        if(stop.current)break;
+        setProgress(mode+' · '+(++count)+'/'+batch.length+' · '+p.title);
+        const log=(msg:string)=>setReport(prev=>[...prev,p.title+' — '+msg]);
+        try{
+          if(mode==='find'){
+            const contact=p.research_evidence?.contact;
+            const listed=(contact?.detail.match(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi)||[]).map(destination=>({destination,source:contact!.url}));
+            const found=p.research_domain && contact ? await post<{email?:ContactOption[]}>(base+'/contacts?id='+encodeURIComponent(p.id),{}).catch(err=>{if(!listed.length)throw err;return {email:listed};}) : {};
+            const options=Array.from(new Map([...listed,...(found.email||[])].filter(o=>validContact('email',o.destination)).map(o=>[address(o.destination),o])).values());
+            setMatches(prev=>({...prev,[id]:options}));
+            if(options.length===1)edit(id,{...draft,destination:options[0].destination});
+            log(options.length===1?'Address found · review source':options.length?'Choose an address':'No published address found');
+          }else if(mode==='approve'){
+            const patch=async (version:number,action:Action)=>{
+              const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version,action},'PATCH');
+              replaceLead(lead); return lead;
+            };
+            const saved=await patch(p.version,{kind:'save_draft',draft});
+            if(['destination','subject','body','channel'].some(k=>saved.draft[k as keyof Draft]!==draft[k as keyof Draft].trim()))throw Error('Review the saved changes before approval.');
+            const result=await patch(saved.version,{kind:'approve'});
+            keep.push(key(result)); log('Approved · nothing sent');
+          }else{
+            const result=await post<{recorded:boolean}>('/api/levelupos/gmail',{kind:'send',confirm:true,id:p.id,version:p.version,expectedSender:sender});
+            if(!result.recorded)throw Error('Gmail accepted the email. Check CRM before continuing.');
+            log('Accepted by Gmail · recorded');
+          }
+        }catch(err){
+          log(err instanceof Error?err.message:'Request failed');
+          if(mode==='send'){setReport(prev=>[...prev,'Stopped. Check Gmail Sent and CRM before retrying.']);break;}
+        }
+      }
+      if(mode==='approve')setSelected(keep);
+      if(mode==='send'){setSelected([]);await refresh();}
+    }finally{setProgress('');setBusy(false);lock.current=false;}
+  }
+  return <details className="my-4 rounded-2xl border border-slate-500/40 p-4">
+    <summary className="cursor-pointer font-semibold">Email queue · {eligible.length} eligible · {missing.length} missing email</summary>
+    <p className="my-3 text-sm">First outreach only · {rows.length} prospects across all industries. {total>leads.length && 'Load more in Pipeline to include older prospects.'} Other approved channels are preserved.</p>
+    <fieldset disabled={busy} className="min-w-0 space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <button className={button} disabled={!missing.length} onClick={()=>run('find')}>Find missing emails</button>
+        <button className={button} onClick={()=>{
+          for(const r of rows)if(!r.p.approved_at && r.draft.subject===existing(r.p).subject && r.draft.body===existing(r.p).body)edit(r.id,compose(r.p,r.draft.destination));
+          setSelected([]);
+        }}>Generate all drafts</button>
+        <button className={button} onClick={()=>{setSelected(eligible.map(r=>r.id));setConfirm('');}}>Select all eligible</button>
+        <button className={button} onClick={()=>{setSelected([]);setConfirm('');}}>Clear selection</button>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 text-sm">Business mailing address
+          <input className={field} value={footer} onChange={e=>setFooter(e.target.value)}/>
+        </label>
+        <button className={button} disabled={!footer.trim()} onClick={()=>{
+          for(const r of rows)if(!r.p.approved_at && !r.draft.body.includes(footer.trim()))
+            edit(r.id,{...r.draft,body:r.draft.body+'\n'+footer.trim()});
+        }}>Add to unapproved drafts</button>
+      </div>
+      <p className="text-xs">Generation previews new copy for untouched, unapproved rows. Review names, sources and your mailing address before approval. Approval saves over the current outreach draft.</p>
+      <div className="max-h-[55vh] space-y-2 overflow-auto">
+        {rows.map(({p,id,draft,ready,reason})=><div key={id} className="rounded-xl border border-slate-500/30 p-3 text-sm [overflow-wrap:anywhere]">
+          <label className="flex min-h-11 items-center gap-3 font-semibold">
+            <input className="size-5 shrink-0" type="checkbox" disabled={!!reason} checked={selected.includes(id)}
+              onChange={e=>{setSelected(e.target.checked?[...selected,id]:selected.filter(x=>x!==id));setConfirm('');}}/>
+            {p.title}
+          </label>
+          <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
+            <div className="space-y-2">
+              {matches[id]?.map(o=><div key={o.destination}><button className={button+' break-all'} onClick={()=>edit(id,{...draft,destination:o.destination})}>{o.destination}</button>
+                {o.source.startsWith('https://') && <a className="ml-2 underline" target="_blank" rel="noreferrer" href={o.source}>Source</a>}</div>)}
+              {(['destination','subject','body'] as const).map(k=><label className="block" key={k}>{k==='destination'?'Email':k==='subject'?'Subject':'Message'}
+                {k==='body'?<textarea className={field} rows={10} value={draft.body} onChange={e=>edit(id,{...draft,body:e.target.value})}/>:
+                  <input className={field} value={draft[k]} onChange={e=>edit(id,{...draft,[k]:e.target.value})}/>}
+              </label>)}
+              <button className={button} onClick={()=>edit(id,compose(p,draft.destination))}>Rewrite draft</button>
+            </div>
+          </details>
+        </div>)}
+      </div>
+      {duplicate && <p>Choose only one prospect per email address.</p>}
+      {connected!==sender && <p>Connect {sender} before sending.</p>}
+      {approved.length>20 && <p>Select up to 20. Earlier attempts count toward the rolling 24-hour limit.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className={button} disabled={!pending.length || duplicate} onClick={()=>run('approve')}>Approve selected ({pending.length})</button>
+        <button className={primary} disabled={!allowed} onClick={()=>setConfirm(signature)}>Send approved emails ({approved.length})</button>
+      </div>
+      {allowed && confirm===signature && <div className="space-y-3 rounded-xl border border-amber-500 p-3 [overflow-wrap:anywhere]">
+        <strong>Send {approved.length} individual emails from {sender}?</strong>
+        {approved.map(r=><details key={r.id}><summary className="cursor-pointer">{r.draft.destination} · {r.draft.subject}</summary><p className="whitespace-pre-wrap">{r.draft.body}</p></details>)}
+        <p>Keep this page open until processing finishes. Up to 20 attempts per rolling 24 hours.</p>
+        <button className={primary} onClick={()=>run('send')}>Confirm &amp; send</button> <button className={button} onClick={()=>setConfirm('')}>Cancel</button>
+      </div>}
+    </fieldset>
+    {progress && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
+    <ul aria-live="polite" className="mt-2 max-h-48 overflow-auto text-sm">{report.map((line,i)=><li key={i}>{line}</li>)}</ul>
+  </details>;
+}
