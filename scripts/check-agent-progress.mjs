@@ -70,3 +70,11 @@ assert.equal(
   0.014,
 );
 console.log('19 checks passed');
+const {workoutEvents}=await import('../src/lib/levelupos/usage-server.ts');
+const rows=workoutEvents('owner',[{model:'gpt-4o-mini',event_key:'manager:00000000-0000-4000-8000-000000000000',created_at:1704070800,input_tokens:1000,output_tokens:1000},{}])
+assert.equal(rows.length,1)
+assert.equal(rows[0].user_id,'owner')
+assert.equal(rows[0].day,'2023-12-31')
+assert.equal(rows[0].estimated_usd,.00075)
+assert.equal(measure('gpt-4o-mini',{usage:{},output:[]}).estimated_usd,null)
+console.log('Workout metering checks passed')
