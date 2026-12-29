@@ -37,8 +37,8 @@ function Report({ report }: { report: FinanceReport }) {
             </div>
         </div>
         <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"><strong>Data scope:</strong> {report.coverage}</p>
-        {report.categories.length > 0 && <div className="mt-5">
-            <h3 className="font-semibold">Spending by recorded category</h3>
+        {report.categories.length > 0 && <details className="mt-5">
+<summary className="cursor-pointer font-semibold">Spending by category</summary>
             <div className="mt-2 overflow-x-auto">
                 <table className="w-full min-w-[450px] text-sm tabular-nums">
                     <thead className="text-left text-slate-500 dark:text-slate-400"><tr><th className="p-2">Category</th><th className="p-2 text-right">This period</th><th className="p-2 text-right">Prior period</th><th className="p-2 text-right">Change</th></tr></thead>
@@ -46,7 +46,7 @@ function Report({ report }: { report: FinanceReport }) {
                 </table>
             </div>
             <p className={muted + ' mt-2'}>Category labels reflect the data source. Check miscategorized or ambiguous transactions before acting.</p>
-        </div>}
+        </details>}
         {report.actions.length > 0 && <div className="mt-5">
             <h3 className="font-semibold">Recommended actions to review</h3>
             <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">{report.actions.map((action,i)=><li key={i}>{action}</li>)}</ol>
@@ -72,11 +72,12 @@ export default async function FinanceAgentPage() {
             <h2 className="text-xl font-bold">Latest weekly report</h2>
             {reports === null ? <p role="status" className="mt-3 text-sm">Finance reports unavailable. Refresh to retry.</p> : latest ? <Report report={latest}/> : <p className={muted + ' mt-3'}>Waiting for the first connected finance report. No financial amounts are assumed.</p>}
         </section>
-        {reports && reports.length > 1 && <section className={panel} aria-label="Report history">
-            <h2 className="text-xl font-bold">Report history</h2>
+        {reports && reports.length > 1 && <details className={panel} aria-label="Report history">
+<summary className="cursor-pointer font-semibold">Report history</summary>
             <div className="mt-3 divide-y divide-slate-500/20">{reports.slice(1).map(report => <details key={report.reportDate} className="py-3"><summary className="cursor-pointer font-semibold">{financeDate(report.reportDate)} · {statusLabel(report)}</summary><Report report={report}/></details>)}</div>
             <p className={muted + ' mt-2'}>Showing up to 12 most recent dated reports.</p>
-        </section>}
+        </details>}
     </main>;
 }
+
 

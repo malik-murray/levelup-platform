@@ -44,10 +44,12 @@ export default function FundingReview({initial,total}:{initial:FundingOpportunit
             <div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-amber-500/15 px-3 py-1 font-semibold">{fundingStateLabel(row,now)}</span><span className="rounded-full bg-slate-500/15 px-3 py-1">{FUNDING_TYPES[row.funding_type]}</span><span className="rounded-full bg-slate-500/15 px-3 py-1">Intake: {row.availability}</span>{row.review_status==='saved'&&<span className="rounded-full bg-emerald-500/15 px-3 py-1">Saved</span>}</div>
             <p className="mt-3 text-base font-semibold">{row.award_description||'Award amount not verified'}</p>
             <p className="mt-1 text-sm">Deadline: {row.deadline??'No fixed date verified'} · Checked {new Date(row.checked_at).toLocaleDateString('en-US',{timeZone:'America/New_York'})}{fundingStale(row,now)?' · Stale source':''}</p>
+<details className="my-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Fit, requirements & next step</summary>
             <p className="mt-3 text-sm"><strong>Why it fits:</strong> {row.reason}</p>
             <p className="mt-2 text-sm"><strong>Requirements:</strong> {row.requirements}</p>
             {row.blockers&&<p className="mt-2 rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 text-sm"><strong>Verify before applying:</strong> {row.blockers}</p>}
             <p className="mt-2 text-sm"><strong>Next step:</strong> {row.next_step}</p>
+</details>
             <div className="mt-4 flex flex-wrap gap-2">
                 <a href={row.source_url} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300">Official program ↗</a>
                 <button type="button" className={button} disabled={busy!==null} onClick={()=>void change(row,row.review_status==='saved'?'new':'saved')}>{row.review_status==='saved'?'Unsave':'Save for review'}</button>
@@ -57,3 +59,4 @@ export default function FundingReview({initial,total}:{initial:FundingOpportunit
         <p className="text-xs text-slate-400">Fit is a relevance score, not a probability of award. Recheck sponsor terms and eligibility. Saving does not apply or commit any funds.</p>
     </section>;
 }
+

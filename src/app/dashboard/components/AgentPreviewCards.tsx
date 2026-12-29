@@ -33,7 +33,8 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
         </details>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Agents</h2>
-            <div className="flex items-center gap-4 text-sm text-slate-300">
+            <div className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
+<Link href="/levelupos/performance" className="py-3 hover:text-white">Usage</Link>
                 <Link href="/levelupos/ask" className="py-3 hover:text-white">Inbox</Link>
                 <Link href="/levelupos/context" className="py-3 hover:text-white">Context</Link>
                 <button type="button" onClick={() => void refresh()} className="py-3 hover:text-white">Refresh</button>
@@ -51,6 +52,7 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
             <article className={panel+(filter==='Sales'?'':' hidden')} aria-label="Sales agent preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className={heading}>Business Command Center</h3><p className={small}>Daily vetted leads · 8 AM ET</p></div>
+<Link href="/levelupos/sales" className={neon.buttonOutline}>Pipeline</Link>
                     <Link href="/levelupos/business" className={neon.buttonOutline}>Open business</Link>
                 </div>
                 {loading ? <p role="status" className="mt-3 text-sm text-slate-300">Loading prospects…</p> :
@@ -154,4 +156,5 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
         </div>
     </section>;
 }
+
 

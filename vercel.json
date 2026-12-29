@@ -1,5 +1,6 @@
 {
   "crons": [
+    {"path": "/api/cron/agent-progress", "schedule": "15 11 * * *"},
     {
       "path": "/api/financial-concierge/jobs/monthly-refresh",
       "schedule": "0 2 1 * *"
@@ -50,3 +51,4 @@
     }
   ]
 }
+

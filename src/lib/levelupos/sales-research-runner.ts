@@ -1,3 +1,4 @@
+import { recordResponse } from './usage-server';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
@@ -5,7 +6,7 @@ import { parseSalesImport, type ImportRow } from './sales';
 import {
     candidateSchema, CANDIDATES_PER_BATCH, DAILY_TARGET, easternClock, isMorningSlot, MAX_BATCHES,
     MAX_OUTPUT_TOKENS, MAX_TOOL_CALLS, prioritize, readResearchResponse, researchConfigFor, researchPrompt,
-    SEARCH_REGIONS, vetCandidate, type ResearchBatch, type ResearchEvidence, type ResearchRunSummary,
+    SEARCH_REGIONS, planSearch, type Sector, vetCandidate, type ResearchBatch, type ResearchEvidence, type ResearchRunSummary,
     type ResearchUsage, type VettedCandidate,
 } from './sales-research';
 
@@ -24,7 +25,7 @@ export function researchStatusFor(userId: string) {
         preview: owner && config.preview, enabled: owner && config.enabled, target: DAILY_TARGET };
 }
 
-async function researchRegion(region: string, date: string, model: string): Promise<ResearchBatch> {
+async function researchRegion(region: string, date: string, model: string, sector:Sector, meter:(body:unknown)=>Promise<void>): Promise<ResearchBatch> {
     // Fixed provider endpoint and limited public web search; no arbitrary URLs,
     // private CRM records, bearer tokens, or user data included in the prompt.
     const response = await fetch('https://api.openai.com/v1/responses', {
@@ -35,12 +36,14 @@ async function researchRegion(region: string, date: string, model: string): Prom
             model, store: false, reasoning: { effort: 'low' },
             tools: [{ type: 'web_search', search_context_size: 'high' }], tool_choice: 'required',
             include: ['web_search_call.action.sources'], max_tool_calls: MAX_TOOL_CALLS, max_output_tokens: MAX_OUTPUT_TOKENS,
-            text: { format: { type: 'json_schema', name: 'law_firm_research', strict: true, schema: candidateSchema } },
-            input: researchPrompt(region, date),
+            text: { format: { type: 'json_schema', name: 'business_research', strict: true, schema: candidateSchema } },
+            input: researchPrompt(region, date, sector),
         }),
     });
     if (!response.ok) throw new ResearchProviderError('provider_http_' + response.status);
-    try { return readResearchResponse(await response.json()); }
+    const body:unknown=await response.json();
+    await meter(body).catch(()=>console.warn('[sales-research] usage unavailable'));
+    try { return readResearchResponse(body); }
     catch { throw new ResearchProviderError('provider_output_invalid_or_incomplete'); }
 }
 
@@ -88,7 +91,10 @@ export async function runDailyResearch(mode: Mode, now = new Date()): Promise<Re
     if (!UUID.test(runId)) throw new Error('Unexpected research run identifier.');
 
     try {
-        const settled = await Promise.allSettled(regions.map(region => researchRegion(region, day, config.model)));
+        const history=await db.from('levelupos_sales_prospects').select('research_evidence,stage,replied_at,won_at,touches').eq('user_id',config.owner).gte('updated_at',new Date(now.getTime()-90*86400000).toISOString()).order('updated_at',{ascending:false}).limit(500);
+        const plan=planSearch(day,history.data??[]);
+        const settled = await Promise.allSettled(regions.map((region,i) => researchRegion(region, day, config.model,plan[i],
+            body=>recordResponse(db,config.owner,'sales',day,runId+':'+i,config.model,body))));
         const usage: ResearchUsage = { search_calls: 0, input_tokens: 0, output_tokens: 0 };
         const vetted: VettedCandidate[] = [];
         let attempts = 0, failed = 0, rejected = 0;
@@ -105,7 +111,9 @@ export async function runDailyResearch(mode: Mode, now = new Date()): Promise<Re
             usage.output_tokens += batch.usage.output_tokens;
             for (const candidate of batch.candidates.slice(0, CANDIDATES_PER_BATCH)) {
                 attempts++;
-                try { vetted.push(vetCandidate(candidate, batch, now)); }
+                try { const item=vetCandidate(candidate,batch,now);
+                    if(item.evidence.sector!==plan[index]) throw new Error('Wrong sector');
+                    vetted.push(item); }
                 catch { rejected++; }
             }
         }
@@ -133,3 +141,4 @@ export async function runDailyResearch(mode: Mode, now = new Date()): Promise<Re
         throw new Error('Research run could not be finalized. Review the run history.');
     }
 }
+

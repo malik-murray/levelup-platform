@@ -53,11 +53,13 @@ export default async function CareerPage() {
                             <span className="rounded-full border border-amber-500/50 px-3 py-1 text-sm font-semibold">{job.score === null ? 'Not scored' : job.score + '/100'}</span>
                         </div>
                         <p className="mt-2 text-sm">{job.location} · Closes {date(job.deadline)}</p>
+<details className="my-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Application details</summary>
                         <p className="mt-1 text-xs text-slate-500">{job.announcement || job.control} · {job.hiringPath || 'Hiring path described in official listing'}</p>
                         <p className="mt-3 text-sm font-semibold">{[job.recommendation, job.eligibility, job.competitiveness].filter(Boolean).join(' · ') || 'Review assessment'}</p>
                         <p className="mt-1 text-sm">{job.reason}</p>
                         {job.blockers && <p className="mt-2 text-sm"><strong>Verify:</strong> {job.blockers}</p>}
                         <p className="mt-2 text-sm"><strong>Application preparation:</strong> {job.packageStatus || 'Not verified. Review the latest ChatGPT job-watch report.'}</p>
+</details>
                         <a href={usajobsLink(job.control)!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300">Open official announcement ↗</a>
                         <Link href={'/career/applications?job='+job.control} className="ml-2 mt-3 inline-flex rounded-lg border border-slate-500/40 px-3 py-2 text-sm font-semibold">Track application</Link>
                     </article>)}</div>}
@@ -73,4 +75,5 @@ export default async function CareerPage() {
         </>}
     </main>;
 }
+
 

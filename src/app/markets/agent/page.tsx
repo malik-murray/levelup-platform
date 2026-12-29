@@ -30,9 +30,11 @@ export default async function MarketAgentPage(){
                 {data.total===0&&<p className="mt-3 text-sm">Add a stock, ETF or crypto asset to your watchlist to include it in future briefings.</p>}
                 <div className="mt-4 space-y-4">{data.assets.map(a=><article key={marketKey(a)} className="rounded-xl border border-slate-500/25 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-xl font-bold">{a.ticker} <span className={muted}>{a.asset_type}</span></h3><p className={muted}>{a.price_as_of?'USD price as of '+a.price_as_of:'Price date not verified'}</p></div><div className="text-right"><p className="text-xl font-semibold tabular-nums">{amount(a.price)}</p><p className="text-sm tabular-nums">{changeLabel(a.week_change_pct)} · period price change</p>{sourceUrl(a.price_source)&&<a href={sourceUrl(a.price_source)!} target="_blank" rel="noopener noreferrer" className="text-xs underline">Price source</a>}</div></div>
+<details className="my-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Outlook, risks & news</summary>
                     <p className="mt-3 text-sm">{a.outlook}</p><p className="mt-2 text-sm"><strong>Risk:</strong> {a.risks}</p><p className={muted+' mt-2'}>{a.coverage}</p>
                     <h4 className="mt-4 font-semibold">News and catalysts</h4>
                     {Array.isArray(a.news)&&a.news.length>0?<ul className="mt-2 space-y-3">{a.news.map((n,i)=><li key={i} className="text-sm">{sourceUrl(n.url)?<a href={sourceUrl(n.url)!} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{n.title}</a>:<strong>{n.title}</strong>} <span className={muted}>{n.date}</span><p>{n.summary}</p></li>)}</ul>:<p className={muted+' mt-2'}>No verified news included in this report.</p>}
+</details>
                 </article>)}</div>
             </section>
             <section className={panel}><h2 className="text-xl font-bold">Finance-aware moves to review</h2><p className={muted+' mt-2'}>{latest?marketStatus(latest.finance_status):'Waiting for financial analysis'}</p>
@@ -42,3 +44,4 @@ export default async function MarketAgentPage(){
         </>}
     </main>;
 }
+
