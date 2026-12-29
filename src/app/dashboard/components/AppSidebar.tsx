@@ -79,6 +79,10 @@ export default function AppSidebar({ isOpen, onClose }: { isOpen: boolean; onClo
     const [compact, setCompact] = useState(false);
     const [more, setMore] = useState(inTools);
     const drawer = useRef<HTMLDialogElement>(null);
+    const toolList = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (more) toolList.current?.scrollIntoView({ block: 'nearest' });
+    }, [more, compact, isOpen]);
 
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
@@ -149,7 +153,7 @@ export default function AppSidebar({ isOpen, onClose }: { isOpen: boolean; onClo
                             <Icon name="more" />
                             {!small && <>More tools<Icon name="arrow" className={`ml-auto size-4 ${expanded ? 'rotate-180' : ''}`} /></>}
                         </button>
-                        {expanded && tools.map(link)}
+                        {expanded && <div ref={mobile === isOpen ? toolList : undefined}>{tools.map(link)}</div>}
                     </div>
                 </nav>
                 <div className={`shrink-0 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${divider}`}>
