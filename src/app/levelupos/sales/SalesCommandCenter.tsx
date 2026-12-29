@@ -1,5 +1,6 @@
 'use client';
 
+import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
 import Link from 'next/link';
 import { CHIEF_CHANGED, openChief } from '@/lib/levelupos/chief-client';
 import ResearchPanel from './ResearchPanel';
@@ -15,7 +16,10 @@ import {
   metrics,
   nextStages,
   stageLabels,
-  outreachStarter,
+  playbookDraft,
+  knownContact,
+  validContact,
+  type ContactOption,
   dollars,
   type Action,
   type Draft,
@@ -84,21 +88,101 @@ function LeadReview({
   busy,
   update,
   announce,
+  connected,
+  send,
+  refresh,
 }: {
+  connected: boolean;
+  send: (id: string, version: number) => Promise<void>;
+  refresh: () => Promise<void>;
   lead: Prospect;
   now: number;
   busy: boolean;
   update: (action: Action) => Promise<void>;
   announce: (message: string) => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ ...lead.draft });
+  type Channel = Draft['channel'];
+  type Contacts = Partial<Record<Channel, ContactOption[]>>;
+  const [channel, setChannel] = useState(lead.draft.channel);
+  const [edits, setEdits] = useState<Partial<Record<Channel, Partial<Draft>>>>({});
+  const [found, setFound] = useState<Contacts | null>(null);
+  const [failed, setFailed] = useState(false);
   const [notes, setNotes] = useState(lead.notes);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(lead.draft);
   const next = followUpAt(lead);
   const due = lead.stage === 'new' || (next !== null && Date.parse(next) <= now);
   const working = canWork(lead);
+  const searchable = channel === 'email' || channel === 'linkedin';
+  const known = knownContact(lead, channel);
+  const options = found?.[channel] || [];
+  const destination = known || (options.length === 1 ? options[0].destination : '');
+  const saved = lead.draft.channel === channel;
+  const prepared =
+    !lead.touches.length &&
+    (channel === 'email'
+      ? lead.suggestions.email_body
+      : channel === 'linkedin' && lead.suggestions.linkedin_body);
+  const template = prepared
+    ? initialDraft(lead.suggestions, destination, channel)
+    : { channel, destination, ...playbookDraft(lead.touches.length, channel) };
+  const original = saved ? lead.draft : template;
+  const current = { ...original, ...edits[channel] };
+  const needsLookup = working && searchable && !known && !!lead.research_domain && !!lead.research_evidence;
+  useEffect(() => {
+    if (!needsLookup || found) return;
+    const controller = new AbortController();
+    request<Contacts>(route + '/contacts?id=' + encodeURIComponent(lead.id), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setFound(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          setFound({});
+        }
+      });
+    return () => controller.abort();
+  }, [lead.id, needsLookup, found]);
+  const draft =
+    edits[channel]?.destination === undefined && searchable && !validContact(channel, current.destination)
+      ? { ...current, destination }
+      : current;
+  const dirty = (['channel', 'destination', 'subject', 'body'] as const).some(
+    (k) => draft[k] !== lead.draft[k],
+  );
   const canCopy = working && due && !dirty && !!lead.approved_at && canApprove(lead);
-  const draftPatch = (patch: Partial<Draft>) => setDraft((value) => ({ ...value, ...patch }));
+  const draftPatch = (patch: Partial<Draft>) =>
+    setEdits((prev) => ({ ...prev, [channel]: { ...prev[channel], ...patch } }));
+  const evidence = lead.research_evidence?.contact;
+  const alternate = searchable ? lead.research_evidence?.alternatives?.[channel] : undefined;
+  const source =
+    (alternate?.destination === draft.destination && alternate?.source) ||
+    options.find((o) => o.destination === draft.destination)?.source ||
+    (evidence?.destination === draft.destination ? evidence?.url : '');
+  const pending = needsLookup && !found;
+  const hint =
+    notes !== lead.notes
+      ? 'Save or discard note edits before continuing.'
+      : !validContact(channel, draft.destination)
+        ? pending
+          ? 'Checking the company website…'
+          : options.length
+            ? 'Choose a published contact below.'
+            : failed
+              ? 'Lookup failed. Retry or switch channels.'
+              : 'No usable contact found. Try another channel or enter a confirmed destination.'
+        : !draft.body.trim()
+          ? 'Add a message or choose Playbook.'
+          : channel === 'email' && !draft.subject.trim()
+            ? 'Add an email subject.'
+            : !canApprove({ ...lead, draft })
+              ? 'Resolve bracketed placeholders and check the subject before approval.'
+              : dirty
+                ? 'Save this draft to enable approval.'
+                : '';
   async function copy(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -253,7 +337,7 @@ function LeadReview({
           {!working
             ? '4 · Review outcome'
             : lead.approved_at
-              ? '3 · Contact manually'
+              ? '3 · Send approved message'
               : lead.touches.length
                 ? '2 · Prepare follow-up'
                 : '1 · Verify fit and contact'}
@@ -261,7 +345,7 @@ function LeadReview({
         <p className="mt-1 text-sm">
           {lead.stage === 'new'
             ? lead.approved_at
-              ? 'Use your approved message, then log the result.'
+              ? 'Gmail logs confirmed sends. Record manual outreach after sending.'
               : 'Check the source and recipient, then review the draft.'
             : next
               ? `Follow-up ${lead.touches.length} of 4: ${date(next)}${due ? ' · Due' : ''}`
@@ -308,54 +392,41 @@ function LeadReview({
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-500">Approval does not send outreach.</p>
-          {lead.touches.length === 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {lead.suggestions.email_body && (
-                <button
-                  className={outline}
-                  type="button"
-                  disabled={busy || notes !== lead.notes}
-                  onClick={() =>
-                    setDraft(
-                      initialDraft(
-                        lead.suggestions,
-                        draft.channel === 'email' ? draft.destination : '',
-                        'email',
-                      ),
-                    )
-                  }
-                >
-                  Use prepared email
-                </button>
-              )}
-              {lead.suggestions.linkedin_body && (
-                <button
-                  className={outline}
-                  type="button"
-                  disabled={busy || notes !== lead.notes}
-                  onClick={() =>
-                    setDraft(
-                      initialDraft(
-                        lead.suggestions,
-                        draft.channel === 'linkedin' ? draft.destination : '',
-                        'linkedin',
-                      ),
-                    )
-                  }
-                >
-                  Use prepared LinkedIn message
-                </button>
-              )}
-            </div>
-          )}
-          <button
-            className={`mt-3 ${outline}`}
-            type="button"
-            disabled={busy || notes !== lead.notes}
-            onClick={() => draftPatch(outreachStarter(lead.touches.length, draft.channel))}
-          >
-            Insert playbook {lead.touches.length ? 'follow-up' : 'starter'}
-          </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(['email', 'linkedin'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className={channel === kind ? primary : outline}
+                aria-pressed={channel === kind}
+                disabled={busy || notes !== lead.notes}
+                onClick={() => {
+                  setChannel(kind);
+                  if (kind === channel)
+                    draftPatch({
+                      body: template.body,
+                      subject: template.subject,
+                      destination: draft.destination || destination,
+                    });
+                }}
+              >
+                {kind === 'email' ? 'Email' : 'LinkedIn'}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={outline}
+              disabled={busy || notes !== lead.notes}
+              onClick={() =>
+                draftPatch({
+                  ...playbookDraft(lead.touches.length, channel),
+                  ...(destination && !draft.destination ? { destination } : {}),
+                })
+              }
+            >
+              Playbook
+            </button>
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
               Channel
@@ -363,7 +434,7 @@ function LeadReview({
                 className={field}
                 value={draft.channel}
                 disabled={busy || notes !== lead.notes}
-                onChange={(e) => draftPatch({ channel: e.target.value as Draft['channel'], destination: '' })}
+                onChange={(e) => setChannel(e.target.value as Channel)}
               >
                 {channels.map((channel) => (
                   <option key={channel} value={channel}>
@@ -391,6 +462,38 @@ function LeadReview({
                 }
               />
             </label>
+          </div>
+          <div className="mt-2 text-sm" role="status">
+            {source && (
+              <a className="underline" href={source} target="_blank" rel="noopener noreferrer">
+                Review published contact ↗
+              </a>
+            )}
+            {hint && <p>{hint}</p>}
+            {options.length > 1 &&
+              options.map((o) => (
+                <button
+                  type="button"
+                  className={outline + ' break-all'}
+                  key={o.destination}
+                  disabled={busy || notes !== lead.notes}
+                  onClick={() => draftPatch({ destination: o.destination })}
+                >
+                  {o.destination}
+                </button>
+              ))}
+            {needsLookup && found && !options.length && !draft.destination && (
+              <button
+                type="button"
+                className={outline}
+                onClick={() => {
+                  setFound(null);
+                  setFailed(false);
+                }}
+              >
+                Retry lookup
+              </button>
+            )}
           </div>
           {draft.channel === 'email' && (
             <label className="mt-3 block text-sm">
@@ -429,7 +532,10 @@ function LeadReview({
                 className={outline}
                 type="button"
                 disabled={busy}
-                onClick={() => setDraft({ ...lead.draft })}
+                onClick={() => {
+                  setChannel(lead.draft.channel);
+                  setEdits({ [lead.draft.channel]: lead.draft });
+                }}
               >
                 Discard draft edits
               </button>
@@ -442,7 +548,12 @@ function LeadReview({
             >
               Approve saved version
             </button>
-            {lead.draft.channel === 'email' && (
+            {canCopy && channel === 'linkedin' && (
+              <a className={primary} href={lead.draft.destination} target="_blank" rel="noopener noreferrer">
+                Open LinkedIn ↗
+              </a>
+            )}
+            {channel === 'email' && (
               <button
                 className={outline}
                 type="button"
@@ -466,10 +577,20 @@ function LeadReview({
               disabled={!canCopy || busy || notes !== lead.notes}
               onClick={() => void update({ kind: 'record_contact' })}
             >
-              I contacted them — record now
+              {channel === 'linkedin' ? 'Mark sent on LinkedIn' : 'Record manual contact'}
             </button>
           </div>
         </div>
+      )}
+      {((working && channel === 'email') || !working) && (
+        <GmailLead
+          lead={lead}
+          connected={connected}
+          eligible={canCopy && channel === 'email' && notes === lead.notes}
+          busy={busy}
+          send={send}
+          refresh={refresh}
+        />
       )}
       <DealWorkspace
         lead={lead}
@@ -652,6 +773,35 @@ export default function SalesCommandCenter() {
     }
   }
 
+  const gmail = useGmail();
+  async function refresh() {
+    await loadPage(0, false);
+    await gmail.refresh();
+  }
+  async function send(id: string, version: number) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      const result = await request<{ recorded: boolean }>('/api/levelupos/gmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'send', id, version, confirm: true }),
+      });
+      setStatus(
+        result.recorded
+          ? 'Gmail accepted the email and CRM recorded the contact.'
+          : 'Gmail accepted the email. Review the CRM before resending.',
+      );
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Send not confirmed. Check Gmail before retrying.');
+      await gmail.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   const stats = metrics(leads, now);
   const quoted = leads.filter(
     (p) => ['replied', 'discovery', 'proposal'].includes(p.stage) && p.deal_plan?.approved_at,
@@ -721,6 +871,7 @@ export default function SalesCommandCenter() {
           </button>
         ))}
       </div>
+      {view === 'pipeline' && <GmailPanel {...gmail} />}
       {view === 'playbook' && <SalesPlaybookPanel />}
       <div hidden={view !== 'stats'}>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -987,6 +1138,9 @@ export default function SalesCommandCenter() {
               busy={busy}
               update={update}
               announce={setStatus}
+              connected={!!gmail.status?.connected}
+              send={send}
+              refresh={refresh}
             />
           ) : (
             <section className={`${panel} flex min-h-40 items-center justify-center text-sm text-slate-500`}>

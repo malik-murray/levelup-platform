@@ -36,6 +36,7 @@ export type ResearchEvidence = {
     job: EvidenceLink & { title: string; posted_date: string; application: string };
     team: EvidenceLink & { count: number; count_type: 'attorneys' | 'employees' };
     contact: EvidenceLink & { buyer: string; channel: Channel; destination: string; direct_buyer: boolean };
+    alternatives?: Partial<Record<'email' | 'linkedin', {destination: string; source: string}>>;
     software: EvidenceLink | null;
     hypothesis: string; score: number;
     breakdown: { hiring: number; workflow: number; size: number; contact: number; software: number };
@@ -272,6 +273,15 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
     const channel = choice(contact.channel, ['email', 'linkedin', 'phone', 'other'] as const);
     const dest = text(contact.destination, 260);
     const direct = flag(contact.direct_buyer);
+    const alternatives: ResearchEvidence['alternatives'] = {};
+    for (const kind of ['email','linkedin'] as const) {
+        const value = contact[kind];
+        const source = normalizedSource(contact[kind + '_source']);
+        if (channel !== kind && typeof value === 'string' && value.length <= 260 && source &&
+            batch.retrieved.has(source) && verifiedRoute(kind, value, host, source)) {
+            alternatives[kind] = {destination:value, source};
+        }
+    }
     const contactDetail = text(contact.detail, 260, 8);
     if (!verifiedRoute(channel, dest, host, contactUrl)) throw new Error('Unverified public professional contact route');
 
@@ -300,7 +310,7 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
     const score = Object.values(breakdown).reduce((sum, points) => sum + points, 0);
     return {
         title, domain: host, region: ['DC', 'VA', 'MD'].includes(state) ? 0 : east.has(state) ? 1 : 2,
-        evidence: { sector, verified_at: now.toISOString(), location, practice: firmPractice, website,
+        evidence: { sector, alternatives, verified_at: now.toISOString(), location, practice: firmPractice, website,
             job: { url: jobUrl, detail: jobDetail, title: jobTitle, posted_date: posted, application: apply },
             team: { url: teamUrl, count: teamCount, count_type: teamType, detail: teamDetail },
             contact: { url: contactUrl, buyer, channel, destination: dest, direct_buyer: direct, detail: contactDetail },
@@ -327,7 +337,7 @@ export const candidateSchema = schemaObject({
         job: schemaObject({ title: string, url: string, workflow: string, application_evidence: string, posted_date: string, accepting_applications: boolean }),
         team: schemaObject({ url: string, count: int, count_type: { type: 'string', enum: ['attorneys', 'employees'] }, detail: string }),
         contact: schemaObject({ url: string, buyer: string, channel: { type: 'string', enum: ['email', 'linkedin', 'phone', 'other'] },
-            destination: string, detail: string, direct_buyer: boolean }),
+            destination: string, detail: string, direct_buyer: boolean, email: string, email_source: string, linkedin: string, linkedin_source: string }),
         software: schemaObject({ name: string, url: string, detail: string }),
         hypothesis: string, blocker: string,
         sales: schemaObject({ email_subject: string, email_body: string, linkedin_body: string, phone_body: string,
@@ -342,6 +352,7 @@ export function researchPrompt(region: string, day: string, sector:Sector="Law")
         'Use LIVE WEB SEARCH. Open each exact direct job URL using the open-page tool, not just a search snippet. Verify an application route is currently visible, summarize evidence it is accepting applications, and record the listed posting date YYYY-MM-DD if actually shown, otherwise an empty string. Exclude expired, closed, stale (>60 days when dated), unnamed agency/client, or ambiguous postings.',
         'Use the official firm website/team page to corroborate the employer, location, size within the assigned segment (official headcount or team roster, employees only outside law), and practice area. Exclude primarily government/federal-contract-focused firms. Do not assume attorney count equals employee count. Record count_type correctly.',
         'For workflow, paraphrase the concrete sourced duties (intake, callbacks, appointment scheduling, CRM data entry, lead follow-up, etc., maximum 300 characters). Clearly separate that evidence from a plausible automation hypothesis (max 350). Do not claim the firm needs or wants to buy automation.',
+        'Look for BOTH a public business email and a LinkedIn profile for the same buyer or company. In contact.email and contact.linkedin give exact published destinations, with corresponding email_source and linkedin_source URLs from retrieved pages. Leave missing values and sources empty. Never infer addresses or profile slugs.',
         'Identify a real public professional buyer role or name and an actionable PUBLIC business contact route. Prefer a firm-published email matching official website domain; otherwise published business phone, public LinkedIn profile/company page or exact official contact form (other). Source must support the destination. Never guess emails, expose personal/private contact details or use a general route as a verified direct buyer route. Enter direct_buyer=true only if the source explicitly associates the route with the decision-maker. If no actionable public route, skip.',
         'Provide exact HTTPS URLs retrieved by web search (no invented links, no generic search pages). Team and contact source must substantiate the record. For named software provide a source (job or official site); if not verified all software fields are empty strings. All detail fields paraphrase facts, not long quotes. Note remaining questions in blocker (max 350).',
         'Write a tailored email (body max 1500 chars, subject max 120), LinkedIn message (max 500), phone script (max 700), one discovery question (max 350), likely objection (max 350) and response (max 500). Use actual hiring/workflow facts, mention a 20-minute workflow assessment, and position automation as supporting existing staff. If relevant, founder designed and maintained enterprise workflows and reports a 30% improvement in intake throughput in previous work; never name employer, imply endorsement, invent claims, guarantee savings, or make legal advice. Use natural finished wording, signed Malik / Level Up Solutions if appropriate. Do not include bracket placeholders or links in drafts. Do not send anything.',

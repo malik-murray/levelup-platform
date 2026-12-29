@@ -127,16 +127,8 @@ export function canApprove(lead: Pick<Prospect, 'stage' | 'touches' | 'draft'>):
     const { draft } = lead;
     if (!canWork(lead) || !draft.destination.trim() || !draft.body.trim() ||
         /\[[^\]\n]+\]/.test([draft.subject, draft.body, draft.destination].join('\n'))) return false;
-    if (draft.channel === 'email') return !!draft.subject.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.destination);
-    if (draft.channel === 'linkedin') {
-        try {
-            const destination = new URL(draft.destination);
-            return destination.protocol === 'https:' && !destination.username && !destination.password &&
-                (destination.hostname === 'linkedin.com' || destination.hostname.endsWith('.linkedin.com'));
-        } catch { return false; }
-    }
-    if (draft.channel === 'phone') return draft.destination.replace(/[^0-9]/g, '').length >= 7;
-    return true;
+    return validContact(draft.channel, draft.destination) &&
+        (draft.channel !== 'email' || (!!draft.subject.trim() && !/[\r\n]/.test(draft.subject)));
 }
 export const stageLabels: Record<Stage, string> = {
     new: 'New', contacted: 'Contacted', replied: 'Replied', discovery: 'Discovery call', proposal: 'Proposal',
@@ -339,3 +331,43 @@ export function outreachStarter(touchCount: number, channel: string) {
     return { subject: channel === 'email' ? touchCount === 0 ? 'A question about your intake workflow' : 'Following up on intake workflow' : '', body };
 }
 
+
+export type ContactOption = { destination: string; source: string };
+export function validContact(channel: Channel, value: string) {
+    if (!value || value.length > 260) return false;
+    if (channel === 'email') return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(value)
+        && !value.includes('..') && value.length <= 254;
+    if (channel === 'phone') return /^\+?[\d ().-]+$/.test(value) && value.replace(/\D/g, '').length >= 7;
+    if (channel === 'other') return !!value.trim();
+    try {
+        const u = new URL(value);
+        return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+            /(^|\.)linkedin\.com$/.test(u.hostname) && /^\/(in|company)\/[\w%-][\w.%-]*\/?$/i.test(u.pathname);
+    } catch { return false; }
+}
+
+export function knownContact(lead: Prospect, channel: Channel) {
+    const contact = lead.research_evidence?.contact;
+    for (const item of [lead.draft, ...lead.touches.slice().reverse(), contact]) {
+        if (item?.channel === channel && validContact(channel, item.destination)) return item.destination;
+    }
+    if (channel === 'email' || channel === 'linkedin') {
+        const alternate = lead.research_evidence?.alternatives?.[channel];
+        if (alternate && validContact(channel, alternate.destination)) return alternate.destination;
+    }
+    if (channel === 'other' && channelFor(lead.suggested_channel || '') !== channel) return '';
+    const recipient = lead.recipient?.trim() || '';
+    if (validContact(channel, recipient)) return recipient;
+    if (channel === 'linkedin' && validContact(channel, contact?.url || '')) return contact!.url;
+    return '';
+}
+
+export function playbookDraft(count: number, channel: Channel) {
+    const starter = outreachStarter(count, channel);
+    const body = starter.body.replace('Hi [name]', 'Hello').replace('[your name]', 'Malik')
+        .replace('I noticed [verified public hiring or workflow signal]. ', '')
+        .replace('[specific workflow]', 'intake and follow-up')
+        .replace('[verified bottleneck]', 'delays in following up on new inquiries')
+        .replace('[Signature]', 'Malik\nLevel Up Solutions');
+    return { ...starter, body };
+}
