@@ -6,7 +6,7 @@ import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
 import TrendsSubNav from '@/app/trends/components/TrendsSubNav';
 
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 const headerBtnClass =
     'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#ff9d00]/60 bg-black/50 text-[#ffe066] shadow-[0_0_18px_rgba(255,157,0,0.25)] transition hover:border-[#ff9d00] hover:bg-black/70';
@@ -88,7 +88,7 @@ export default function TrendsLayoutShell({
                                 <div className="relative h-16 w-36 shrink-0 sm:h-[4.5rem] sm:w-44">
                                     <Image
                                         src={LOGO_SRC}
-                                        alt="Level Up Solutions"
+                                        alt="LevelUp"
                                         fill
                                         unoptimized
                                         className="object-contain object-center"

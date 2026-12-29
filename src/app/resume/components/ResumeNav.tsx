@@ -27,7 +27,7 @@ export default function ResumeNav() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 py-3">
           <Link href="/resume" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
             <div className="relative h-8 w-8">
-              <Image src={logo} alt="LevelUpSolutions logo" className="h-full w-full object-contain" fill />
+              <Image src={logo} alt="LevelUp" className="h-full w-full object-contain" fill />
             </div>
             <div>
               <h1 className="text-lg sm:text-xl font-semibold text-amber-400">Resume & Cover Letter Generator</h1>

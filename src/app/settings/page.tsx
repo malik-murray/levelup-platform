@@ -22,7 +22,7 @@ import { HabitReminderSettings } from '@/components/HabitReminderSettings';
 import { FitnessReminderSettings } from '@/components/FitnessReminderSettings';
 
 const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 const LS_PUSH = 'lu_settings_push_notifications';
 
@@ -371,7 +371,7 @@ export default function SettingsPage() {
               </button>
               <div className="flex flex-1 justify-center">
                 <div className="relative h-16 w-36 sm:h-[4.5rem] sm:w-44">
-                  <Image src={LOGO_SRC} alt="Level Up Solutions" fill unoptimized className="object-contain object-center" sizes="176px" priority />
+                  <Image src={LOGO_SRC} alt="LevelUp" fill unoptimized className="object-contain object-center" sizes="176px" priority />
                 </div>
               </div>
               <div className="h-11 w-11 shrink-0" aria-hidden />

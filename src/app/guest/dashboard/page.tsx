@@ -12,7 +12,7 @@ import { useGuestSidebar } from '../GuestShellContext';
 import { neon } from '@/app/dashboard/neonTheme';
 
 const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: string | undefined }) {
     const gaugeGradId = useId().replace(/:/g, '');
@@ -113,7 +113,7 @@ export default function GuestDashboardPage() {
                             </svg>
                         </button>
                         <div className="relative h-16 w-36 sm:h-[4.5rem] sm:w-44">
-                            <Image src={LOGO_SRC} alt="Level Up Solutions" fill unoptimized className="object-contain" sizes="176px" priority />
+                            <Image src={LOGO_SRC} alt="LevelUp" fill unoptimized className="object-contain" sizes="176px" priority />
                         </div>
                         <div className="h-11 w-11 shrink-0" aria-hidden />
                     </div>

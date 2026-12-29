@@ -31,7 +31,7 @@ export default function PreviewDashboardPage() {
               </button>
               <div className="flex items-center gap-3">
                 <div className="relative h-8 w-8 sm:h-10 sm:w-10">
-                  <Image src={logo} alt="LevelUpSolutions" className="h-full w-full object-contain" fill priority />
+                  <Image src={logo} alt="LevelUp" className="h-full w-full object-contain" fill priority />
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold">Preview — Daily Dashboard</h1>
               </div>

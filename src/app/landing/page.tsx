@@ -11,7 +11,7 @@ const outfit = Outfit({
 });
 
 /** Served unoptimized so mobile/desktop always get the same PNG (avoids stale per-width `/_next/image` caches). */
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function subscribeReducedMotion(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
@@ -342,7 +342,7 @@ export default function LandingPage() {
             <div className="relative h-[11.5rem] w-[19rem] sm:h-[13.5rem] sm:w-[22rem]">
               <Image
                 src={LOGO_SRC}
-                alt="Level Up Solutions"
+                alt="LevelUp"
                 fill
                 unoptimized
                 className="object-contain object-center"

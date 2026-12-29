@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     description: "Your personal command center for agents, goals, and daily progress",
     manifest: "/manifest.json",
     icons: {
-        icon: [{ url: "/brand/levelup-app-icon-192.png", sizes: "192x192", type: "image/png" }],
-        apple: [{ url: "/brand/levelup-app-icon-512.png", sizes: "512x512", type: "image/png" }],
+        icon: [{ url: "/brand/levelup-app-icon-192.png?v=2", sizes: "192x192", type: "image/png" }],
+        apple: [{ url: "/brand/levelup-app-icon-512.png?v=2", sizes: "512x512", type: "image/png" }],
     },
     appleWebApp: {
         capable: true,

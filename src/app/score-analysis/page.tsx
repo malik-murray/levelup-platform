@@ -113,7 +113,7 @@ export default function ScoreAnalysisPage() {
                         </button>
                         <div className="flex items-center gap-3">
                             <Link href="/dashboard" className="relative h-8 w-8 sm:h-10 sm:w-10 block">
-                                <Image src={logo} alt="Logo" fill className="object-contain" />
+                                <Image src={logo} alt="LevelUp" fill className="object-contain" />
                             </Link>
                             <h1 className="text-xl sm:text-2xl font-bold">Score Analysis</h1>
                         </div>

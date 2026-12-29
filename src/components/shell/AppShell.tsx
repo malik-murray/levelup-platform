@@ -5,7 +5,7 @@ import Image from 'next/image';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
 
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function IconMenu() {
     return (
@@ -70,7 +70,7 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
                             <div className="relative hidden h-9 w-9 shrink-0 sm:block">
                                 <Image
                                     src={LOGO_SRC}
-                                    alt="Level Up Solutions"
+                                    alt="LevelUp"
                                     fill
                                     unoptimized
                                     className="object-contain"

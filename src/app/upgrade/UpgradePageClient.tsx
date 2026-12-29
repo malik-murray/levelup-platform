@@ -8,7 +8,7 @@ import LockedAppPreview from '@/components/access/LockedAppPreview';
 import type { AppKey } from '@/lib/access/types';
 
 const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function parseAppParam(value: string | null): Exclude<AppKey, 'dashboard' | 'habit' | 'settings'> | null {
     if (!value) return null;
@@ -37,7 +37,7 @@ export default function UpgradePageClient() {
         >
             <Link href="/landing" className="mb-8">
                 <div className="relative h-20 w-36">
-                    <Image src={LOGO_SRC} alt="Level Up Solutions" fill unoptimized className="object-contain" />
+                    <Image src={LOGO_SRC} alt="LevelUp" fill unoptimized className="object-contain" />
                 </div>
             </Link>
 

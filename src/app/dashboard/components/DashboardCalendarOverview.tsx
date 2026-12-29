@@ -15,7 +15,7 @@ import {
     isSameDay,
 } from '@/lib/habitHelpers';
 
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 type DayScore = {
     date: string;

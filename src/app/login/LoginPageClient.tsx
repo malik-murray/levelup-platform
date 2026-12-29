@@ -12,7 +12,7 @@ const outfit = Outfit({
   weight: ['400', '600', '700', '800'],
 });
 
-const LOGO_SRC = '/brand/levelup-logo.png';
+const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 export default function LoginPageClient() {
   const searchParams = useSearchParams();
@@ -103,7 +103,7 @@ export default function LoginPageClient() {
           <div className="relative h-24 w-40 sm:h-28 sm:w-44">
             <Image
               src={LOGO_SRC}
-              alt="Level Up Solutions"
+              alt="LevelUp"
               fill
               unoptimized
               className="object-contain object-center"
