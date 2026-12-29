@@ -18,6 +18,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
     const [jobs, setJobs] = useState<Job[]>(preview ? sampleJobs : []);
     const [message, setMessage] = useState('Create a 30-minute beginner workout using bodyweight exercises. Include warm-up, rest, and cool-down.');
     const [error, setError] = useState('');
+    const [shortOption,setShortOption] = useState(false);
     const [connected, setConnected] = useState(false);
     const [sending, setSending] = useState(false);
     const [checking, setChecking] = useState(!preview);
@@ -29,7 +30,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
             const response = await fetch('/api/levelupos/jobs', { cache: 'no-store' });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error ?? 'Unable to load runs.');
-            setJobs(data.jobs); setConnected(true); setError('');
+            setShortOption(data.shortOption===true); setJobs(data.jobs); setConnected(true); setError('');
         } catch (err) {
             setConnected(false); setError(err instanceof Error ? err.message : 'Unable to load runs.');
         } finally { setChecking(false); }
@@ -77,9 +78,10 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         <header className="mb-8 mt-6">
             <p className="text-sm font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">Your agent command center</p>
             <h1 className="mt-2 text-4xl font-bold">LevelUpOS</h1>
-            <p className="mt-3 text-slate-600 dark:text-slate-300">Delegate a workout. Follow its progress. Come back to a saved plan.</p>
+
             <p className="mt-4 text-sm" role="status">{preview ? 'Preview mode · live runs disabled' : checking ? 'Checking connection…' : connected ? 'Backend connected' : 'Backend unavailable'}</p>
         </header>
+<details className="my-3"><summary className="cursor-pointer py-2 text-sm font-semibold">How delegation works</summary>
         <section className="grid gap-4 sm:grid-cols-3" aria-label="Agent workflow">
             {[
                 ['01 · Manager Agent', 'Turns your request into a focused workout brief.'],
@@ -89,9 +91,11 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
                 <h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{description}</p>
             </div>)}
         </section>
+</details>
         <form onSubmit={submit} className="my-8 rounded-2xl border border-amber-500/40 p-6">
             <label htmlFor="agent-request" className="block text-lg font-semibold">What should your workout include?</label>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Include your available time, equipment, goals, and any limitations you want considered.</p>
+            {shortOption&&!message.includes("Include a shorter alternative")&&<button type="button" className="my-2 text-sm underline" disabled={sending||message.length>1900} onClick={()=>{setMessage(m=>m+' Include a shorter alternative within the stated limits.');setShortOption(false)}}>Few sessions logged as complete · Include a shorter option</button>}
             <textarea id="agent-request" required minLength={10} maxLength={2000} rows={4} value={message}
                 onChange={event => setMessage(event.target.value)}
                 className="mt-4 w-full rounded-xl border border-slate-400 bg-transparent p-3" />
@@ -110,10 +114,11 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
             <div className="flex flex-wrap justify-between gap-3"><span className="font-semibold capitalize">{job.status}</span>
                 <time className="text-sm text-slate-500" dateTime={new Date(job.created_at * 1000).toISOString()}>{new Date(job.created_at * 1000).toLocaleString()}</time>
             </div>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{job.request}</p>
+<details className="my-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Request</summary>            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{job.request}</p></details>
             {job.output && <div className="mt-5 whitespace-pre-wrap border-t border-slate-400/30 pt-4 text-sm leading-7">{job.output}</div>}
             {job.error && <p className="mt-4 text-red-600 dark:text-red-300">{job.error}</p>}
         </article>)}</div>
     </main>;
 }
+
 

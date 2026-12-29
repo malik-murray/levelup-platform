@@ -14,7 +14,7 @@ export function SalesPlaybookPanel() {
     return <section className="mt-5 space-y-4" aria-label="Sales playbook and service packages">
         <header>
             <h2 className="text-2xl font-bold">Playbook &amp; packages</h2>
-            <p className="mt-1 text-sm text-slate-500">Start with small law firms and close a measurable pilot. Suggested pricing to validate on discovery.</p>
+            <p className="mt-1 text-sm text-slate-500">Start with law, HVAC or AEC businesses and close a measurable pilot. Suggested pricing to validate on discovery.</p>
         </header>
         <div className="grid gap-3 md:grid-cols-3">
             {servicePackages.map(p => <article key={p.id} className={`${panel} ${p.id === 'growth' ? 'border-amber-500/70' : ''}`}>
@@ -27,15 +27,16 @@ export function SalesPlaybookPanel() {
         </div>
         <p className="text-xs text-slate-500">Suggested 50% kickoff / 50% acceptance. Delivery after scope, access, deposit and test data. Client licenses, usage, taxes and out-of-scope work are separately quoted. No legal judgments, production case data or unsupported integrations.</p>
         <div className="grid gap-3 lg:grid-cols-2">
-            <details className={panel} open>
+            <details className={panel}>
                 <summary className="cursor-pointer font-semibold">Qualify and prioritize</summary>
                 <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">
                     <li>Target partner-led firms of roughly 2–30 attorneys; managing partner, intake lead or office manager.</li>
+<li>HVAC · Ask dispatch managers about unbooked calls and estimate follow-up.</li><li>AEC · Ask proposal leads about bid intake, document collection and deadlines.</li>
                     <li>Verify an active hiring, workflow or growth signal. Confirm the buyer and contact route. A hiring signal is not proof of buying intent.</li>
                     <li>Review follow-ups due first, then up to 20 qualified prospects daily. Do not contact opted-out firms.</li>
                 </ul>
             </details>
-            <details className={panel} open>
+            <details className={panel}>
                 <summary className="cursor-pointer font-semibold">Outreach and follow-up</summary>
                 <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
                     <li>First touch: reference verified evidence; ask for a free 20-minute assessment.</li>
@@ -142,4 +143,5 @@ export function DealWorkspace({ lead, busy, disabled, update, announce }: {
         </details>}
     </details>;
 }
+
 

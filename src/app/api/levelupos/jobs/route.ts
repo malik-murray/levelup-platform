@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { workoutEvents } from '@/lib/levelupos/usage-server';
+import { getAuthenticatedUser, getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
 import { agentBackend, AgentBackendError } from '@/lib/levelupos/client';
 
 export const runtime = 'nodejs';
@@ -23,7 +24,20 @@ export async function GET(request: NextRequest) {
         if (!health.ready) throw new AgentBackendError(503, 'Agent backend is not ready.');
         // Never accept a caller-supplied user ID or arbitrary upstream path.
         const result = await agentBackend(`jobs?user_id=${encodeURIComponent(auth.user.id)}`);
-        return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+        const events=workoutEvents(auth.user.id,result.usage);
+        if (events.length) {
+          try {
+            const saved=await getServiceRoleSupabase().from('levelupos_agent_usage').upsert(events,{onConflict:'user_id,agent,event_key',ignoreDuplicates:true});
+            if(saved.error)console.warn('Workout usage sync unavailable');
+          } catch {console.warn('Workout usage sync unavailable');}
+        }
+        let shortOption=false;
+        try {
+            const recent=await auth.supabase.from('levelupos_agent_progress').select('activity,results')
+              .eq('user_id',auth.user.id).eq('agent','workout').order('day',{ascending:false}).limit(1).maybeSingle();
+            shortOption=!!recent.data && recent.data.activity>=3 && recent.data.results*2<recent.data.activity;
+        } catch { /* No workout data on this deployment. */ }
+        return NextResponse.json({jobs:result.jobs,...(shortOption?{shortOption}: {})}, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) { return failure(error); }
 }
 
@@ -51,3 +65,4 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(result, { status: 202, headers: { 'Cache-Control': 'no-store' } });
     } catch (error) { return failure(error); }
 }
+
