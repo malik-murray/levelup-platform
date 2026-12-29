@@ -1112,6 +1112,8 @@ export default function HabitDailyEntrySection({
         evening: 'Evening',
     };
     const goodHabits = habitsWithEntries.filter((h) => !h.is_bad_habit);
+    const completedPriorities = priorities.filter((p) => p.completed).length;
+    const completedHabits = goodHabits.filter((h) => h.status === 'checked').length;
     const badHabits = habitsWithEntries.filter((h) => h.is_bad_habit);
     const habitsByTimeOfDay = (time: TimeOfDay) =>
         goodHabits.filter((h) => h.time_of_day === time || (time === 'afternoon' && !h.time_of_day));
@@ -1168,7 +1170,9 @@ export default function HabitDailyEntrySection({
                     aria-expanded={prioritiesOpen}
                     className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
                 >
-                    <span className="text-base font-bold tracking-tight text-[#ffe066]">Priorities</span>
+                    <span className="text-base font-bold tracking-tight text-[#ffe066]">
+                        Priorities · {completedPriorities}/{priorities.length}
+                    </span>
                     <svg
                         className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${prioritiesOpen ? 'rotate-180' : ''}`}
                         fill="none"
@@ -1334,11 +1338,13 @@ export default function HabitDailyEntrySection({
                 </CollapsiblePanel>
             </div>
 
-            {/* Habits Checklist - collapsible (Morning, Afternoon, Evening, Bad Habits) */}
+            {/* Habits - collapsible (Morning, Afternoon, Evening, Bad Habits) */}
             <div className={`min-w-0 overflow-hidden ${neon.section}`}>
                 <div className="flex min-w-0 items-center justify-between gap-2 px-4 py-3">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                        <h3 className="min-w-0 text-base font-bold text-[#93c5fd]">Habits Checklist</h3>
+                        <h3 className="min-w-0 text-base font-bold text-[#93c5fd]">
+                            Habits · {completedHabits}/{goodHabits.length}
+                        </h3>
                         {habitsOpen ? (
                             <Link
                                 href="/habit"
@@ -1353,7 +1359,7 @@ export default function HabitDailyEntrySection({
                         onClick={() => setHabitsOpen((o) => !o)}
                         className="shrink-0 rounded p-1.5 text-[#ff9d00] transition-colors hover:bg-[#ff9d00]/10"
                         aria-expanded={habitsOpen}
-                        aria-label={habitsOpen ? 'Collapse habits checklist' : 'Expand habits checklist'}
+                        aria-label={habitsOpen ? 'Collapse habits' : 'Expand habits'}
                     >
                         <svg
                             className={`h-5 w-5 transition-transform duration-300 ease-out motion-reduce:transition-none ${habitsOpen ? 'rotate-180' : ''}`}
