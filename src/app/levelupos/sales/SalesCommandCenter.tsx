@@ -420,7 +420,9 @@ function LeadReview({
               disabled={busy || notes !== lead.notes}
               onClick={() =>
                 draftPatch({
-                  ...playbookDraft(lead.touches.length, channel),
+                  ...(!lead.touches.length && (prepared || saved && lead.draft.body.trim())
+                    ? { subject: prepared ? template.subject : lead.draft.subject, body: prepared ? template.body : lead.draft.body }
+                    : playbookDraft(lead.touches.length, channel)),
                   ...(destination && !draft.destination ? { destination } : {}),
                 })
               }
