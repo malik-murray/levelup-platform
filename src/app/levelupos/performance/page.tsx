@@ -17,7 +17,7 @@ const labels: Record<string, string> = {
   markets: 'Briefings · complete',
 };
 const usd = (n: number) =>
-  n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 5 });
+  n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 9 });
 export default async function Performance({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const auth = await getAuthenticatedUser();
   if (!auth) redirect('/login');
@@ -167,3 +167,4 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     </main>
   );
 }
+
