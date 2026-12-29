@@ -25,6 +25,12 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
     const latest = sales?.latest;
     const digest = career?.latest;
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
+        <details open className="mb-4 rounded-2xl border border-white/10">
+            <summary className="cursor-pointer px-4 py-3 text-base font-semibold text-[#ffe066]">
+                Chief of Staff
+            </summary>
+            <ChiefPanel compact />
+        </details>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Agents</h2>
             <div className="flex items-center gap-4 text-sm text-slate-300">
@@ -146,12 +152,6 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
                 </>}
             </article>
         </div>
-        <details className="mt-3 rounded-2xl border border-white/10">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
-                Daily plan <span className="ml-1 text-xs text-slate-400">Chief of Staff</span>
-            </summary>
-            <ChiefPanel compact />
-        </details>
     </section>;
 }
 
