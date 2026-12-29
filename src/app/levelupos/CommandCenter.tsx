@@ -66,6 +66,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
     return <main className="mx-auto max-w-5xl px-5 py-24">
         {preview && <aside className="mb-6 rounded-xl border border-amber-400 bg-amber-100 p-4 text-sm text-amber-950">Local interface preview · Sample data only. Sign-in and model credentials are needed for real agent runs.</aside>}
         <nav className="flex flex-wrap gap-4" aria-label="Command Center navigation">
+            {!preview && <Link href="/levelupos/performance" className="text-sm font-semibold text-amber-600 dark:text-amber-300">Usage &amp; costs →</Link>}
             <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
             {!preview && <Link href="/levelupos/calendar" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Calendar →</Link>}
             {!preview && <Link href="/levelupos/chief-of-staff" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Chief of Staff →</Link>}
@@ -101,7 +102,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
                 className="mt-4 w-full rounded-xl border border-slate-400 bg-transparent p-3" />
             <button type="submit" disabled={!connected || sending || active || message.trim().length < 10}
                 className="mt-4 rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black disabled:opacity-40">
-                {sending ? 'Submitting…' : active ? 'Run in progress' : 'Generate workout'}
+                {sending ? 'Submitting…' : active ? 'Queued or running…' : 'Generate workout'}
             </button>
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Each submission uses model credits. Only the details entered here are sent. This workflow generates a plan; recurring schedules and external actions are not enabled.</p>
         </form>
@@ -120,5 +121,6 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         </article>)}</div>
     </main>;
 }
+
 
 

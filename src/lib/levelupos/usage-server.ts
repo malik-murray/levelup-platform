@@ -32,15 +32,23 @@ export function measure(model: string, body: unknown) {
   const mini =
     /^gpt-4o-mini(-2024-07-18)?$/.test(actual) &&
     ['default', 'standard'].includes(data?.service_tier ?? 'default');
+  // Standard text rates per million. https://developers.openai.com/api/docs/models/gpt-6-luna
+  const luna =
+    /^gpt-6-luna(-\d{4}-\d\d-\d\d)?$/.test(actual) &&
+    ['default', 'standard'].includes(data?.service_tier ?? 'default');
   const cost =
-    known && mini && calls === 0 && cached <= input && !writes
-      ? ((input - cached) * 0.15 + cached * 0.075 + output * 0.6) / 1e6
-      : known && priced && calls !== null && cached + writes <= input
-        ? (((input - cached - writes) * 2 + cached * 0.1 + writes * 2.5) * (input > 272000 ? 2 : 1) +
-            output * (input > 272000 ? 15 : 10)) /
-            1e6 +
-          calls * 0.01
-        : null;
+    known && luna && calls === 0 && cached + writes <= input
+      ? (((input - cached - writes) * 0.1 + cached * 0.01 + writes * 0.125) * (input > 272000 ? 2 : 1) +
+          output * (input > 272000 ? 0.75 : 0.5)) /
+        1e6
+      : known && mini && calls === 0 && cached <= input && !writes
+        ? ((input - cached) * 0.15 + cached * 0.075 + output * 0.6) / 1e6
+        : known && priced && calls !== null && cached + writes <= input
+          ? (((input - cached - writes) * 2 + cached * 0.1 + writes * 2.5) * (input > 272000 ? 2 : 1) +
+              output * (input > 272000 ? 15 : 10)) /
+              1e6 +
+            calls * 0.01
+          : null;
   return {
     model: actual,
     input_tokens: known ? input : null,
