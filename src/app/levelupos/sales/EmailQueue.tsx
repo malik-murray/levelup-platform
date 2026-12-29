@@ -63,7 +63,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   const stop = useRef(false);
   const used = new Set([sender,...leads.flatMap(p=>p.touches.map(t=>address(t.destination)))]);
   for (const p of leads) if(p.stage !== 'new') used.add(address(knownContact(p,'email')));
-  const rows = leads.filter(p=>p.stage==='new' && !p.touches.length && !p.replied_at && (!p.approved_at || p.draft.channel==='email'))
+  const candidates = leads.filter(p=>p.stage==='new' && !p.touches.length && !p.replied_at && (!p.approved_at || p.draft.channel==='email'))
     .map(p=>{
       const id=key(p), draft=edits[id] || existing(p);
       const ready=!!p.approved_at && !edits[id] && draft.destination===p.draft.destination;
@@ -71,11 +71,14 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
         used.has(address(draft.destination)) ? 'Already used or excluded' : '';
       return {p,id,draft,ready,reason};
     });
+  // Keep an address editable if it is temporarily invalid while typing.
+  const rows=candidates.filter(r=>validContact('email',existing(r.p).destination) || validContact('email',r.draft.destination) || !!matches[r.id]?.length && !!edits[r.id]);
   const eligible=rows.filter(r=>!r.reason);
   const chosen=eligible.filter(r=>selected.includes(r.id));
   const pending=chosen.filter(r=>!r.ready);
   const approved=chosen.filter(r=>r.ready);
-  const missing=rows.filter(r=>!r.draft.destination && !r.p.approved_at);
+  const missing=candidates.filter(r=>!rows.includes(r) && !r.p.approved_at);
+  const [lookupReport,setLookupReport]=useState<Record<string,string>>({});
   const duplicate=new Set(chosen.map(r=>address(r.draft.destination))).size!==chosen.length;
   const signature=JSON.stringify(approved.map(r=>[r.id,r.draft]));
   const allowed=connected===sender && approved.length>0 && approved.length<=20 && !pending.length && !duplicate;
@@ -96,13 +99,13 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
         const log=(msg:string)=>setReport(prev=>[...prev,p.title+' — '+msg]);
         try{
           if(mode==='find'){
-            const contact=p.research_evidence?.contact;
-            const listed=(contact?.detail.match(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi)||[]).map(destination=>({destination,source:contact!.url}));
-            const found=p.research_domain && contact ? await post<{email?:ContactOption[]}>(base+'/contacts?id='+encodeURIComponent(p.id),{}).catch(err=>{if(!listed.length)throw err;return {email:listed};}) : {};
-            const options=Array.from(new Map([...listed,...(found.email||[])].filter(o=>validContact('email',o.destination)).map(o=>[address(o.destination),o])).values());
+            const found=await post<{email:ContactOption[];checked:number;failed:number}>(base+'/contacts?id='+encodeURIComponent(p.id),{});
+            const options=found.email.filter(o=>validContact('email',o.destination));
             setMatches(prev=>({...prev,[id]:options}));
             if(options.length===1)edit(id,{...draft,destination:options[0].destination});
-            log(options.length===1?'Address found · review source':options.length?'Choose an address':'No published address found');
+            const summary=options.length===1?'Moved to email queue':options.length?'Choose a published address':
+              !found.checked?'Website unavailable or no research source':'No suitable email on checked pages';
+            setLookupReport(prev=>({...prev,[id]:summary+' · '+found.checked+' pages checked · '+found.failed+' failed'}));
           }else if(mode==='approve'){
             const patch=async (version:number,action:Action)=>{
               const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version,action},'PATCH');
@@ -118,6 +121,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
             log('Accepted by Gmail · recorded');
           }
         }catch(err){
+          if(mode==='find'){setLookupReport(prev=>({...prev,[id]:'Lookup failed. Try again later.'}));continue;}
           log(err instanceof Error?err.message:'Request failed');
           if(mode==='send'){setReport(prev=>[...prev,'Stopped. Check Gmail Sent and CRM before retrying.']);break;}
         }
@@ -126,12 +130,13 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
       if(mode==='send'){setSelected([]);await refresh();}
     }finally{setProgress('');setBusy(false);lock.current=false;}
   }
-  return <details className="my-4 rounded-2xl border border-slate-500/40 p-4">
-    <summary className="cursor-pointer font-semibold">Email queue · {eligible.length} eligible · {missing.length} missing email</summary>
+  return <>
+  <details className="my-4 rounded-2xl border border-slate-500/40 p-4">
+    <summary className="cursor-pointer font-semibold">Email queue · {eligible.length} eligible</summary>
     <p className="my-3 text-sm">First outreach only · {rows.length} prospects across all industries. {total>leads.length && 'Load more in Pipeline to include older prospects.'} Other approved channels are preserved.</p>
     <fieldset disabled={busy} className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={!missing.length} onClick={()=>run('find')}>Find missing emails</button>
+
         <button className={button} onClick={()=>{
           for(const r of rows)if(!r.p.approved_at && r.draft.subject===existing(r.p).subject && r.draft.body===existing(r.p).body)edit(r.id,compose(r.p,r.draft.destination));
           setSelected([]);
@@ -158,6 +163,9 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           </label>
           <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
             <div className="space-y-2">
+              {p.research_evidence?.alternatives?.email?.destination === draft.destination &&
+                p.research_evidence.alternatives.email.source.startsWith('https://') &&
+                <a className="underline" target="_blank" rel="noreferrer" href={p.research_evidence.alternatives.email.source}>Published email source</a>}
               {matches[id]?.map(o=><div key={o.destination}><button className={button+' break-all'} onClick={()=>edit(id,{...draft,destination:o.destination})}>{o.destination}</button>
                 {o.source.startsWith('https://') && <a className="ml-2 underline" target="_blank" rel="noreferrer" href={o.source}>Source</a>}</div>)}
               {(['destination','subject','body'] as const).map(k=><label className="block" key={k}>{k==='destination'?'Email':k==='subject'?'Subject':'Message'}
@@ -183,7 +191,22 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
         <button className={primary} onClick={()=>run('send')}>Confirm &amp; send</button> <button className={button} onClick={()=>setConfirm('')}>Cancel</button>
       </div>}
     </fieldset>
-    {progress && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
+    {progress && !progress.startsWith("find") && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
     <ul aria-live="polite" className="mt-2 max-h-48 overflow-auto text-sm">{report.map((line,i)=><li key={i}>{line}</li>)}</ul>
-  </details>;
+  </details>
+  {missing.length>0 && <details className="my-3 rounded-xl border border-slate-500/30 p-3 text-sm">
+    <summary className="cursor-pointer font-medium">Contact research · {missing.length} without email</summary>
+    <p className="my-2">These prospects stay in Pipeline for phone or LinkedIn outreach. Review published addresses before sending.</p>
+    <button className={button} disabled={busy} onClick={()=>run('find')}>Find missing emails</button>
+    {progress.startsWith('find') && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
+    {missing.map(({p,id,draft})=><div className="mt-3 border-t border-slate-500/20 py-2 [overflow-wrap:anywhere]" key={id}>
+      <strong>{p.title}</strong>
+      <p>{lookupReport[id]}</p>
+      {matches[id]?.map(o=><div key={o.destination}>
+        <button disabled={busy} className={button+' break-all'} onClick={()=>edit(id,{...draft,destination:o.destination})}>{o.destination}</button>
+        {o.source.startsWith('https://') && <a href={o.source} target="_blank" rel="noreferrer" className="ml-2 underline">Source</a>}
+      </div>)}
+    </div>)}
+  </details>}
+  </>;
 }
