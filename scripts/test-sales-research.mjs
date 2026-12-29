@@ -151,6 +151,9 @@ test('every sector uses company-specific outcome-first outreach with evidence an
         assert.match(prompt, /increased throughput by 30%/);
         assert.match(prompt, /15-minute conversation next week/);
         assert.match(prompt, /rewrite generic or unsupported drafts/);
+        assert.match(prompt, /distinct outcome-led LinkedIn message/);
+        assert.match(prompt, /natural phone script/);
+        assert.match(prompt, /specific time or financial opportunity/);
         assert.match(prompt, /Do not send anything/);
     }
 });
