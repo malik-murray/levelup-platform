@@ -24,6 +24,7 @@ export async function POST(req:NextRequest){
  const x=JSON.parse(s);if(x.kind==='disconnect'){await disconnect(a.db,a.c);return json({connected:false});}
  if(typeof x.id!=='string'||!(/^[a-f0-9-]{36}$/i.test(x.id)))return json({error:'Invalid prospect.'},400);
  // The only send action requires a separate explicit UI confirmation with the saved version.
+ if(x.kind==='send'&&x.expectedSender!==undefined&&x.expectedSender!==a.c.email)return json({error:'Business sender changed. Refresh before sending.'},409);
  if(x.kind==='send'&&x.confirm===true&&Number.isSafeInteger(x.version)&&x.version>=0)return json(await sendApproved(a.db,a.c,x.id,x.version));
  if(x.kind==='conversations')return json(await conversations(a.db,a.c,x.id));
  return json({error:'Invalid action.'},400);

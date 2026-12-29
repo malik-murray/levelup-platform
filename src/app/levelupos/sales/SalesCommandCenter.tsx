@@ -1,5 +1,6 @@
 'use client';
 
+import EmailQueue from './EmailQueue';
 import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
 import Link from 'next/link';
 import { CHIEF_CHANGED, openChief } from '@/lib/levelupos/chief-client';
@@ -872,6 +873,7 @@ export default function SalesCommandCenter() {
         ))}
       </div>
       {view === 'pipeline' && <GmailPanel {...gmail} />}
+      <div hidden={view !== "pipeline"}><EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh}/></div>
       {view === 'playbook' && <SalesPlaybookPanel />}
       <div hidden={view !== 'stats'}>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
