@@ -1113,6 +1113,7 @@ export default function HabitDailyEntrySection({
     };
     const goodHabits = habitsWithEntries.filter((h) => !h.is_bad_habit);
     const completedPriorities = priorities.filter((p) => p.completed).length;
+    const completedTodos = todos.filter((todo) => todo.is_done).length;
     const completedHabits = goodHabits.filter((h) => h.status === 'checked').length;
     const badHabits = habitsWithEntries.filter((h) => h.is_bad_habit);
     const habitsByTimeOfDay = (time: TimeOfDay) =>
@@ -1260,7 +1261,7 @@ export default function HabitDailyEntrySection({
                     aria-expanded={todosOpen}
                     className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
                 >
-                    <span className="text-base font-bold tracking-tight text-[#a7f3d0]">To-dos · {todos.length}</span>
+                    <span className="text-base font-bold tracking-tight text-[#a7f3d0]">To-dos · {completedTodos}/{todos.length}</span>
                     <svg
                         className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${todosOpen ? 'rotate-180' : ''}`}
                         fill="none"
