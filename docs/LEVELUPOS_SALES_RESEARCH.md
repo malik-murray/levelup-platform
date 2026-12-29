@@ -44,3 +44,8 @@ Not in this change: automatic email/LinkedIn outreach, response sync, calendar, 
 
 ## ChatGPT task ingestion fallback
 The existing authorized daily ChatGPT task may use the same service-role-only claim and finish RPCs with `p_mode='external'`, a verified owner UUID, and the same date and deduplication controls. Its public source evidence is independently opened and verified by the task; API token/tool metrics are not captured by this integration. Keep the Vercel native scheduler disabled until its provider test passes, and use only one primary research engine. No sends or automatic approvals. No app keys are shared with the task: it uses the user's authorized Supabase connector. A scheduled task can fail if connector access is lost; verify each run and report rather than claim successful ingestion.
+
+
+### Outcome-first outreach
+
+Every new qualified prospect receives a distinct email draft, even when another contact channel is preferred. The subject highlights a relevant business outcome; the opening names a verified hiring trigger and responsibility; the body frames reduced repetitive work and a plausible company-specific financial benefit, uses truthful historical founder proof, and asks for a 15-minute conversation. Industry examples guide the angle but never replace prospect evidence. Gains are possibilities rather than guaranteed savings. Existing approvals, drafts, contact verification, deduplication and the disabled-by-default native research schedule are unchanged.
