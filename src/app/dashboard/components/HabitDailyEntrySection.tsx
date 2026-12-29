@@ -123,6 +123,38 @@ const nextDateString = (date: Date): string => {
     return formatDate(next);
 };
 
+function PlanSectionButton({ label, completed, total, open, onToggle, accent }: {
+    label: string;
+    completed: number;
+    total: number;
+    open: boolean;
+    onToggle: () => void;
+    accent: string;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label={`${label}, ${completed} of ${total} complete`}
+            className="flex min-h-14 w-full items-center gap-3 px-4 text-left hover:bg-white/[0.035] sm:px-5"
+        >
+            <span className="flex-1 font-semibold text-slate-100">{label}</span>
+            <span aria-hidden className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-white/10 sm:block">
+                <span className={`block h-full rounded-full bg-current motion-safe:transition-[width] ${accent}`}
+                    style={{ width: total ? `${100 * completed / total}%` : '0%' }} />
+            </span>
+            <span className={`min-w-12 text-right text-sm font-semibold tabular-nums ${accent}`}>
+                {completed}/{total}
+            </span>
+            <svg className={`size-5 shrink-0 text-slate-400 motion-safe:transition-transform ${open ? 'rotate-180' : ''}`}
+                fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+        </button>
+    );
+}
+
 export default function HabitDailyEntrySection({
     selectedDate,
     timeframe,
@@ -1135,47 +1167,20 @@ export default function HabitDailyEntrySection({
                 }`}
             >
             <div className={`min-w-0 ${planClassName ?? ''}`}>
-        <div className={`rounded-2xl border border-white/10 bg-[#0d1421] min-w-0 overflow-x-clip`}>
+        <div className="@container min-w-0 overflow-x-clip rounded-2xl border border-white/10 bg-[#0d1421]">
             {/* Daily Plan - collapsible header */}
-            <button
-                type="button"
-                onClick={() => setDailyPlanOpen((o) => !o)}
-                aria-expanded={dailyPlanOpen}
-                className="flex w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
-            >
-                <h2 className="text-lg font-semibold text-white">
-                    Daily Plan
-                </h2>
-                <svg
-                    className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${dailyPlanOpen ? 'rotate-180' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
-            <CollapsiblePanel open={dailyPlanOpen}>
-            <div className="min-w-0 space-y-3 overflow-hidden px-3 pb-3">
-            <p className="text-xs text-slate-400">
-                <Link href="/todo" className="text-[#ffe066] underline-offset-2 hover:underline">
-                    Manage task backlog →
-                </Link>
-            </p>
-            {/* Priorities - collapsible */}
-            <div className={`relative min-w-0 overflow-hidden ${neon.section}`}>
+            <div className="flex flex-wrap items-center justify-between gap-x-1">
                 <button
                     type="button"
-                    onClick={() => setPrioritiesOpen((o) => !o)}
-                    aria-expanded={prioritiesOpen}
-                    className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
+                    onClick={() => setDailyPlanOpen((o) => !o)}
+                    aria-expanded={dailyPlanOpen}
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 sm:px-5 text-left transition-colors hover:bg-[#ff9d00]/5"
                 >
-                    <span className="text-base font-bold tracking-tight text-[#ffe066]">
-                        Priorities · {completedPriorities}/{priorities.length}
-                    </span>
+                    <h2 className="text-base font-semibold sm:text-lg text-white">
+                        Daily Plan
+                    </h2>
                     <svg
-                        className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${prioritiesOpen ? 'rotate-180' : ''}`}
+                        className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-300 ease-out motion-reduce:transition-none ${dailyPlanOpen ? 'rotate-180' : ''}`}
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -1184,8 +1189,21 @@ export default function HabitDailyEntrySection({
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                 </button>
+                <Link href="/todo" aria-label="Manage task backlog"
+                    className="mr-4 inline-flex min-h-11 items-center text-sm font-medium text-[#ffe066] hover:underline sm:mr-5">
+                    Backlog <span aria-hidden className="ml-1">→</span>
+                </Link>
+            </div>
+            <CollapsiblePanel open={dailyPlanOpen}>
+            <div className="min-w-0 divide-y divide-white/10 border-t border-white/10">
+            {/* Priorities - collapsible */}
+            <div className="min-w-0">
+                <PlanSectionButton
+                    label="Priorities" completed={completedPriorities} total={priorities.length}
+                    open={prioritiesOpen} onToggle={() => setPrioritiesOpen((o) => !o)} accent="text-[#ffe066]"
+                />
                 <CollapsiblePanel open={prioritiesOpen}>
-                <div className="p-4 pt-0 space-y-2 min-w-0 overflow-hidden">
+                <div className="min-w-0 px-4 pb-4 sm:px-5">
                 <ol className="list-none space-y-2 min-w-0 pl-0">
                     {Array.from({ length: sortedPrioritiesForSlots.length + 1 }, (_, slotIndex) => {
                         const priority = sortedPrioritiesForSlots[slotIndex];
@@ -1193,11 +1211,12 @@ export default function HabitDailyEntrySection({
                         return (
                             <li
                                 key={priority?.id ?? `priority-slot-${slotIndex}`}
-                                className="grid min-w-0 grid-cols-[auto_1fr] grid-rows-[auto_auto] gap-x-2 gap-y-1.5"
+                                className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 @xl:grid-cols-[auto_minmax(0,1fr)_auto]"
                             >
                                 {priority ? (
                                     <input
                                         type="checkbox"
+                                        aria-label={priority.text}
                                         checked={priority.completed}
                                         onChange={() => handleTogglePriority(priority.id, priority.completed)}
                                         className="col-start-1 row-start-1 mt-2.5 h-5 w-5 shrink-0 rounded border-[#ff9d00]/50 text-[#ff9d00] focus:ring-[#ff9d00]/40"
@@ -1217,11 +1236,11 @@ export default function HabitDailyEntrySection({
                                     onBlur={(e) => handlePrioritySlotBlur(slotIndex, e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.target as HTMLTextAreaElement).blur()}
                                     placeholder={isAddRow ? 'Add priority' : `Priority ${slotIndex + 1}`}
-                                    rows={2}
-                                    className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${priority?.completed ? 'text-slate-500 line-through' : ''}`}
+                                    rows={isAddRow ? 1 : 2}
+                                    className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-white/10 bg-[#080f1c] px-3 py-2 text-sm placeholder-slate-400 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${priority?.completed ? 'text-slate-400 line-through' : 'text-white'}`}
                                 />
                                 {priority ? (
-                                    <div className="col-start-2 row-start-2 flex justify-end gap-1.5">
+                                    <div className="col-start-2 row-start-2 flex items-center justify-end gap-1.5 @xl:col-start-3 @xl:row-start-1">
                                         {!priority.completed ? (
                                             <MoveToTomorrowButton
                                                 compact
@@ -1254,26 +1273,13 @@ export default function HabitDailyEntrySection({
             </div>
 
             {/* Today's To-Do List - collapsible */}
-            <div className={`min-w-0 overflow-hidden ${neon.section}`}>
-                <button
-                    type="button"
-                    onClick={() => setTodosOpen((o) => !o)}
-                    aria-expanded={todosOpen}
-                    className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
-                >
-                    <span className="text-base font-bold tracking-tight text-[#a7f3d0]">To-dos · {completedTodos}/{todos.length}</span>
-                    <svg
-                        className={`h-5 w-5 shrink-0 text-[#ff9d00] transition-transform duration-300 ease-out motion-reduce:transition-none ${todosOpen ? 'rotate-180' : ''}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden
-                    >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
+            <div className="min-w-0">
+                <PlanSectionButton
+                    label="To-dos" completed={completedTodos} total={todos.length}
+                    open={todosOpen} onToggle={() => setTodosOpen((o) => !o)} accent="text-[#a7f3d0]"
+                />
                 <CollapsiblePanel open={todosOpen}>
-                <div className="p-4 pt-0 space-y-2 min-w-0 overflow-hidden">
+                <div className="min-w-0 px-4 pb-4 sm:px-5">
                 <ol className="list-none space-y-2 min-w-0 pl-0">
                     {Array.from({ length: todos.length + 1 }, (_, slotIndex) => {
                         const todo = todos[slotIndex];
@@ -1281,11 +1287,12 @@ export default function HabitDailyEntrySection({
                         return (
                             <li
                                 key={todo?.id ?? `todo-slot-${slotIndex}`}
-                                className="grid min-w-0 grid-cols-[auto_1fr] grid-rows-[auto_auto] gap-x-2 gap-y-1.5"
+                                className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 @xl:grid-cols-[auto_minmax(0,1fr)_auto]"
                             >
                                 {todo ? (
                                     <input
                                         type="checkbox"
+                                        aria-label={todo.title}
                                         checked={todo.is_done}
                                         onChange={() => handleToggleTodo(todo.id, todo.is_done)}
                                         className="col-start-1 row-start-1 mt-2.5 h-5 w-5 shrink-0 rounded border-[#ff9d00]/50 text-[#ff9d00] focus:ring-[#ff9d00]/40"
@@ -1305,11 +1312,11 @@ export default function HabitDailyEntrySection({
                                     onBlur={(e) => handleTodoSlotBlur(slotIndex, e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.target as HTMLTextAreaElement).blur()}
                                     placeholder={isAddRow ? 'Add to-do' : `To-do ${slotIndex + 1}`}
-                                    rows={2}
-                                    className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${todo?.is_done ? 'text-slate-500 line-through' : ''}`}
+                                    rows={isAddRow ? 1 : 2}
+                                    className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-white/10 bg-[#080f1c] px-3 py-2 text-sm placeholder-slate-400 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${todo?.is_done ? 'text-slate-400 line-through' : 'text-white'}`}
                                 />
                                 {todo ? (
-                                    <div className="col-start-2 row-start-2 flex justify-end gap-1.5">
+                                    <div className="col-start-2 row-start-2 flex items-center justify-end gap-1.5 @xl:col-start-3 @xl:row-start-1">
                                         {!todo.is_done ? (
                                             <MoveToTomorrowButton
                                                 compact
@@ -1340,43 +1347,15 @@ export default function HabitDailyEntrySection({
             </div>
 
             {/* Habits - collapsible (Morning, Afternoon, Evening, Bad Habits) */}
-            <div className={`min-w-0 overflow-hidden ${neon.section}`}>
-                <div className="flex min-w-0 items-center justify-between gap-2 px-4 py-3">
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                        <h3 className="min-w-0 text-base font-bold text-[#93c5fd]">
-                            Habits · {completedHabits}/{goodHabits.length}
-                        </h3>
-                        {habitsOpen ? (
-                            <Link
-                                href="/habit"
-                                className="shrink-0 rounded-lg border border-[#ff9d00]/35 bg-[#060a14]/90 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-[#ff9d00]/55 hover:text-white sm:py-1.5 sm:text-sm"
-                            >
-                                Edit habits
-                            </Link>
-                        ) : null}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setHabitsOpen((o) => !o)}
-                        className="shrink-0 rounded p-1.5 text-[#ff9d00] transition-colors hover:bg-[#ff9d00]/10"
-                        aria-expanded={habitsOpen}
-                        aria-label={habitsOpen ? 'Collapse habits' : 'Expand habits'}
-                    >
-                        <svg
-                            className={`h-5 w-5 transition-transform duration-300 ease-out motion-reduce:transition-none ${habitsOpen ? 'rotate-180' : ''}`}
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            aria-hidden
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-                </div>
+            <div className="min-w-0">
+                <PlanSectionButton
+                    label="Habits" completed={completedHabits} total={goodHabits.length}
+                    open={habitsOpen} onToggle={() => setHabitsOpen((o) => !o)} accent="text-[#93c5fd]"
+                />
                 <CollapsiblePanel open={habitsOpen}>
-                <div className="px-4 pb-4 space-y-3 min-w-0 overflow-hidden">
+                <div className="min-w-0 space-y-2 px-4 pb-4 sm:px-5">
                 {/* Category key */}
-                <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                     <span className="flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500/80" aria-hidden />
                         <span className="text-slate-400">Physical</span>
@@ -1389,6 +1368,11 @@ export default function HabitDailyEntrySection({
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500/80" aria-hidden />
                         <span className="text-slate-400">Spiritual</span>
                     </span>
+                    {habitsOpen && (
+                        <Link href="/habit" className="ml-auto inline-flex min-h-10 items-center font-medium text-[#ffe066] hover:underline">
+                            Edit habits
+                        </Link>
+                    )}
                 </div>
                 {timeOfDayOrder.map((time) => {
                     const timeHabits = habitsByTimeOfDay(time);
@@ -1399,14 +1383,14 @@ export default function HabitDailyEntrySection({
                     return (
                         <div
                             key={time}
-                            className="min-w-0 overflow-hidden rounded-lg border border-[#ff9d00]/25 bg-[#060a14]/70"
+                            className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#080f1c]"
                         >
                             <button
                                 type="button"
                                 onClick={() =>
                                     setHabitSubsectionsOpen((p) => ({ ...p, [time]: !p[time] }))
                                 }
-                                className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[#ff9d00]/5"
+                                className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-[#ff9d00]/5"
                                 aria-expanded={subOpen}
                                 aria-label={`${subOpen ? 'Collapse' : 'Expand'} ${timeOfDayLabels[time]}, ${completed} of ${timeHabits.length} complete`}
                             >
@@ -1468,7 +1452,7 @@ export default function HabitDailyEntrySection({
                             onClick={() =>
                                 setHabitSubsectionsOpen((p) => ({ ...p, bad: !p.bad }))
                             }
-                            className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-red-500/10"
+                            className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-red-500/10"
                             aria-expanded={habitSubsectionsOpen.bad}
                             aria-label={`${habitSubsectionsOpen.bad ? 'Collapse' : 'Expand'} bad habits`}
                         >
