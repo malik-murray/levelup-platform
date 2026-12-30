@@ -16,5 +16,5 @@ export async function readMarketAgent(supabase:SupabaseClient,userId:string) {
 export async function readMarketPreview(supabase:SupabaseClient,userId:string):Promise<MarketPreview>{
     const {latest,current,assets,total}=await readMarketAgent(supabase,userId);
     const covered=new Map(assets.map(a=>[marketKey(a),a]));
-    return {reportDate:latest?.report_date??null,status:latest?.status??null,financeStatus:latest?.finance_status??null,watchlistCount:total,coveredCount:covered.size,tickers:current.slice(0,4).map(a=>({ticker:a.ticker,change:covered.get(marketKey(a))?.week_change_pct??null})),action:latest?.moves[0]?.action??null};
+    return {reportDate:latest?.report_date??null,checkedAt:latest?.checked_at??null,status:latest?.status??null,financeStatus:latest?.finance_status??null,watchlistCount:total,coveredCount:covered.size,tickers:current.slice(0,4).map(a=>({ticker:a.ticker,change:covered.get(marketKey(a))?.week_change_pct??null})),action:latest?.moves[0]?.action??null};
 }

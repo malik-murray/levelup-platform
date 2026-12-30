@@ -1,0 +1,17 @@
+# Full-app Design & UX and Chief run timing
+
+## Audit coverage
+- Keep the legacy 54-navigation/30-design exact-commit development gate intact. The separate `full-ux-preview` target discovers all static authenticated page routes from the checked-out app source, scans them on both viewports, and emits the route inventory, missing registry names, alternate/public routes, and dynamic detail routes separately. It runs only on trusted main against exact, isolated preview with synthetic data. The full static report is not proof of all user states or completed UX improvements.
+- Dynamic detail IDs must come from explicit synthetic fixtures; no real record IDs, user data, screenshots or arbitrary page-discovered URLs are logged. Public/guest/onboarding/auth flows and routes needing prerequisites are separate manual/synthetic coverage; no account modifications or external integrations.
+- Browser-local Design & UX captures recognized app routes, including every Finance subpage, and dynamic route categories without persisting record IDs. One recent sample per screen/viewport class, 360 retained. Dynamic issue links lead to a safe parent section. The daily UX review should inspect the actual route inventory, report remaining coverage gaps, and propose the highest-impact tested fix across the entire app.
+
+## Scheduler metadata
+- Apply the migration in isolated preview before release. The owner-scoped table stores only scope, observed scheduler state, recurrence, next expected occurrence, last scheduler check, and snapshot time. Authenticated clients may read only their own rows; writes are restricted to the service role.
+- The existing daily UX task can refresh this metadata by reading the user's actual automation registry, using verified owner scope and upserting only verified schedule rows. No new paid worker, credential, outbound action or schedule change. A missing or stale snapshot explicitly displays Schedule not verified. A paused schedule has no countdown.
+- Chief reads actual report/run timestamps from the existing six agent feeds; date-only records are not converted to fictitious execution times. Separate scheduler check timestamps are not presented as reports. A passed expected time is retained as Awaiting update until a newer report appears; the next daily/weekly estimate advances in Eastern local time across DST. This is a display, not a run trigger.
+- Direct links in Chief priorities, agent cards and structured conversation responses navigate to the relevant agent; Business-specific priorities and the transaction review inbox retain their relevant destination. The Design & UX link opens Dashboard → Agents.
+- Do not populate Development schedule metadata or link to its queue until the Development Agent route has been deployed. The user’s approved operating contract and release approval are unchanged.
+
+## Acceptance
+Verify authenticated mobile (390x844) and desktop (1440x900) on an isolated synthetic candidate; verify known/paused/overdue/stale/no-report states, dates, links, keyboard controls and no unexpected network writes. Expand coverage to finance detail states only with safe synthetic IDs and without performing financial mutations. Run existing regressions before merge.
+- Default Chief plan surfaces two running/next-due agent cards above priorities, with an All agents control for the full detailed list. Keep actual last report timestamps, paused/overdue states, and direct app links; the compact dashboard preserves the collapsible run list. Target interactive controls at least 44px tall.

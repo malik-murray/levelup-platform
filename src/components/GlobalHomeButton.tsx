@@ -11,7 +11,7 @@ export function GlobalHomeButton() {
     if (pathname === '/dashboard' || pathname === '/levelupos/ask') return null;
 
     return (
-        <div className="fixed right-4 top-8 z-50 flex items-center gap-2">
+        <div data-global-home-button className="fixed right-4 top-8 z-50 flex items-center gap-2">
             <Link href="/dashboard" className={navBtnClass} aria-label="Dashboard">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                     <path

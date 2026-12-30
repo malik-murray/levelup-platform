@@ -4,14 +4,14 @@ import DesignAgent from './DesignAgent';
 import {usePathname} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {CHIEF_OPEN,ChiefRequestError,sendChief,getChiefMemory,updateChiefMemory} from '@/lib/levelupos/chief-client';
-import {help,type ConversationContext} from '@/lib/levelupos/chief';
+import {help,agentLinks,scopeLabel,type ConversationContext} from '@/lib/levelupos/chief';
 import type {BusinessDraft} from '@/lib/levelupos/business';
 import type {PriorityFlow} from '@/lib/levelupos/chief-priorities';
 import {normalizeContext,riskyCredential,type MemorySnapshot} from '@/lib/levelupos/chief-memory';
 
 type Rec={lang:string;continuous:boolean;interimResults:boolean;onresult:((e:{results:ArrayLike<ArrayLike<{transcript:string}>&{isFinal?:boolean}>;resultIndex?:number})=>void)|null;onerror:((e:{error:string})=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void;abort:()=>void};
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Rec;webkitSpeechRecognition?:new()=>Rec};
-type Turn={role:'You'|'Chief';text:string};
+type Turn={role:'You'|'Chief';text:string;agent?:ConversationContext['agent']};
 const controls='min-h-11 rounded-xl border border-amber-500/40 px-3 py-2 text-sm font-semibold hover:bg-amber-500/10 disabled:opacity-40';
 function Mic({className='h-5 w-5'}:{className?:string}){return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>;}
 type Phase='idle'|'listening'|'thinking'|'speaking'|'waiting';
@@ -73,7 +73,7 @@ function Conversation(){
    const result=await sendChief({message:clean,conversation:true,context:context.current},pending.current.id);reply=result.reply;pending.current=null;
    if(dialogEpoch.current===turnDialog){applyContext(result.context??{});if(result.memoryWarning)setMemoryError(result.memoryWarning);if(result.memoryEnabled!==undefined)setMemory(prev=>prev?{...prev,enabled:result.memoryEnabled!,available:result.memoryAvailable??prev.available}:null);}
    if(!mounted.current||dialogEpoch.current!==turnDialog)return;
-   setMessage('');setTurns(t=>[...t,{role:'You' as const,text:riskyCredential(clean)?'[Sensitive message omitted]':clean},{role:'Chief' as const,text:reply}].slice(-30));
+   setMessage('');setTurns(t=>[...t,{role:'You' as const,text:riskyCredential(clean)?'[Sensitive message omitted]':clean},{role:'Chief' as const,text:reply,agent:normalizeContext(result.context).agent}].slice(-30));
   }catch(e){
    if(!mounted.current||dialogEpoch.current!==turnDialog)return;
    if(e instanceof ChiefRequestError&&e.status===400){pending.current=null;reply=e.message;setMessage('');setTurns(t=>[...t,{role:'You' as const,text:riskyCredential(clean)?'[Sensitive message omitted]':clean},{role:'Chief' as const,text:reply}].slice(-30));}
@@ -140,7 +140,7 @@ function Conversation(){
       </>}
      </section>:<>
      {!turns.length&&<div className="space-y-2">{restored&&<p className="text-xs text-slate-500 dark:text-slate-400">New session · past conversations are available in Memory.</p>}{draft&&<p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Resumed an unsaved priority draft. You can continue or cancel it.</p>}<p className="text-sm">Ask about your day, manage calendar events, update tasks, or delegate research.</p><div className="flex flex-wrap gap-2">{['Update my priorities','What’s on my calendar today?','Agent status'].map(q=><button key={q} type="button" className={controls} disabled={busy||active||phase==='listening'} onClick={()=>void send(q)}>{q}</button>)}</div><p className="text-xs text-slate-500 dark:text-slate-400">Try “Update my priorities.” Chief will ask what they are and read them back before saving.</p></div>}
-     <div role="log" aria-live="polite" className="space-y-2">{turns.map((t,i)=><article key={i} className={'break-words rounded-2xl p-3 text-sm whitespace-pre-wrap '+(t.role==='You'?'ml-8 bg-amber-400/20':'mr-8 bg-slate-500/10')}><p className="mb-1 text-xs font-semibold">{t.role}</p>{t.text}</article>)}</div>
+     <div role="log" aria-live="polite" className="space-y-2">{turns.map((t,i)=><article key={i} className={'break-words rounded-2xl p-3 text-sm whitespace-pre-wrap '+(t.role==='You'?'ml-8 bg-amber-400/20':'mr-8 bg-slate-500/10')}><p className="mb-1 text-xs font-semibold">{t.role}</p>{t.text}{t.role==='Chief'&&t.agent&&<Link href={agentLinks[t.agent]} onClick={()=>close()} className="mt-2 block text-sm font-semibold underline underline-offset-4">Open {scopeLabel(t.agent)} ↗</Link>}</article>)}</div>
      {error&&<p role="alert" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">{error}</p>}
      {memoryError&&<p className="text-xs text-amber-600 dark:text-amber-200">{memoryError}</p>}
      <div ref={scrollEnd}/></>}

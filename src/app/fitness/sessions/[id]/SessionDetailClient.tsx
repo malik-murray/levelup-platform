@@ -822,6 +822,7 @@ export default function SessionDetailClient({ id }: SessionDetailClientProps) {
                                                     <>
                                                         <textarea
                                                             rows={2}
+                                                            aria-label="Exercise session notes"
                                                             value={edit.actual_notes}
                                                             onChange={(e) =>
                                                                 setItemEdits((prev) => ({

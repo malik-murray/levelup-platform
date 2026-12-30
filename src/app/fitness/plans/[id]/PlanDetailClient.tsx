@@ -420,6 +420,7 @@ export default function PlanDetailClient({ id }: PlanDetailClientProps) {
                     {editMode ? (
                         <input
                             type="text"
+                            aria-label="Workout plan name"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
                             className="w-full max-w-xl rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
@@ -430,6 +431,7 @@ export default function PlanDetailClient({ id }: PlanDetailClientProps) {
                 </h1>
                 {editMode ? (
                     <textarea
+                        aria-label="Workout plan description"
                         value={editDescription}
                         onChange={(e) => setEditDescription(e.target.value)}
                         rows={3}
@@ -993,6 +995,7 @@ export default function PlanDetailClient({ id }: PlanDetailClientProps) {
                             <div>
                                 <input
                                     type="text"
+                                    aria-label="Search exercises"
                                     value={addExerciseSearch}
                                     onChange={(e) => setAddExerciseSearch(e.target.value)}
                                     placeholder="Search exercises…"

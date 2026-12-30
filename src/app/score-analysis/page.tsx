@@ -103,7 +103,7 @@ export default function ScoreAnalysisPage() {
             <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
                 <header className="border-b border-slate-800 bg-slate-950 px-4 sm:px-6 lg:px-8 py-4">
                     <div className="flex items-center gap-4">
-                        <button
+                        <button aria-label="Toggle navigation menu"
                             onClick={() => setSidebarOpen(!sidebarOpen)}
                             className="lg:hidden p-2 rounded-md border border-slate-700 hover:bg-slate-800"
                         >
