@@ -1,6 +1,10 @@
 const fs=require('node:fs');
 const path=require('node:path');
-const {appScreens,appScreen}=require('../src/components/designAudit.ts');
+// The trusted runner may be deployed before the expanded application registry.
+// Report unregistered routes against whichever reviewed registry is available.
+const designAudit=require('../src/components/designAudit.ts');
+const appScreens=designAudit.appScreens??designAudit.screens;
+const appScreen=designAudit.appScreen??(p=>appScreens[p]);
 function inventory(root=path.join(__dirname,'../src/app')){
   const routes=[];
   function visit(dir,segments){
