@@ -401,7 +401,7 @@ export default function SettingsPage() {
             </div>
             <div className="space-y-3">
               <div className="flex gap-4">
-                <input
+                <input aria-label="Credits to add"
                   type="number"
                   value={creditAmount}
                   onChange={(e) => setCreditAmount(e.target.value)}
@@ -524,7 +524,7 @@ export default function SettingsPage() {
               <p className="text-xs text-slate-400 mb-3">
                 Upload a new resume to automatically update your profile fields.
               </p>
-              <input
+              <input aria-label="Upload résumé file"
                 type="file"
                 accept=".pdf,.doc,.docx,.txt"
                 onChange={handleFileUpload}

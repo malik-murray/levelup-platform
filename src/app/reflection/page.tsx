@@ -129,7 +129,7 @@ export default function ReflectionPage() {
                     <div className="space-y-4">
                         <div>
                             <label className="block text-sm text-slate-300 mb-2">Your Reflection</label>
-                            <textarea
+                            <textarea aria-label="Reflection text"
                                 value={rawText}
                                 onChange={e => setRawText(e.target.value)}
                                 placeholder="Write or paste your reflection here..."
@@ -155,7 +155,7 @@ export default function ReflectionPage() {
                                 ))}
                             </div>
                             <div className="flex gap-2">
-                                <input
+                                <input aria-label="Reflection tag"
                                     type="text"
                                     value={tagInput}
                                     onChange={e => setTagInput(e.target.value)}
