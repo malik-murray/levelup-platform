@@ -15,6 +15,10 @@ on:
         description: Exact reviewed Vercel commit SHA (required for preview)
         type: string
         required: false
+      test_development:
+        description: Run synthetic Development Agent form tests (preview only, seeded fixtures required)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs
+      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs qa/development-flow.test.cjs
       - name: Install isolated Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
@@ -60,6 +64,7 @@ jobs:
       - name: Check preview configuration and scan pages
         env:
           QA_MODE: preview
+          QA_CHECK_DEVELOPMENT: ${{ inputs.test_development }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
           QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
@@ -110,3 +115,4 @@ jobs:
           path: qa-results/summary.json
           if-no-files-found: ignore
           retention-days: 7
+

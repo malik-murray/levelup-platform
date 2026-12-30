@@ -2,6 +2,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const {config, permit, expandedRoutes: routes, designRoutes} = require('./safety.cjs');
 const {inspect,screens,rules} = require('../src/components/designAudit.ts');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
+const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -17,6 +18,9 @@ async function run() {
   await fs.mkdir(output,{recursive:true});
   const results = [];
   const audits = [];
+  const devFlow = process.env.QA_CHECK_DEVELOPMENT === 'true';
+  assert(!devFlow || cfg.mode === 'preview', 'Development flow is preview only');
+  const development = [];
   const expectedSha = process.env.QA_EXPECTED_SHA || null;
   if (cfg.mode === "preview") assert(/^[a-f0-9]{40}$/.test(expectedSha || ""), "Expected preview commit required");
   const logFixture = (message) => { if (cfg.mode === 'fixture') console.log(message); };
@@ -28,6 +32,7 @@ async function run() {
       const ctx = await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       let blocked = 0;
       let authenticatedUserId;
+      let approvedPost=null;
       let stage = 'setup';
       try {
         // Use the Vercel-supported cookie flow, without putting the secret in a URL.
@@ -38,7 +43,8 @@ async function run() {
         }
         await ctx.route('**/*', async route => {
           const req=route.request();
-          if (!permit(cfg,req.url(),req.method())) {blocked++;return route.abort();}
+          const devPost=devFlow&&allowDevelopmentPost(cfg,req,approvedPost);
+          if (!devPost&&!permit(cfg,req.url(),req.method())) {blocked++;return route.abort();}
           // Only the loopback fixture is trusted to return no redirects; let Chromium
           // use native network handling for its local test servers. Live mode retains
           // explicit redirect checking before any authenticated request can be forwarded.
@@ -52,7 +58,7 @@ async function run() {
             const location = response.headers().location;
             if (response.status() >= 300 && response.status() < 400 && location) {
               const next = new URL(location,req.url());
-              if (next.origin !== new URL(req.url()).origin || !permit(cfg,next.href,req.method()) || !['GET','HEAD'].includes(req.method())) {
+              if (next.origin !== new URL(req.url()).origin || !(devPost&&response.status()===303&&next.pathname===ROUTE ? permit(cfg,next.href,'GET') : permit(cfg,next.href,req.method())&&['GET','HEAD'].includes(req.method()))) {
                 await response.dispose();
                 return route.abort();
               }
@@ -134,12 +140,20 @@ async function run() {
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
+        if(devFlow){
+          stage='development-flow';
+          await checkDeployment(ctx,cfg,expectedSha);
+          await navigate(page,cfg,ROUTE);
+          const arm=state=>{approvedPost=state?{...state,verified:authenticatedUserId===cfg.userId,used:false}:null;return approvedPost;};
+          development.push(...await exerciseDevelopment(page,name,arm));
+        }
         if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
       } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:'Setup or authentication check failed; no credential or page data logged'});}
       finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
   const report=makeReport(cfg.mode,expectedSha,results,audits);
+  if(devFlow){report.development={expectedChecks:12,passed:development.length,results:development};report.complete=report.complete&&development.length===12;}
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));
   if(!report.complete) process.exitCode=1;

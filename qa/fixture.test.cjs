@@ -82,3 +82,37 @@ test('Chromium service-worker blocking reproduces the original registration/upda
   } finally {if(browser)await browser.close();app.server.closeAllConnections();app.server.close();}
 });
 
+
+test('synthetic development form cycle permits only one armed action at a time', {timeout:30000},async()=>{
+  const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const {ROUTE,prefix,allowDevelopmentPost,exerciseDevelopment}=require('./development-flow.cjs');
+  let posted=0;
+  const app=await listen((req,res)=>{
+    if(req.method==='POST'){posted++;res.end('ok');return;}
+    res.setHeader('Content-Type','text/html');
+    const html=(viewport)=>`<h1>Development Agent</h1><p>Paused</p><div id="notice"></div>
+      <details><summary>Request a feature or report a bug</summary><form id="request"><label>Title<input name="title"></label><label>What should change?<textarea></textarea></label><button>Submit for inspection</button></form></details>
+      <div id="cards">${['proposed','missing-evidence','tested'].map((kind,i)=>`<article><h2>${prefix+viewport+' '+kind}</h2><p>${kind==='proposed'?'Needs build approval':'Needs merge approval'}</p><input type="hidden" name="id" value="00000000-0000-4000-8000-00000000000${i+1}">${kind==='missing-evidence'?'<p>Awaiting exact-commit QA evidence before merge approval.</p>':`<button data-action="${kind==='proposed'?'approve':'merge'}">${kind==='proposed'?'Approve build':'Approve merge &amp; deploy'}</button>`}</article>`).join('')}</div>
+      <script>const save=async (action,token)=>{document.querySelector('#notice').textContent='';const r=await fetch(location.pathname,{method:'POST',body:new URLSearchParams({action,token})});if(r.ok)document.querySelector('#notice').textContent='Saved.';return r.ok};document.querySelector('#request').onsubmit=async e=>{e.preventDefault();let t=e.target.elements.title.value;if(await save('request',t)){let a=document.createElement('article');a.innerHTML='<h2></h2><p>Needs inspection</p><input type="hidden" name="id" value="00000000-0000-4000-8000-000000000004"><button data-action="decline">Decline</button>';a.querySelector('h2').textContent=t;document.querySelector('#cards').append(a)}};document.addEventListener('click',async e=>{const a=e.target.closest('article'),action=e.target.dataset.action;if(!a||!action)return;if(await save(action,a.querySelector('input').value)){a.querySelector('p').textContent=action==='approve'?'Approved to build':action==='merge'?'Approved to merge':'Declined';e.target.remove()}});</script>`;
+    res.end('<!doctype html>'+html(req.url.includes('desktop')?'desktop':'mobile'));
+  });
+  let browser;
+  try{
+    browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+    for(const viewport of ['mobile','desktop']){
+      const ctx=await browser.newContext();const page=await ctx.newPage();
+      let expected=null;
+      const cfg={mode:'fixture',app:app.origin};
+      await ctx.route('**/*',route=>{
+        const req=route.request();
+        if(req.method()==='GET'||allowDevelopmentPost(cfg,req,expected))return route.continue();
+        return route.abort();
+      });
+      await page.goto(app.origin+ROUTE+'?'+viewport);
+      const results=await exerciseDevelopment(page,viewport,state=>{expected=state?{...state,verified:true,used:false}:null;return expected;});
+      assert.equal(results.length,6);
+      await ctx.close();
+    }
+    assert.equal(posted,8);
+  }finally{if(browser)await browser.close();app.server.closeAllConnections();app.server.close();}
+});
