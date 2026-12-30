@@ -3,6 +3,7 @@
 import { foundingEmail } from '@/lib/levelupos/sales-email';
 import EmailPreview from './EmailPreview';
 import EmailQueue from './EmailQueue';
+import FirstClientPlan from './FirstClientPlan';
 import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
 import Link from 'next/link';
 import { CHIEF_CHANGED, openChief } from '@/lib/levelupos/chief-client';
@@ -659,7 +660,7 @@ function LeadReview({
 }
 
 export default function SalesCommandCenter() {
-  const [view, setView] = useState<'pipeline' | 'playbook' | 'stats' | 'research'>('pipeline');
+  const [view, setView] = useState<'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>('plan');
   const [leads, setLeads] = useState<Prospect[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -863,10 +864,10 @@ export default function SalesCommandCenter() {
         </div>
       </header>
       <div
-        className="my-5 grid grid-cols-4 gap-1 rounded-xl bg-slate-500/10 p-1"
+        className="my-5 grid grid-cols-5 gap-1 rounded-xl bg-slate-500/10 p-1"
         aria-label="Sales workspace"
       >
-        {(['pipeline', 'stats', 'research', 'playbook'] as const).map((t) => (
+        {(['plan', 'pipeline', 'stats', 'research', 'playbook'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -879,6 +880,7 @@ export default function SalesCommandCenter() {
           </button>
         ))}
       </div>
+      {view === 'plan' && <FirstClientPlan leads={leads} total={total} loaded={loaded} now={now} openPipeline={() => setView('pipeline')} />}
       {view === 'pipeline' && <GmailPanel {...gmail} />}
       <div hidden={view !== "pipeline"}><EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh}/></div>
       {view === 'playbook' && <SalesPlaybookPanel />}
@@ -1161,3 +1163,4 @@ export default function SalesCommandCenter() {
     </main>
   );
 }
+

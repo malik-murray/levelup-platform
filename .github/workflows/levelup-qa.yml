@@ -8,17 +8,13 @@ on:
       target:
         description: Live test target (trusted configured origin only)
         type: choice
-        options: [preview, production-public]
+        options: [preview, development-preview, production-public]
         default: preview
         required: true
       expected_sha:
         description: Exact reviewed Vercel commit SHA (required for preview)
         type: string
         required: false
-      test_development:
-        description: Run synthetic Development Agent form tests (preview only, seeded fixtures required)
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -44,9 +40,28 @@ jobs:
           "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
       - name: Exercise a synthetic app, never real accounts
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
+  application:
+    name: Application lint and regression tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full application lint
+        run: npm run lint
+      - name: Full application regression suite
+        if: always()
+        run: npm test -- --runInBand
   preview:
     name: Authenticated preview navigation
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'preview'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'development-preview')
     environment: qa-preview
     needs: fixture
     runs-on: ubuntu-latest
@@ -65,7 +80,7 @@ jobs:
       - name: Check preview configuration and scan pages
         env:
           QA_MODE: preview
-          QA_CHECK_DEVELOPMENT: ${{ inputs.test_development }}
+          QA_CHECK_DEVELOPMENT: ${{ inputs.target == 'development-preview' }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
           QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
