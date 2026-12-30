@@ -62,7 +62,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
         {latest ? <>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([['New leads', latest.inserted_count + '/' + latest.target_count], ['Candidates reviewed', latest.candidate_count],
-                    ['Rejected', latest.rejected_count], ['Duplicates skipped', latest.duplicate_count]] as const).map(([label, value]) =>
+                    ['Qualified rate', latest.candidate_count ? (100*latest.qualified_count/latest.candidate_count).toFixed(1)+'%' : '—'], ['Duplicates skipped', latest.duplicate_count]] as const).map(([label, value]) =>
                     <div key={label} className="rounded-xl border border-slate-500/30 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value}</p></div>)}
             </div>
             <p className="mt-3 text-sm">
@@ -70,6 +70,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
                 {stale ? ' Interrupted or still running — no automatic paid retry' : ' ' + latest.status}
                 {latest.finished_at && ' · Finished ' + date(latest.finished_at)}
             </p>
+            <p className="mt-1 text-xs text-slate-500">{latest.rejected_count} rejected · {latest.qualified_count} qualified before duplicates</p>
             {latest.status === 'partial' && <p className="mt-1 text-sm">The agent returned fewer than the target rather than adding unqualified or duplicate leads.</p>}
             {latest.batches_failed > 0 && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">{latest.batches_failed}/{latest.batches_total} research batches failed; results may be incomplete.</p>}
             {latest.error_code === 'database_finalize_failed' && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">Database finalization could not be confirmed. Inspect the deployment logs before retrying.</p>}

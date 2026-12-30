@@ -31,7 +31,19 @@ export const SEARCH_REGIONS = [
 ] as const;
 
 export type EvidenceLink = { url: string; detail: string };
+export const opportunitySignalKinds = ['hiring','manual_workflow','response_delay','expansion','owner_workload','growth'] as const;
+export type OpportunitySignalKind = typeof opportunitySignalKinds[number];
+export const opportunityDiscoveryKinds = ['employer_careers','ats','directory','trade_association','company_news','owner_interview','public_review','official_workflow','other'] as const;
+export type OpportunityEvidence = {
+    version: 2;
+    discovery: {category: typeof opportunityDiscoveryKinds[number]; url:string};
+    signals: (EvidenceLink & {kind: OpportunitySignalKind; observed_date: string})[];
+    workflow: EvidenceLink;
+    impact: EvidenceLink & {mechanism: string; metric: string};
+    breakdown: {pain:number; impact:number; urgency:number; size:number; contact:number; feasibility:number};
+};
 export type ResearchEvidence = {
+    opportunity?: OpportunityEvidence;
     sector?: Sector; verified_at: string; location: string; practice: string; website: string;
     job: EvidenceLink & { title: string; posted_date: string; application: string };
     team: EvidenceLink & { count: number; count_type: 'attorneys' | 'employees' };
@@ -228,6 +240,24 @@ function draft(value: unknown, max: number, min = 20): string {
 // Factual interpretation is the AI's assessment of retrieved public pages, not
 // an independent confirmation by the employer. Scores are deterministic fit scores.
 export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): VettedCandidate {
+    return vetCandidateCore(value, batch, now, false);
+}
+// External, subscription-backed research only. The native paid runner keeps its
+// existing contract and limits. Distinct source-backed signals take precedence.
+export function vetOpportunityCandidate(value: unknown, batch: ResearchBatch, now: Date): VettedCandidate {
+    return vetCandidateCore(value, batch, now, true);
+}
+function recentEvidenceDate(value: unknown, now: Date, maxAge: number, required = false): string {
+    const date = text(value, 10, required ? 10 : 0);
+    if (!date) return '';
+    const time = Date.parse(date + 'T00:00:00Z');
+    const today = Date.parse(easternClock(now).date + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(time) ||
+        new Date(time).toISOString().slice(0,10)!==date || time > today || today-time > maxAge*86400000)
+        throw new Error('Signal date stale or invalid');
+    return date;
+}
+function vetCandidateCore(value: unknown, batch: ResearchBatch, now: Date, expanded: boolean): VettedCandidate {
     const raw = obj(value);
     const title = text(raw.firm_name, 160);
     const location = text(raw.location, 100);
@@ -241,23 +271,76 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
     const host = domain(website);
     if (/^(linkedin|indeed|glassdoor|facebook|ziprecruiter|lawjobs|avvo|justia|findlaw)\./i.test(host)) throw new Error('Not an official firm website');
 
-    const job = obj(raw.job);
-    const jobTitle = text(job.title, 120);
-    const jobUrl = requireSource(job.url, batch.opened);
-    const jobDetail = text(job.workflow, 300, 12);
-    const apply = text(job.application_evidence, 220, 8);
-    const posted = text(job.posted_date, 10, 0);
     const role = sector==='Law'?jobRole:sector==='HVAC'?/dispatch|service (rep|coord|admin)|customer service|csr|schedul|office|reception|administrat/i:/proposal|estimat|pre.?construction|project (coord|admin|manager)|marketing|bid|administrat|business development/i;
     const duties = sector==='Law'?workflow:sector==='HVAC'?/dispatch|schedul|booking|work order|callback|estimate|inbound|follow.up/i:/proposal|rf[pqi]|submittal|bid|estimat|document control|change order|takeoff/i;
-    if (!flag(job.accepting_applications) || !role.test(jobTitle) || !duties.test(jobDetail) ||
-        /\b(expired|closed|no longer accepting|not accepting|filled|unavailable)\b/i.test(apply))
-        throw new Error('Hiring not verified');
-    if (posted) {
-        const parsed = Date.parse(posted + 'T00:00:00Z');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(posted) || !Number.isFinite(parsed) ||
-            new Date(parsed).toISOString().slice(0, 10) !== posted ||
-            posted > easternClock(now).date || Date.parse(easternClock(now).date + 'T00:00:00Z') - parsed > 60 * 86400000)
-            throw new Error('Posting stale or invalid');
+    let jobTitle='', jobUrl='', jobDetail='', apply='', posted='';
+    const hasJob = raw.job !== null && raw.job !== undefined;
+    if (hasJob || !expanded) {
+        const job = obj(raw.job);
+        jobTitle = text(job.title, 120);
+        jobUrl = requireSource(job.url, batch.opened);
+        jobDetail = text(job.workflow, 300, 12);
+        apply = text(job.application_evidence, 220, 8);
+        posted = recentEvidenceDate(job.posted_date,now,60);
+        if (!flag(job.accepting_applications) || !role.test(jobTitle) || !duties.test(jobDetail) ||
+            /\b(expired|closed|no longer accepting|not accepting|filled|unavailable)\b/i.test(apply))
+            throw new Error('Hiring not verified');
+    }
+    let opportunity: OpportunityEvidence | undefined;
+    if (expanded) {
+        const input = obj(raw.opportunity);
+        const discovered = obj(input.discovery);
+        const discovery={category:choice(discovered.category,opportunityDiscoveryKinds),url:requireSource(discovered.url,batch.retrieved)};
+        const flow = obj(input.workflow);
+        const flowUrl = requireSource(flow.url,batch.opened);
+        const flowDetail = text(flow.detail,300,20);
+        if ((!officialHost(flowUrl,host) && flowUrl!==jobUrl) || !duties.test(flowDetail))
+            throw new Error('Missing official recurring workflow');
+        if (!Array.isArray(input.signals) || !input.signals.length || input.signals.length>6)
+            throw new Error('Missing opportunity signals');
+        const signals: OpportunityEvidence['signals'] = [];
+        const distinct = new Set<string>();
+        const urls = new Set<string>();
+        for(const value of input.signals) {
+            const signal = obj(value);
+            const kind = choice(signal.kind,opportunitySignalKinds);
+            const url = requireSource(signal.url,batch.opened);
+            const detail = text(signal.detail,260,20);
+            const observed_date = recentEvidenceDate(signal.observed_date,now,90,['response_delay','expansion','owner_workload','growth'].includes(kind));
+            if (kind==='hiring' ? !hasJob || url!==jobUrl || observed_date!==posted : !officialHost(url,host))
+                throw new Error('Uncorroborated opportunity signal');
+            const indicative: Partial<Record<OpportunitySignalKind,RegExp>>={
+                manual_workflow:/manual|spreadsheet|data entry|re.?enter|duplicate|paper|handoff|follow.?up|checklist/i,
+                response_delay:/delay|wait|missed|unanswered|backlog|slow|response time/i,
+                expansion:/expan|new (office|location|branch|market)|second (office|location|branch)|open/i,
+                owner_workload:/workload|overwhelm|manual|administrat|time|hours|backlog/i,
+                growth:/growth|grow|increas|more (clients|customers|projects|calls)|doubl/i,
+            };
+            if (indicative[kind] && !indicative[kind]!.test(detail)) throw new Error('Signal lacks specific supporting facts');
+            if (distinct.has(kind) || urls.has(url)) throw new Error('Duplicate signal evidence');
+            distinct.add(kind); urls.add(url);
+            signals.push({kind,url,detail,observed_date});
+        }
+        if (hasJob && !distinct.has('hiring')) throw new Error('Hiring signal missing');
+        const inputImpact = obj(input.impact);
+        const impactUrl = requireSource(inputImpact.url,batch.opened);
+        if (!officialHost(impactUrl,host) && impactUrl!==jobUrl) throw new Error('Uncorroborated impact');
+        const impact={url:impactUrl,detail:text(inputImpact.detail,260,20),
+            mechanism:text(inputImpact.mechanism,260,20),metric:text(inputImpact.metric,120,0)};
+        if (impact.metric && (!/\d/.test(impact.metric) || !impact.detail.toLowerCase().includes(impact.metric.toLowerCase()))) throw new Error('Metric requires an observed number in sourced detail');
+        // Preserve the legacy primary-source slot for compatibility. The UI
+        // explicitly labels non-hiring evidence as such; no application is invented.
+        if (!hasJob) {
+            jobTitle = signals[0].kind.replace(/_/g,' ');
+            jobUrl = signals[0].url;
+            jobDetail = flowDetail;
+            posted = signals[0].observed_date;
+        }
+        opportunity={version:2,discovery,signals,workflow:{url:flowUrl,detail:flowDetail},impact,
+            breakdown:{pain:distinct.has('manual_workflow') || distinct.has('response_delay') || distinct.has('owner_workload') ? 3 : 2,
+                impact:impact.metric ? 2 : 1,
+                urgency:Number(signals.some(x=>x.observed_date && Date.parse(easternClock(now).date)-Date.parse(x.observed_date)<=30*86400000))+
+                    Number(signals.length>=2),size:0,contact:0,feasibility:0}};
     }
 
     const team = obj(raw.team);
@@ -284,6 +367,9 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
     }
     const contactDetail = text(contact.detail, 260, 8);
     if (!verifiedRoute(channel, dest, host, contactUrl)) throw new Error('Unverified public professional contact route');
+    if (expanded && (channel!=='email' || !batch.opened.has(contactUrl) || !batch.opened.has(teamUrl) ||
+        /^(careers?|jobs?|recruit(?:ing|ment)?|hr|privacy|legal|support|abuse|billing|claims|noreply|no-reply)([+._-]|@)/i.test(dest)))
+        throw new Error('Qualified email prospect needs opened team and public business email evidence');
 
     const software = obj(raw.software);
     const softwareName = text(software.name, 80, 0);
@@ -305,12 +391,18 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
         objection: text(suggestions.objection, 350), objection_response: text(suggestions.objection_response, 500),
     };
     const phoneBody = draft(suggestions.phone_body, 700);
-    const breakdown = { hiring: 3, workflow: 2, size: teamType === 'employees' && teamCount >= (sector==='AEC'?40:5) && teamCount <= (sector==='Law'?20:150) ? 2 : 0,
+    const breakdown = { hiring: hasJob ? 3 : 0, workflow: 2, size: teamType === 'employees' && teamCount >= (sector==='AEC'?40:5) && teamCount <= (sector==='Law'?20:150) ? 2 : 0,
         contact: direct ? 2 : 0, software: softwareEvidence ? 1 : 0 };
-    const score = Object.values(breakdown).reduce((sum, points) => sum + points, 0);
+    if (opportunity) {
+        opportunity.breakdown.size=Number(breakdown.size>0);
+        opportunity.breakdown.contact=Number(direct);
+        opportunity.breakdown.feasibility=Number(!!softwareEvidence && batch.opened.has(softwareEvidence.url));
+    }
+    const score = Object.values(opportunity?.breakdown ?? breakdown).reduce((sum, points) => sum + points, 0);
+    if (expanded && score<5) throw new Error('Opportunity below qualification threshold');
     return {
         title, domain: host, region: ['DC', 'VA', 'MD'].includes(state) ? 0 : east.has(state) ? 1 : 2,
-        evidence: { sector, alternatives, verified_at: now.toISOString(), location, practice: firmPractice, website,
+        evidence: { ...(opportunity ? {opportunity} : {}), sector, alternatives, verified_at: now.toISOString(), location, practice: firmPractice, website,
             job: { url: jobUrl, detail: jobDetail, title: jobTitle, posted_date: posted, application: apply },
             team: { url: teamUrl, count: teamCount, count_type: teamType, detail: teamDetail },
             contact: { url: contactUrl, buyer, channel, destination: dest, direct_buyer: direct, detail: contactDetail },
@@ -319,6 +411,11 @@ export function vetCandidate(value: unknown, batch: ResearchBatch, now: Date): V
     };
 }
 
+export function prioritizeOpportunities(candidates: VettedCandidate[]): VettedCandidate[] {
+    return [...candidates].sort((a,b)=>Number(b.evidence.score>=8)-Number(a.evidence.score>=8) ||
+        Number(b.evidence.contact.direct_buyer)-Number(a.evidence.contact.direct_buyer) ||
+        b.evidence.score-a.evidence.score || a.region-b.region || a.title.localeCompare(b.title));
+}
 export function prioritize(candidates: VettedCandidate[]): VettedCandidate[] {
     // Strong fits first, then local/regional firms, then score.
     return [...candidates].sort((a, b) => Number(b.evidence.score >= 8) - Number(a.evidence.score >= 8) ||

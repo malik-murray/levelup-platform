@@ -14,53 +14,92 @@ function allowDevelopmentPost(cfg,req,expected) {
   expected.used=true;
   return true;
 }
-async function exerciseDevelopment(page, viewport, arm) {
+// A Next server action may send a 303/RSC redirect that the isolated browser
+// cannot render. Only follow the exact same-origin success redirect as a GET;
+// never synthesize success from a POST response or weaken the mutation gate.
+function savedRedirect(origin, headers) {
+  const values=[headers.location,headers['x-action-redirect']?.replace(/;(push|replace)$/,'')].filter(Boolean);
+  if(!values.length)return null;
+  try {
+    const urls=values.map(v=>new URL(v,origin));
+    if(urls.every(u=>u.origin===origin&&u.pathname===ROUTE&&u.search==='?result=saved'&&!u.hash&&!u.username&&!u.password))
+      return urls[0].href;
+  } catch {}
+  return null;
+}
+async function confirmDevelopmentSave(page, click, expected, origin) {
+  const response=page.waitForResponse(r=>{
+    const u=new URL(r.url());
+    return u.origin===origin&&u.pathname===ROUTE&&r.request().method()==='POST';
+  },{timeout:20000});
+  const [r]=await Promise.all([response,click()]);
+  assert(expected.used,'Expected preview mutation was not observed');
+  assert(r.ok()||r.status()===303,'Development action did not succeed');
+  const saved=savedRedirect(origin,r.headers());
+  assert(saved,'Exact server success redirect missing');
+  const get=await page.goto(saved,{waitUntil:'domcontentloaded',timeout:20000});
+  assert(get?.ok(),'Saved state reload failed');
+  await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
+}
+async function exerciseDevelopment(page, viewport, arm, options={}) {
   const suffix=viewport;
   const title=prefix+suffix+' request';
   const result=[];
-  const record=label=>result.push({viewport,check:label,status:'pass'});
+  const record=label=>{const entry={viewport,check:label,status:'pass'};result.push(entry);options.record?.(entry);};
+  const step=label=>options.stage?.(label);
   const card=t=>page.locator('article').filter({has:page.getByRole('heading',{name:t,exact:true})});
   const expectText=async (root,value)=>await root.getByText(value,{exact:true}).waitFor({timeout:15000});
   const submit=async(root,action,button,token)=>{
     const expected=arm({action,token});
     try {
-      await root.getByRole('button',{name:button,exact:true}).click();
-      await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
-      assert(expected.used,'Expected preview mutation was not observed');
+      const click=()=>root.getByRole('button',{name:button,exact:true}).click();
+      if(options.origin) await confirmDevelopmentSave(page,click,expected,options.origin);
+      else {
+        await click();
+        await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
+        assert(expected.used,'Expected preview mutation was not observed');
+      }
     } finally {arm(null);}
   };
+  step('provisioned-and-paused');
   await page.getByRole('heading',{name:'Development Agent',exact:true}).waitFor({timeout:15000});
   await page.getByText('Paused',{exact:true}).waitFor({timeout:15000});
   record('provisioned-and-paused');
+  step('request');
   await page.getByText('Request a feature or report a bug',{exact:true}).click();
   await page.getByLabel('Title',{exact:true}).fill(title);
   await page.getByLabel('What should change?',{exact:true}).fill('Synthetic QA request only. Do not implement or deploy.');
   await submit(page,'request','Submit for inspection',title);
   await expectText(card(title),'Needs inspection');record('request');
+  step('approve-build');
   const proposed=card(prefix+suffix+' proposed');
   await expectText(proposed,'Needs build approval');
   const id=await proposed.locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(id||''));
   await submit(proposed,'approve','Approve build',id);
   await expectText(proposed,'Approved to build');record('approve-build');
+  step('missing-evidence-blocked');
   const missing=card(prefix+suffix+' missing-evidence');
   await expectText(missing,'Awaiting exact-commit QA evidence before merge approval.');
   assert.equal(await missing.getByRole('button',{name:'Approve merge & deploy',exact:true}).count(),0);
   record('missing-evidence-blocked');
+  step('approve-merge');
   const tested=card(prefix+suffix+' tested');
   await expectText(tested,'Needs merge approval');
   const testedId=await tested.locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(testedId||''));
   await submit(tested,'merge','Approve merge & deploy',testedId);
   await expectText(tested,'Approved to merge');record('approve-merge');
+  step('decline-request');
   const request=card(title);
   const reqId=await request.locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(reqId||''));
   await submit(request,'decline','Decline',reqId);
   // History is collapsible; the absence from the active queue and saved message
   // are checked, then the actual persisted status is independently checked in DB.
+  assert.equal(await request.getByText('Declined',{exact:true}).count(),1,'Declined state missing');
   record('decline-request');
   await page.getByText('Paused',{exact:true}).waitFor();
   return result;
 }
-module.exports={ROUTE,prefix,allowDevelopmentPost,exerciseDevelopment};
+module.exports={ROUTE,prefix,allowDevelopmentPost,exerciseDevelopment,savedRedirect,confirmDevelopmentSave};

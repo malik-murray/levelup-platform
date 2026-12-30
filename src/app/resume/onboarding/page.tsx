@@ -169,7 +169,7 @@ export default function OnboardingPage() {
     });
   }
 
-  function updateExperience(index: number, field: keyof Experience, value: any) {
+  function updateExperience<K extends keyof Experience>(index: number, field: K, value: Experience[K]) {
     setProfile((prev) => {
       const exp = [...(prev.experience || [])];
       exp[index] = { ...exp[index], [field]: value };
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
     });
   }
 
-  function updateEducation(index: number, field: keyof Education, value: any) {
+  function updateEducation<K extends keyof Education>(index: number, field: K, value: Education[K]) {
     setProfile((prev) => {
       const edu = [...(prev.education || [])];
       edu[index] = { ...edu[index], [field]: value };
@@ -232,7 +232,7 @@ export default function OnboardingPage() {
         <div className="rounded-lg border border-slate-800 bg-slate-950 p-6">
           <h2 className="text-lg font-semibold mb-4">Upload Your Resume (Optional)</h2>
           <p className="text-sm text-slate-400 mb-4">
-            Upload your resume and we'll automatically extract and fill in your information.
+            Upload your resume and we&apos;ll automatically extract and fill in your information.
           </p>
           <input
             type="file"

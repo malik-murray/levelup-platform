@@ -731,7 +731,7 @@ export async function getTrainingConsistencyForUser(
     let currentStreak = 0;
     const anchor = trainedToday ? todayStr : dateSet.has(yesterdayStr) ? yesterdayStr : null;
     if (anchor) {
-        let d = new Date(anchor + 'T12:00:00');
+        const d = new Date(anchor + 'T12:00:00');
         while (true) {
             const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             if (!dateSet.has(key)) break;

@@ -116,3 +116,32 @@ test('synthetic development form cycle permits only one armed action at a time',
     assert.equal(posted,8);
   }finally{if(browser)await browser.close();app.server.closeAllConnections();app.server.close();}
 });
+
+
+test('redirect-only development response is followed by a verified GET on both viewports',{timeout:30000},async()=>{
+  const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const {ROUTE,allowDevelopmentPost,confirmDevelopmentSave}=require('./development-flow.cjs');
+  let posts=0;
+  const app=await listen((req,res)=>{
+    res.setHeader('Content-Type','text/html');
+    if(req.method==='POST'&&req.url===ROUTE){posts++;res.statusCode=303;res.setHeader('x-action-redirect',ROUTE+'?result=saved;push');return res.end('');}
+    if(req.url===ROUTE+'?result=saved')return res.end('<p>Saved.</p>');
+    if(req.url===ROUTE)return res.end('<button>Save</button><script>document.querySelector("button").onclick=()=>fetch(location.pathname,{method:"POST",body:"action=approve&id=123"});</script>');
+    res.statusCode=404;res.end();
+  });
+  let browser;
+  try {
+    browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+    for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+      const ctx=await browser.newContext({viewport});const page=await ctx.newPage();
+      const expected={action:'approve',token:'123',verified:true,used:false};
+      const cfg={mode:'fixture',app:app.origin};
+      await ctx.route('**/*',route=>route.request().method()==='GET'||allowDevelopmentPost(cfg,route.request(),expected)?route.continue():route.abort());
+      await page.goto(app.origin+ROUTE);
+      await confirmDevelopmentSave(page,()=>page.getByRole('button',{name:'Save',exact:true}).click(),expected,app.origin);
+      assert.equal(page.url(),app.origin+ROUTE+'?result=saved');
+      await ctx.close();
+    }
+    assert.equal(posts,2);
+  }finally{if(browser)await browser.close();app.server.closeAllConnections();app.server.close();}
+});
