@@ -3,7 +3,7 @@ import { hasUnreviewedLimitations } from './localPlanOptions';
 
 export type DailyReadiness = 'unanswered' | 'ready' | 'low' | 'symptoms';
 export type DailyActivity = 'strength' | 'basketball' | 'recovery';
-export type DailyVenue = 'gym' | 'home';
+export type DailyVenue = 'gym' | 'home' | 'home_dumbbells';
 export type DailyCoachInput = {
     readiness: DailyReadiness;
     minutes: number;
@@ -32,8 +32,8 @@ export function dailyCoachDecision(input: DailyCoachInput): DailyCoachDecision {
     if (input.hasInProgressSession) return blocked('Unfinished workout', 'Review your existing session rather than starting another. Stop if you feel unwell.');
     if (input.trainedToday === true) return blocked('Training logged today', 'Review your progress and recover. There is no need for another session just to fill the schedule.');
     if (input.trainedToday === null) return blocked('Training history could not be verified', 'Review your workout history before starting another session. Refresh this page to retry.');
-    if (input.readiness === 'low' || input.activity === 'recovery') return blocked('Recovery day', 'Rest or select comfortable, familiar movement within your current ability. Use Quick Log for activity you complete.');
-    if (input.activity === 'basketball') return blocked('Basketball day', 'Keep time for a gradual warm-up and recovery. Log the activity you complete; do not add strength training just to fill the schedule.');
+    if (input.readiness === 'low' || input.activity === 'recovery') return blocked('Recovery day', 'Rest or select comfortable, familiar movement within your current ability. Record completed mobility and recovery in your wellness journal.');
+    if (input.activity === 'basketball') return blocked('Basketball day', 'Keep time for a gradual warm-up and recovery. Record minutes played in your wellness journal; do not add strength training just to fill the schedule.');
     const limited = hasUnreviewedLimitations(input.profile.injuries_limitations);
     const scheduledFits = input.hasScheduledWorkout && input.minutes >= input.profile.session_duration_minutes;
     if (limited && !input.reviewedPlan) return blocked('Review your saved workout first', 'Your profile lists restrictions. Automatic exercise selection is paused; review your saved plan against your current restrictions and appropriate clearance.', scheduledFits);
