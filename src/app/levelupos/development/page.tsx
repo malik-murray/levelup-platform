@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import WorkRegistryPanel from '@/components/WorkRegistryPanel';
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
@@ -72,6 +73,7 @@ export default async function DevelopmentPage({searchParams}:{searchParams:Promi
       </div><form action={developmentAction}><input type="hidden" name="settings_version" value={settings.updated_at}/><input type="hidden" name="action" value={settings.enabled?'pause':'enable'}/><DevelopmentSubmit className={settings.enabled?secondary:button}>{settings.enabled?'Pause worker':'Enable 24/7 checks'}</DevelopmentSubmit></form>
       <p className="w-full text-xs text-slate-500">Pausing prevents new work on the next worker check; an in-flight operation may need to stop at its next checkpoint. ChatGPT sends material updates.</p>
     </section>
+    <WorkRegistryPanel db={auth.supabase} userId={auth.user.id}/>
     {taskError?<p role="alert">Queue unavailable. Refresh to retry.</p>:<>
       <section className="grid grid-cols-3 gap-2 sm:gap-4">{[['Needs you',actions.length],['In progress',active.length],['Completed',history.filter(t=>t.status==='completed').length]].map(([label,n])=><div key={label} className="rounded-xl border border-slate-400/30 p-3 sm:p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{n}</p></div>)}</section>
       <section className="space-y-3"><h2 className="text-xl font-semibold">Needs your attention</h2>{actions.length?actions.map(t=><TaskCard key={t.id} task={t}/>):<p className="text-sm text-slate-500">No decisions waiting.</p>}</section>
