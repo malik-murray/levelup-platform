@@ -1,7 +1,7 @@
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const {config, permit, expandedRoutes: legacyRoutes, designRoutes: legacyDesignRoutes} = require('./safety.cjs');
 const {inspect,screens,rules} = require('../src/components/designAudit.ts');
-const {fullRoutes,fullScreens}=require('./route-inventory.cjs');
+const {fullRoutes,fullDesignRoutes,fullScreens,routeAliases}=require('./route-inventory.cjs');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
 const {settleRoute} = require('./route-settlement.cjs');
@@ -19,7 +19,7 @@ async function run() {
   const cfg = config(process.env);
   const fullUx=process.env.QA_FULL_UX==='true';
   assert(!fullUx||['preview','fixture'].includes(cfg.mode),'Full UX scan is isolated only');
-  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullRoutes:legacyDesignRoutes,screenNames=fullUx?fullScreens:screens;
+  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullDesignRoutes:legacyDesignRoutes,screenNames=fullUx?fullScreens:screens;
   await fs.mkdir(output,{recursive:true});
   const results = [];
   const audits = [];
@@ -128,6 +128,8 @@ async function run() {
           page.on('pageerror',onError);
           try {
             await navigate(page,cfg,route);
+            const canonical=fullUx?routeAliases[route]:undefined;
+            if(canonical)await page.waitForURL(cfg.app+canonical,{timeout:cfg.mode==='fixture'?5000:20000});
             await page.waitForFunction(() => {
               const text=document.body?.innerText?.trim() || '';
               return text.length>30 && !/^loading[….\s]*$/i.test(text);
@@ -141,7 +143,7 @@ async function run() {
               textLength:document.body.innerText.trim().length,
               frameworkError:/application error:|internal server error|404\s*\|\s*this page/i.test(document.body.innerText)
             }));
-            assert.equal(metrics.path.replace(/\/$/,''),route,'Page redirected');
+            assert.equal(metrics.path.replace(/\/$/,''),canonical??route,'Unexpected redirect');
             assert(!metrics.frameworkError && metrics.textLength>30,'Empty or error page');
             assert.equal(errors,0,'Uncaught browser error');
             assert(metrics.scrollWidth<=metrics.width+1,'Horizontal overflow');
@@ -156,7 +158,7 @@ async function run() {
               },{source:inspect.toString(),screen:screenNames[route]});
               audits.push(summarizeAudit(name,route,audit,fullUx));
             }
-            results.push({viewport:name,route,status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
+            results.push({viewport:name,route,...(canonical?{renderedRoute:canonical}:{}),status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
