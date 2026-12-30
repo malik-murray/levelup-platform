@@ -4,6 +4,7 @@ const {inspect,screens,rules} = require('../src/components/designAudit.ts');
 const {fullRoutes,fullScreens}=require('./route-inventory.cjs');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
+const {settleRoute} = require('./route-settlement.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -35,6 +36,10 @@ async function run() {
       logFixture('Starting '+name);
       const ctx = await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       let blocked = 0;
+      let closing = false;
+      let routeFailures = 0;
+      const pendingRoutes=new Set();
+      const settle = (route, method, ...args) => settleRoute(route,method,args,()=>closing,()=>{routeFailures++;});
       let authenticatedUserId;
       let approvedPost=null;
       let stage = 'setup';
@@ -45,37 +50,48 @@ async function run() {
           assert(r.status()<400,'Vercel preview access failed');
           await r.dispose();
         }
-        await ctx.route('**/*', async route => {
+        const guardRoute = async route => {
+          if (closing) {blocked++;return settle(route,'abort');}
           const req=route.request();
           const devPost=devFlow&&allowDevelopmentPost(cfg,req,approvedPost);
-          if (!devPost&&!permit(cfg,req.url(),req.method())) {blocked++;return route.abort();}
+          if (!devPost&&!permit(cfg,req.url(),req.method())) {blocked++;return settle(route,'abort');}
           // Only the loopback fixture is trusted to return no redirects; let Chromium
           // use native network handling for its local test servers. Live mode retains
           // explicit redirect checking before any authenticated request can be forwarded.
           const requestUrl = new URL(req.url());
           const passwordGrant = cfg.mode !== 'production-public' && requestUrl.origin === cfg.db && requestUrl.pathname === '/auth/v1/token' && requestUrl.searchParams.get('grant_type') === 'password' && req.method() === 'POST';
-          if (cfg.mode === 'fixture' && !passwordGrant) return route.continue();
+          if (cfg.mode === 'fixture' && !passwordGrant) return settle(route,'continue');
           // Do not follow an untrusted redirect in the network client (including 307/308
           // redirects that could otherwise forward a password or authorization header).
+          let response;
           try {
-            const response = await route.fetch({maxRedirects:0,timeout:30000});
-            const location = response.headers().location;
-            if (response.status() >= 300 && response.status() < 400 && location) {
-              const next = new URL(location,req.url());
-              if (next.origin !== new URL(req.url()).origin || !(devPost&&response.status()===303&&next.pathname===ROUTE ? permit(cfg,next.href,'GET') : permit(cfg,next.href,req.method())&&['GET','HEAD'].includes(req.method()))) {
-                await response.dispose();
-                return route.abort();
+            try {
+              response = await route.fetch({maxRedirects:0,timeout:30000});
+              const location = response.headers().location;
+              if (response.status() >= 300 && response.status() < 400 && location) {
+                const next = new URL(location,req.url());
+                if (next.origin !== new URL(req.url()).origin || !(devPost&&response.status()===303&&next.pathname===ROUTE ? permit(cfg,next.href,'GET') : permit(cfg,next.href,req.method())&&['GET','HEAD'].includes(req.method()))) {
+                  return await settle(route,'abort');
+                }
               }
+              // Capture identity before fulfilling; never retry a terminal route operation.
+              if (passwordGrant && response.ok()) {
+                const payload = await response.json();
+                authenticatedUserId = payload.user?.id;
+              }
+            } catch {
+              return await settle(route,'abort');
             }
-            // Capture the identity before fulfilling the response: client navigation can
-            // destroy the page response body before Playwright reads it.
-            if (passwordGrant && response.ok()) {
-              const payload = await response.json();
-              authenticatedUserId = payload.user?.id;
-            }
-            await route.fulfill({response});
-            await response.dispose();
-          } catch { return route.abort(); }
+            return await settle(route,'fulfill',{response});
+          } finally {
+            if (response) await response.dispose().catch(()=>{});
+          }
+        };
+        await ctx.route('**/*',route=>{
+          const pending=guardRoute(route).catch(()=>{routeFailures++;});
+          pendingRoutes.add(pending);
+          pending.then(()=>pendingRoutes.delete(pending));
+          return pending;
         });
         // Prevent realtime connections from bypassing the HTTP mutation guard.
         await ctx.routeWebSocket('**/*', ws => ws.close());
@@ -157,7 +173,7 @@ async function run() {
         }
         if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
       } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:stage.startsWith('development-flow:')?'Development flow check failed; fixed stage only':'Setup or authentication check failed; no credential or page data logged'});}
-      finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
+      finally {logFixture('Closing '+name);closing=true;await ctx.close();await Promise.all([...pendingRoutes]);if(routeFailures)results.push({viewport:name,route:'request-guard',status:'fail',reason:'Unexpected route settlement error'});results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
   const report=makeReport(cfg.mode,expectedSha,results,audits,fullUx);
