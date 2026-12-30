@@ -27,3 +27,9 @@ The worker sends ChatGPT actionable notifications for new proposals, questions, 
 ## Validation
 
 Run `node --test scripts/test-development-agent.mjs` (Node 22.18+ or Node 24). Run `scripts/test-development-db.sql` against a disposable preview database with a provisioned owner; script rolls back. Run full Next.js lint, tests, production build and responsive authenticated preview smoke tests before merge. DB credentials must not be committed.
+
+### Isolated preview deployment checklist
+
+- Scope the preview Supabase URL, public anon key and server-only service role key to the specific development branch. Verify they refer to the preview project and never copy the production secret into preview.
+- A preview project without `user_app_access` must grant the verified test owner full access using a branch-specific server-side `FULL_ACCESS_EMAILS` setting. Do not enable full access globally or for unverified accounts. Redeploy the branch after configuration changes and verify the signed-in owner sees the private queue rather than the upgrade or unprovisioned screens.
+- Keep the preview worker paused except for smoke-testing the switch. Use explicitly labeled synthetic queue items to verify approval and question/reply transitions; never make an actual merge or deploy from a test fixture. Restore the paused state after testing.
