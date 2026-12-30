@@ -8,7 +8,7 @@ create table public.levelupos_sales_plan_tasks (
   primary key (user_id, day, task)
 );
 alter table public.levelupos_sales_plan_tasks enable row level security;
-revoke all on public.levelupos_sales_plan_tasks from public, anon;
+revoke all on public.levelupos_sales_plan_tasks from public, anon, authenticated;
 grant select, insert, update on public.levelupos_sales_plan_tasks to authenticated;
 create policy sales_plan_select on public.levelupos_sales_plan_tasks for select to authenticated
   using ((select auth.uid()) = user_id);
@@ -24,7 +24,7 @@ create table public.levelupos_sales_paid_clients (
   primary key (user_id, prospect_id)
 );
 alter table public.levelupos_sales_paid_clients enable row level security;
-revoke all on public.levelupos_sales_paid_clients from public, anon;
+revoke all on public.levelupos_sales_paid_clients from public, anon, authenticated;
 grant select, insert, update on public.levelupos_sales_paid_clients to authenticated;
 create policy paid_clients_read on public.levelupos_sales_paid_clients for select to authenticated
   using ((select auth.uid()) = user_id);
