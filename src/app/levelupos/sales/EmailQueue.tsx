@@ -42,6 +42,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   const [matches,setMatches] = useState<Record<string,ContactOption[]>>({});
   const [selected,setSelected] = useState<string[]>([]);
   const [report,setReport] = useState<string[]>([]);
+  const [rowErrors,setRowErrors]=useState<Record<string,string>>({});
   const [progress,setProgress] = useState('');
   const [confirm,setConfirm] = useState('');
   const lock = useRef(false);
@@ -88,6 +89,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     try{
       for(const {p,id,draft} of batch){
         if(stop.current)break;
+        setRowErrors(old=>({...old,[p.id]:''}));
         setProgress(mode+' · '+(++count)+'/'+batch.length+' · '+p.title);
         const log=(msg:string)=>setReport(prev=>[...prev,p.title+' — '+msg]);
         try{
@@ -116,7 +118,9 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           }
         }catch(err){
           if(mode==='find'){setLookupReport(prev=>({...prev,[id]:'Lookup failed. Try again later.'}));continue;}
-          log(err instanceof Error?err.message:'Request failed');
+          const message=err instanceof Error?err.message:'Request failed';
+          setRowErrors(old=>({...old,[p.id]:message}));
+          log(message);
           if(mode==='send'){setReport(prev=>[...prev,'Stopped. Check Gmail Sent and CRM before retrying.']);break;}
         }
       }
@@ -195,6 +199,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
               }}>Save draft</button>}
               <button className={button} onClick={()=>edit(id,compose(p,draft.destination))}>Rewrite draft</button>
               </details>}
+              {rowErrors[p.id]&&<p role="alert" className="text-red-700 dark:text-red-300">{rowErrors[p.id]}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-500/30 pt-3">
                 <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
                   <input className="size-5 shrink-0" type="checkbox" disabled={!!reason || (tab==='approved'&&!ready)} checked={selected.includes(id)}

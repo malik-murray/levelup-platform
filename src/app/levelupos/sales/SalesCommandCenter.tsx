@@ -685,14 +685,11 @@ function LeadReview({
   );
 }
 
-export default function SalesCommandCenter() {
-  const [view, setView] = useState<'email' | 'linkedin' | 'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>('email');
-  useEffect(()=>{
-    const params=new URLSearchParams(window.location.search);
-    if(params.get('queue')==='linkedin')setView('linkedin');
-  },[]);
+export default function SalesCommandCenter({initialView='email'}:{initialView?:'email'|'linkedin'}) {
+  const [view, setView] = useState<'email' | 'linkedin' | 'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>(initialView);
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const [sharedSource,setSharedSource]=useState<SharedEmailSource|null>(null);
-  const openShared=(source:SharedEmailSource)=>{setView('email');setSharedSource(source);requestAnimationFrame(()=>document.getElementById('shared-email-template')?.scrollIntoView({block:'start',behavior:'smooth'}));};
+  const openShared=(source:SharedEmailSource)=>{setView('email');setSettingsOpen(true);setSharedSource(source);requestAnimationFrame(()=>document.getElementById('shared-email-template')?.scrollIntoView({block:'start',behavior:'smooth'}));};
   const [leads, setLeads] = useState<Prospect[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -895,8 +892,17 @@ export default function SalesCommandCenter() {
           </button>
         </div>
       </header>
+      <div className="my-4 space-y-2 sm:hidden">
+        <div role="group" aria-label="Outreach queues" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/10 p-1">
+          {(['email','linkedin'] as const).map(t=><button key={t} type="button" disabled={busy} aria-pressed={view===t} className="min-h-11 rounded-lg text-sm font-semibold aria-pressed:bg-amber-400 aria-pressed:text-slate-950" onClick={()=>setView(t)}>{t==='email'?'Email queue':'LinkedIn queue'}</button>)}
+        </div>
+        <select aria-label="Other sales workspaces" className={field+' min-h-11'} disabled={busy} value={view==='email'||view==='linkedin'?'':view}
+          onChange={e=>{const v=e.target.value;if(v==='pipeline'||v==='plan'||v==='stats'||v==='research'||v==='playbook')setView(v);}}>
+          <option value="" disabled>More workspaces</option><option value="pipeline">Pipeline</option><option value="plan">Plan</option><option value="stats">Stats</option><option value="research">Research</option><option value="playbook">Playbook</option>
+        </select>
+      </div>
       <div
-        className="my-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-500/10 p-1 sm:grid-cols-4 lg:grid-cols-7"
+        className="my-5 hidden grid-cols-4 gap-1 rounded-xl bg-slate-500/10 p-1 sm:grid lg:grid-cols-7"
         role="group"
         aria-label="Sales workspace"
       >
@@ -915,11 +921,11 @@ export default function SalesCommandCenter() {
       </div>
       {view === 'plan' && <FirstClientPlan leads={leads} total={total} loaded={loaded} now={now} openPipeline={() => setView('pipeline')} />}
       <div hidden={view !== 'email'} className="min-w-0">
-        <details className="my-3 rounded-xl border border-slate-500/30 p-3" open={gmail.status?.connected===false||undefined}>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Gmail {gmail.status?.connected?'· Connected':gmail.error?'· Connection unavailable':'· Settings'}</summary>
+        <details className="my-3 rounded-xl border border-slate-500/30 px-3" open={settingsOpen} onToggle={e=>setSettingsOpen(e.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Email settings &amp; shared template <span className="font-normal opacity-75">· {gmail.status?.connected?'Gmail connected':gmail.error?'Gmail unavailable':'Gmail settings'}</span></summary>
           <GmailPanel {...gmail}/>
+          <SharedEmailTemplate source={sharedSource} busy={busy} setBusy={setBusy} refresh={refresh}/>
         </details>
-        <SharedEmailTemplate source={sharedSource} busy={busy} setBusy={setBusy} refresh={refresh}/>
         <EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh} onShared={openShared}/>
       </div>
       <div hidden={view !== 'linkedin'} className="min-w-0"><LinkedInQueue leads={leads} busy={busy} setBusy={setBusy} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))}/></div>

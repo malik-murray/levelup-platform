@@ -10,7 +10,7 @@ export function QueueStatuses({active, counts, onChange, missingLabel, busy}:{
   active:QueueStatus; counts:Record<QueueStatus,number>; onChange:(v:QueueStatus)=>void; missingLabel:string; busy:boolean;
 }) {
   const items: [QueueStatus,string][] = [['review','Review drafts'],['approved','Approved'],['missing',missingLabel],['sent','Sent'],['replied','Replied']];
-  return <div role="group" aria-label="Outreach status" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/10 p-1 sm:grid-cols-5">
+  return <div role="group" aria-label="Outreach status" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-500/10 p-1 sm:grid-cols-5">
     {items.map(([id,label])=><button key={id} type="button" disabled={busy} aria-pressed={active===id} onClick={()=>onChange(id)}
       className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-xs font-semibold aria-pressed:bg-amber-400 aria-pressed:text-slate-950 focus-visible:outline-2 focus-visible:outline-amber-500 sm:text-sm">
       <span>{label}</span><span className="shrink-0 tabular-nums">{counts[id]}</span>
