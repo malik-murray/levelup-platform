@@ -1,6 +1,7 @@
 'use client';
 
 import EmailPreview from './EmailPreview';
+import { QueueStatuses, OutreachHistory, historyRows, type QueueStatus } from './OutreachQueueUI';
 import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
 import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
@@ -35,6 +36,7 @@ type Props = {
   replaceLead:(lead:Prospect)=>void; refresh:()=>Promise<void>; total:number; onShared?:(source:{title:string;body:string})=>void;
 };
 export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,refresh,total,onShared}:Props) {
+  const [tab,setTab] = useState<QueueStatus>('review');
   const [edits,setEdits] = useState<Record<string,Draft>>({});
   const [footer,setFooter] = useState('');
   const [matches,setMatches] = useState<Record<string,ContactOption[]>>({});
@@ -55,14 +57,17 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
       return {p,id,draft,ready,reason};
     });
   // Keep an address editable if it is temporarily invalid while typing.
-  const rows=candidates.filter(r=>validContact('email',existing(r.p).destination) || validContact('email',r.draft.destination) || !!matches[r.id]?.length && !!edits[r.id]);
+  const rows=candidates.filter(r=>!!r.p.approved_at || validContact('email',existing(r.p).destination) || validContact('email',r.draft.destination) || !!matches[r.id]?.length && !!edits[r.id]);
   // Rank a copy so the underlying CRM order stays intact.
   const byFit = (a: Prospect, b: Prospect) =>
     (b.research_evidence?.score ?? 0) - (a.research_evidence?.score ?? 0) ||
     (b.research_evidence?.job?.posted_date ?? '').localeCompare(a.research_evidence?.job?.posted_date ?? '');
   rows.sort((a,b)=>byFit(a.p,b.p));
-  const eligible=rows.filter(r=>!r.reason);
-  const highFit=eligible.filter(r=>(r.p.research_evidence?.score ?? 0)>=8);
+  const review=rows.filter(r=>!r.p.approved_at);
+  const approvedRows=rows.filter(r=>!!r.p.approved_at);
+  const currentRows=tab==='review'?review:tab==='approved'?approvedRows:[];
+  const eligible=currentRows.filter(r=>!r.reason && (tab!=='approved' || r.ready));
+  const highFit=review.filter(r=>!r.reason && (r.p.research_evidence?.score ?? 0)>=8);
   const chosen=eligible.filter(r=>selected.includes(r.id));
   const pending=chosen.filter(r=>!r.ready);
   const approved=chosen.filter(r=>r.ready);
@@ -75,11 +80,10 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     setEdits(prev=>({...prev,[id]:draft}));
     setConfirm('');
   }
-  async function run(mode:'find'|'approve'|'send'){
-    if(lock.current || busy || (mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
+  async function run(mode:'find'|'approve'|'send', single?:typeof rows[number]){
+    if(lock.current || busy || (single ? mode!=='approve' || single.ready || !!single.reason : mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
     lock.current=true; stop.current=false; setBusy(true); setConfirm(''); setReport([]);
-    const batch=mode==='find'?missing:mode==='approve'?pending:approved;
-    const keep=approved.map(r=>r.id);
+    const batch=mode==='find'?missing:mode==='approve'?(single?[single]:pending):approved;
     let count=0;
     try{
       for(const {p,id,draft} of batch){
@@ -103,7 +107,8 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
             const saved=await patch(p.version,{kind:'save_draft',draft});
             if(['destination','subject','body','channel'].some(k=>saved.draft[k as keyof Draft]!==draft[k as keyof Draft].trim()))throw Error('Review the saved changes before approval.');
             const result=await patch(saved.version,{kind:'approve'});
-            keep.push(key(result)); log('Approved · nothing sent');
+            if(!result.approved_at)throw Error('Approval was not confirmed. Refresh to check.');
+            log('Approved · nothing sent');
           }else{
             const result=await post<{recorded:boolean}>('/api/levelupos/gmail',{kind:'send',confirm:true,id:p.id,version:p.version,expectedSender:sender});
             if(!result.recorded)throw Error('Gmail accepted the email. Check CRM before continuing.');
@@ -115,23 +120,36 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           if(mode==='send'){setReport(prev=>[...prev,'Stopped. Check Gmail Sent and CRM before retrying.']);break;}
         }
       }
-      if(mode==='approve')setSelected(keep);
+      if(mode==='approve')setSelected(old=>old.filter(id=>!batch.some(r=>r.id===id)));
       if(mode==='send'){setSelected([]);await refresh();}
     }finally{setProgress('');setBusy(false);lock.current=false;}
   }
-  return <>
-  <details className="my-4 rounded-2xl border border-slate-500/40 p-4">
-    <summary className="cursor-pointer font-semibold">Email queue · {eligible.length} eligible</summary>
-    <p className="my-3 text-sm">First outreach · {highFit.length} scored 8+ · {chosen.length}/20 selected · 100 attempts per rolling 24 hours. {total>leads.length && 'Load more in Pipeline to include older prospects.'} Other approved channels are preserved.</p>
-    <fieldset disabled={busy} className="min-w-0 space-y-3">
-      <div className="flex flex-wrap gap-2">
+  const changeTab=(next:QueueStatus)=>{setTab(next);setSelected([]);setConfirm('');};
+  const counts={review:review.length,approved:approvedRows.length,missing:missing.length,sent:historyRows(leads,'email',false).length,replied:historyRows(leads,'email',true).length};
+  const batchControls=<div className="flex flex-wrap items-center gap-2">
+    <span className="mr-auto text-sm tabular-nums">{chosen.length}/20 selected</span>
+    <button className={button} disabled={!eligible.length} onClick={()=>{setSelected(eligible.slice(0,20).map(r=>r.id));setConfirm('');}}>Select top {Math.min(20,eligible.length)}</button>
+    <button className={button} disabled={!chosen.length} onClick={()=>{setSelected([]);setConfirm('');}}>Clear selection</button>
+    {tab==='review'&&<button className={primary} disabled={!pending.length || duplicate || chosen.length>20} onClick={()=>run('approve')}>Approve selected ({pending.length})</button>}
+    {tab==='approved'&&<button className={primary} disabled={!allowed} onClick={()=>{setConfirm(signature);requestAnimationFrame(()=>document.getElementById('email-send-confirm')?.scrollIntoView({block:'start',behavior:'smooth'}));}}>Send approved emails ({approved.length})</button>}
+  </div>;
+  return <section className="min-w-0 space-y-4" aria-label="Email queue">
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div><h2 className="text-xl font-bold">Email queue</h2><p className="mt-1 text-sm opacity-75">{highFit.length} high-fit drafts · {total>leads.length?'Loaded '+leads.length+'/'+total:'First outreach'}</p></div>
+    </div>
+    <QueueStatuses active={tab} counts={counts} missingLabel="Missing email" onChange={changeTab} busy={busy}/>
+    {progress && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
+    {report.length>0&&<div role="status" className="rounded-lg border border-slate-500/30 p-3 text-sm">{report.map((line,i)=><p key={i}>{line}</p>)}</div>}
+    {(tab==='sent'||tab==='replied')&&<OutreachHistory leads={leads} channel="email" replied={tab==='replied'}/>}
+    {(tab==='review'||tab==='approved')&&<fieldset disabled={busy} className="min-w-0 space-y-3">
+      {tab==='review'&&<details className="rounded-xl border border-slate-500/30 p-3">
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold">Draft tools</summary>
+        <div className="flex flex-wrap gap-2">
 
         <button className={button} onClick={()=>{
           for(const r of rows)if(!r.p.approved_at && r.draft.subject===existing(r.p).subject && r.draft.body===existing(r.p).body)edit(r.id,compose(r.p,r.draft.destination));
           setSelected([]);
         }}>Generate all drafts</button>
-        <button className={button} onClick={()=>{setSelected(eligible.slice(0,20).map(r=>r.id));setConfirm('');}}>Select top {Math.min(20,eligible.length)}</button>
-        <button className={button} onClick={()=>{setSelected([]);setConfirm('');}}>Clear selection</button>
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 text-sm">Business mailing address
@@ -142,16 +160,22 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
             edit(r.id,{...r.draft,body:r.draft.body+'\n'+footer.trim()});
         }}>Add to unapproved drafts</button>
       </div>
-      <p className="text-xs">Generation previews new copy for untouched, unapproved rows. Review names, sources and your mailing address before approval. Approval saves over the current outreach draft.</p>
-      <div className="max-h-[55vh] space-y-2 overflow-auto">
-        {rows.map(({p,id,draft,ready,reason})=><div key={id} className="rounded-xl border border-slate-500/30 p-3 text-sm [overflow-wrap:anywhere]">
-          <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <input className="size-5 shrink-0" type="checkbox" disabled={!!reason} checked={selected.includes(id)}
-              onChange={e=>{setSelected(e.target.checked?[...selected,id]:selected.filter(x=>x!==id));setConfirm('');}}/>
-            {p.title} {p.research_evidence && <span className="text-xs font-normal">{p.research_evidence.score}/10 · {p.research_evidence.opportunity ? 'Opportunity v2' : 'Hiring v1'} · {p.research_evidence.job?.title}</span>}
-          </label>
-          <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
+      <p className="mt-2 text-xs">Only unapproved first-outreach drafts change. Review each draft before approval.</p>
+      </details>}
+      {batchControls}
+      {!currentRows.length&&<p className="rounded-xl border border-slate-500/30 p-5 text-center text-sm">{tab==='review'?'No drafts awaiting review.':'No approved emails ready to send.'}</p>}
+      <div className="space-y-3">
+        {currentRows.map((r)=>{const {p,id,draft,ready,reason}=r;return <article key={id} className="min-w-0 rounded-xl border border-slate-500/30 p-3 text-sm [overflow-wrap:anywhere]">
+          <details>
+          <summary className="min-h-11 cursor-pointer py-2">
+            <span className="font-semibold">{p.title}</span> {p.research_evidence&&<span className="ml-1 text-xs opacity-75">{p.research_evidence.score}/10</span>}
+            <span className="mt-1 block text-sm font-medium">{draft.subject || 'No subject'}</span>
+            <span className="mt-1 block text-xs opacity-75">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':selected.includes(id)?'Selected':'Review draft')}</span>
+          </summary>
             <div className="space-y-2">
+              <EmailPreview body={draft.body} fallback />
+              {!p.approved_at&&<details className="rounded-lg border border-slate-500/30 p-2">
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold">Edit draft</summary>
               {p.research_evidence?.alternatives?.email?.destination === draft.destination &&
                 p.research_evidence.alternatives.email.source.startsWith('https://') &&
                 <a className="underline" target="_blank" rel="noreferrer" href={p.research_evidence.alternatives.email.source}>Published email source</a>}
@@ -162,8 +186,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
                   <input className={field} value={draft[k]} onChange={e=>edit(id,{...draft,[k]:e.target.value})}/>}
               </label>)}
               {p.suggestions?.email_template_review_required&&<p className="text-sm text-amber-700 dark:text-amber-300">Shared paragraphs need individual review before approval.</p>}
-              <EmailPreview body={draft.body} />
-              {onShared&&<button className={button} type="button" onClick={()=>onShared({title:p.title,body:draft.body})}>Use shared paragraphs</button>}
+              {onShared&&!p.approved_at&&<button className={button} type="button" onClick={()=>onShared({title:p.title,body:draft.body})}>Use shared paragraphs</button>}
               {!p.approved_at&&edits[id]&&<button className={button} type="button" onClick={async()=>{
                 if(lock.current||busy)return;lock.current=true;setBusy(true);
                 try{const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'save_draft',draft}},'PATCH');replaceLead(lead);setReport(old=>[...old,'Saved '+p.title+' · nothing approved or sent']);}
@@ -171,32 +194,40 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
                 finally{lock.current=false;setBusy(false);}
               }}>Save draft</button>}
               <button className={button} onClick={()=>edit(id,compose(p,draft.destination))}>Rewrite draft</button>
+              </details>}
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-500/30 pt-3">
+                <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                  <input className="size-5 shrink-0" type="checkbox" disabled={!!reason || (tab==='approved'&&!ready)} checked={selected.includes(id)}
+                    onChange={e=>{setSelected(old=>e.target.checked?[...old,id]:old.filter(x=>x!==id));setConfirm('');}}/>
+                  Select {p.title}
+                </label>
+                {!p.approved_at&&<button type="button" className={primary+' w-full sm:w-auto'} disabled={!!reason} onClick={()=>void run('approve',r)}>Approve this draft</button>}
+                {!!p.approved_at&&<button type="button" className={button} onClick={async()=>{
+                  if(lock.current||busy)return;lock.current=true;setBusy(true);setConfirm('');
+                  try{const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'save_draft',draft:p.draft}},'PATCH');replaceLead(lead);setReport(old=>[...old,p.title+' returned to review · nothing sent']);}
+                  catch(e){setReport(old=>[...old,e instanceof Error?e.message:'Could not return draft to review']);}
+                  finally{lock.current=false;setBusy(false);}
+                }}>Return to review</button>}
+              </div>
             </div>
           </details>
-        </div>)}
+        </article>;})}
       </div>
       {duplicate && <p>Choose only one prospect per email address.</p>}
-      {connected!==sender && <p>Connect {sender} before sending.</p>}
+      {tab==='approved' && connected!==sender && <p>Connect {sender} before sending.</p>}
       {chosen.length>20 && <p>Select up to 20. Earlier attempts count toward the rolling 24-hour limit.</p>}
-      <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={!pending.length || duplicate || chosen.length>20} onClick={()=>run('approve')}>Approve selected ({pending.length})</button>
-        <button className={primary} disabled={!allowed} onClick={()=>setConfirm(signature)}>Send approved emails ({approved.length})</button>
-      </div>
-      {allowed && confirm===signature && <div className="space-y-3 rounded-xl border border-amber-500 p-3 [overflow-wrap:anywhere]">
+      {currentRows.length>0&&batchControls}
+      {allowed && confirm===signature && <div id="email-send-confirm" className="scroll-mt-24 space-y-3 rounded-xl border border-amber-500 p-3 [overflow-wrap:anywhere]">
         <strong>Send {approved.length} individual emails from {sender}?</strong>
         {approved.map(r=><details key={r.id}><summary className="cursor-pointer">{r.draft.destination} · {r.draft.subject}</summary><EmailPreview body={r.draft.body} fallback /></details>)}
         <p>Keep this page open until processing finishes. Up to 20 per batch and 100 attempts per rolling 24 hours.</p>
         <button className={primary} onClick={()=>run('send')}>Confirm &amp; send</button> <button className={button} onClick={()=>setConfirm('')}>Cancel</button>
       </div>}
-    </fieldset>
-    {progress && !progress.startsWith("find") && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
-    <ul aria-live="polite" className="mt-2 max-h-48 overflow-auto text-sm">{report.map((line,i)=><li key={i}>{line}</li>)}</ul>
-  </details>
-  {missing.length>0 && <details className="my-3 rounded-xl border border-slate-500/30 p-3 text-sm">
-    <summary className="cursor-pointer font-medium">Contact research · {missing.length} without email</summary>
+    </fieldset>}
+  {tab==='missing' && <section className="rounded-xl border border-slate-500/30 p-3 text-sm">
+    <h3 className="font-semibold">Contact research · {missing.length} without email</h3>
     <p className="my-2">These prospects stay in Pipeline for phone or LinkedIn outreach. Review published addresses before sending.</p>
-    <button className={button} disabled={busy} onClick={()=>run('find')}>Find missing emails</button>
-    {progress.startsWith('find') && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
+    <button className={button} disabled={busy||!missing.length} onClick={()=>run('find')}>Find missing emails</button>
     {missing.map(({p,id,draft})=><div className="mt-3 border-t border-slate-500/20 py-2 [overflow-wrap:anywhere]" key={id}>
       <strong>{p.title}</strong>
       <p>{lookupReport[id]}</p>
@@ -205,6 +236,6 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
         {o.source.startsWith('https://') && <a href={o.source} target="_blank" rel="noreferrer" className="ml-2 underline">Source</a>}
       </div>)}
     </div>)}
-  </details>}
-  </>;
+  </section>}
+  </section>;
 }

@@ -24,14 +24,52 @@ test('100 ranked drafts require separate manual batches of at most 20', async ()
     await act(async()=>button('Select top 20').click());
     const selected=boxes().filter(b=>b.checked);
     expect(selected).toHaveLength(20);
-    expect(selected.every(b=>b.parentElement?.textContent?.includes('9/10'))).toBe(true);
-    expect(button('Send approved').disabled).toBe(true);
+    expect(selected.every(b=>b.closest('article')?.textContent?.includes('9/10'))).toBe(true);
+    expect(button('Send approved')).toBeUndefined();
     expect(button('Approve selected').disabled).toBe(false);
     await act(async()=>boxes()[20].click());
     expect(button('Approve selected').disabled).toBe(true);
-    expect(button('Send approved').disabled).toBe(true);
+    expect(button('Send approved')).toBeUndefined();
   } finally {
     await act(async()=>root.unmount());
     flags.IS_REACT_ACT_ENVIRONMENT=prev;
   }
+});
+
+test('review draft approval follows the full message and moves to Approved without sending', async()=>{
+  const container=document.createElement('div'),root=createRoot(container);
+  const flags=globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT?:boolean};
+  const previous=flags.IS_REACT_ACT_ENVIRONMENT; flags.IS_REACT_ACT_ENVIRONMENT=true;
+  const fetchBefore=globalThis.fetch;
+  const draft={channel:'email' as const,destination:'review@example.test',subject:'One subject',body:'Review this complete message first.'};
+  const p={id:'review',version:1,title:'Review Firm',stage:'new',touches:[],approved_at:null,rank:1,draft,suggestions:{}} as unknown as Prospect;
+  const approved={...p,id:'approved',title:'Approved Firm',approved_at:'2026-12-30T15:00:00Z',draft:{...draft,destination:'approved@example.test'}};
+  const sent={...p,id:'sent',title:'Sent Firm',stage:'contacted',touches:[{...draft,at:'2026-12-30T15:00:00Z',approved_at:'2026-12-30T14:00:00Z'}]} as Prospect;
+  let leads=[p,approved,sent];
+  const mock=jest.fn(async (_url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    const lead=leads.find(x=>x.id===body.id)!;
+    return {ok:true,json:async()=>({lead:{...lead,version:lead.version+1,draft:body.action.kind==='save_draft'?body.action.draft:lead.draft,approved_at:body.action.kind==='approve'?'2026-12-30T15:00:00Z':null}})} as Response;
+  });
+  globalThis.fetch=mock as unknown as typeof fetch;
+  const render=()=>root.render(<EmailQueue leads={leads} total={leads.length} busy={false} connected="malik@levelupsolutions1.com" setBusy={()=>{}} replaceLead={lead=>{leads=leads.map(x=>x.id===lead.id?lead:x);render();}} refresh={async()=>{}}/>);
+  const button=(prefix:string)=>Array.from(container.querySelectorAll('button')).find(b=>b.textContent?.startsWith(prefix))!;
+  try{
+    await act(async()=>render());
+    expect(container.querySelector('article')?.textContent).toContain('Review Firm');
+    expect(container.querySelector('article')?.textContent).not.toContain('Approved Firm');
+    const article=container.querySelector('article')!;
+    const message=Array.from(article.querySelectorAll('p')).find(v=>v.textContent?.includes(draft.body))!;
+    const approve=button('Approve this draft');
+    expect(message.compareDocumentPosition(approve)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(article.querySelector('input[type=checkbox]')!.compareDocumentPosition(message)&Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    await act(async()=>approve.click());
+    expect(mock.mock.calls.map(([url,init])=>[url,JSON.parse(String(init.body)).action.kind])).toEqual([['/api/levelupos/sales','save_draft'],['/api/levelupos/sales','approve']]);
+    expect(container.querySelectorAll('article')).toHaveLength(0);
+    await act(async()=>button('Approved').click());
+    expect(Array.from(container.querySelectorAll('article')).map(v=>v.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Review Firm'),expect.stringContaining('Approved Firm')]));
+    await act(async()=>button('Sent').click());
+    expect(container.querySelector('article')?.textContent).toContain('Sent Firm');
+    expect(mock).toHaveBeenCalledTimes(2);
+  }finally{await act(async()=>root.unmount());globalThis.fetch=fetchBefore;flags.IS_REACT_ACT_ENVIRONMENT=previous;}
 });
