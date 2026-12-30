@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PaycheckPlanner from './PaycheckPlanner';
 import {ReviewPreview} from '../review/ReviewPanel';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
@@ -64,12 +65,13 @@ export default async function FinanceAgentPage() {
         <nav aria-label="Finance agent navigation" className="flex flex-wrap gap-4 text-sm font-medium"><Link href="/dashboard" className="hover:underline">← Dashboard</Link><Link href="/finance" className="hover:underline">Finance Tracker</Link><Link href="/finance/agent" className="hover:underline">Refresh report</Link></nav>
         <header>
             <h1 className="text-3xl font-bold">Personal Finance Agent</h1>
-            <p className={muted + ' mt-2'}>ChatGPT Finances · Weekly, Saturday 8 AM Eastern · Private report snapshots, separate from your LevelUp transaction ledger.</p>
-            <p className="mt-2 text-sm">Weekly read-only analysis plus a live review inbox for your LevelUp ledger. No bank payments, transfers or trades are made.</p>
+            <p className={muted + ' mt-2'}>ChatGPT Finances · Private report snapshots, separate from your LevelUp transaction ledger.</p>
+            <p className="mt-2 text-sm">Daily read-only analysis plus a live review inbox for your LevelUp ledger. No bank payments, transfers or trades are made.</p>
         </header>
+        <PaycheckPlanner/>
         <ReviewPreview detailed/>
         <section className={panel} aria-label="Latest personal finance report">
-            <h2 className="text-xl font-bold">Latest weekly report</h2>
+            <h2 className="text-xl font-bold">Latest finance report</h2>
             {reports === null ? <p role="status" className="mt-3 text-sm">Finance reports unavailable. Refresh to retry.</p> : latest ? <Report report={latest}/> : <p className={muted + ' mt-3'}>Waiting for the first connected finance report. No financial amounts are assumed.</p>}
         </section>
         {reports && reports.length > 1 && <details className={panel} aria-label="Report history">

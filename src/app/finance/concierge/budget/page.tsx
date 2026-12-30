@@ -136,13 +136,23 @@ export default function ConciergeBudgetPage() {
                 return;
             }
 
-            // 2. No plan for this month — inherit the most recent approved plan from an
+            // 2. Show a saved, unapproved draft before inheriting an older plan.
+            const { data: drafts, error: draftError } = await supabase.from('budget_plans').select('*').eq('user_id', user.id).eq('month', month).eq('status', 'draft').order('generated_at', { ascending: false }).limit(1);
+            if (draftError) throw draftError;
+            const draft = drafts?.[0];
+            if (draft) {
+                const items = await loadItemsWithSpend(user.id, draft.id, month);
+                setBudgetPlan({ ...draft, items } as BudgetPlanWithItems);
+                return;
+            }
+            // 3. No plan for this month — inherit the most recent approved plan from an
             //    earlier month (lazy carry-forward). Regenerating this month overrides it.
             const { data: priorPlans } = await supabase
                 .from('budget_plans')
                 .select('*')
                 .eq('user_id', user.id)
                 .lt('month', month)
+                .eq('status', 'active')
                 .not('metadata->>approved_at', 'is', null)
                 .order('month', { ascending: false })
                 .limit(1);
@@ -248,9 +258,9 @@ export default function ConciergeBudgetPage() {
     );
 
     const remaining = totalBudget - totalSpent;
-    const isApproved = Boolean(budgetPlan?.metadata?.approved_at) && !carriedForwardFrom;
+    const isApproved = Boolean(budgetPlan?.metadata?.approved_at) && !carriedForwardFrom && budgetPlan?.status === 'active';
 
-    const monthLabel = new Date(month + '-01').toLocaleDateString('en-US', {
+    const monthLabel = new Date(month + '-01T12:00:00').toLocaleDateString('en-US', {
         month: 'long',
         year: 'numeric',
     });
@@ -348,7 +358,7 @@ export default function ConciergeBudgetPage() {
             <>
                 {goalFormModal}
                 <div className="max-w-4xl mx-auto px-4 py-8">
-                    <h1 className="text-2xl font-bold mb-6">Budget Plan</h1>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-6"><h1 className="text-2xl font-bold">Budget Plan</h1><label className="flex items-center gap-2 text-sm font-medium">Budget month<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label></div>
                     {error && (
                         <div className="mb-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 text-red-800 dark:text-red-200">
                             {error}
@@ -387,14 +397,15 @@ export default function ConciergeBudgetPage() {
                         <h1 className="text-2xl font-bold">Budget Plan</h1>
                         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{monthLabel}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm font-medium">Budget month<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
                         <button
                             onClick={openGoalForm}
                             className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors"
                         >
                             {carriedForwardFrom ? 'Customize this month' : 'Regenerate'}
                         </button>
-                        {!carriedForwardFrom && (
+                        {!carriedForwardFrom && budgetPlan.status !== 'draft' && (
                             <button
                                 onClick={handleApproveBudget}
                                 disabled={approving}
@@ -412,6 +423,7 @@ export default function ConciergeBudgetPage() {
                     </div>
                 )}
 
+                {budgetPlan.status === 'draft' && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Draft – not applied to your active budget. Review the figures with the Finance Agent before activating a plan.</p>}
                 {carriedForwardFrom && (
                     <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-sm text-blue-800 dark:text-blue-200">
                         Carried forward from{' '}
@@ -435,7 +447,7 @@ export default function ConciergeBudgetPage() {
                 <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-5 border border-slate-200 dark:border-slate-800">
                     <div className="flex items-end justify-between flex-wrap gap-2 mb-3">
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Available to spend</p>
+                            <p className="text-xs text-slate-500 uppercase">{budgetPlan.status === 'draft' ? 'Proposed allocation' : 'Budget allocation'}</p>
                             <p className="text-3xl font-bold">${fmt(totalBudget)}</p>
                         </div>
                         <div className="text-right">

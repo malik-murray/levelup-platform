@@ -1,0 +1,7 @@
+# Private paycheck planning
+
+The Finance Agent page includes an owner-scoped paycheck planner. Enter date-stamped available cash, remaining obligations, expected pay dates and amounts, and other cash allocations. The planner never calculates projected balances until all three inputs have been explicitly confirmed; it uses integer cents, validates dates through 92 days, and assumes outflows may precede same-day receipts. Calculation is local and does not initiate any financial action or require paid AI. Saved records are tagged `paycheck_planner_v1` in the existing owner-RLS-protected insights table and reloaded as unconfirmed drafts to avoid treating old cash assumptions as current. The daily finance agent may read only the user's latest plan and report readiness, risks and aggregate results; never assume old saved confirmations are current. 
+
+The concierge budget page now supports selecting future months and displays a saved draft when no active plan exists. Drafts are previews, not applied category budgets. The existing generation and approval flow remains unchanged; review the sticky budget replacement behavior separately before generating or activating a new plan.
+
+Run `node --experimental-strip-types --test scripts/test-paycheck-forecast.mjs` for deterministic forecast tests. Mobile/desktop and authenticated save/reload must be checked against an isolated preview before production deployment. No real financial values are included in GitHub.
