@@ -10,6 +10,7 @@ export const services = [
   {key:'google',name:'Google Workspace',purpose:'Business email and productivity',pattern:/google\s+workspace/i},
   {key:'leonardo',name:'Leonardo AI',purpose:'Creative AI subscription',pattern:/leonardo/i},
   {key:'postforme',name:'Post for Me',purpose:'Social publishing service',pattern:/post\s*for\s*me/i},
+  {key:'verbal',name:'Verbal',purpose:'Subscription / verify product',pattern:/\bverbal\b/i},
 ] as const;
 type Category={id:string; name:string|null; type:string|null};
 export type CostTransaction={id:string;account_id?:string|null; date:string;name:string|null;person:string|null;amount:number|string;category_id:string|null;is_transfer:boolean|null;transfer_group_id:string|null;pending:boolean|null;removed_at:string|null;iso_currency_code:string|null;plaid_transaction_id:string|null};
