@@ -170,6 +170,7 @@ const opportunityBase={
     ...base,job:null,
     software:{name:'Clio',url:manualUrl,detail:'Official workflow page names Clio.'},
     opportunity:{
+        discovery:{category:'official_workflow',url:manualUrl},
         signals:[
             {kind:'manual_workflow',url:manualUrl,detail:'Staff manually enter consultation information into a spreadsheet.',observed_date:''},
             {kind:'expansion',url:growthUrl,detail:'Firm announced a second office this month.',observed_date:'2026-12-15'}
@@ -182,6 +183,7 @@ const vet2=(raw=opportunityBase,b=expandedBatch())=>vetOpportunityCandidate(raw,
 test('v2 validates non-hiring signals without inventing a job and scores 10 with corroboration',()=>{
     const e=vet2().evidence;
     assert.equal(e.opportunity.version,2);
+    assert.equal(e.opportunity.discovery.category,'official_workflow');
     assert.equal(e.job.application,'');
     assert.equal(e.job.title,'manual workflow');
     assert.equal(e.score,10);
@@ -190,6 +192,7 @@ test('v2 validates non-hiring signals without inventing a job and scores 10 with
 });
 test('v2 refuses unverified signals, duplicate sources and unsupported urgency',()=>{
     const input=opportunityBase.opportunity;
+    assert.throws(()=>vet2({...opportunityBase,opportunity:{...input,discovery:{category:'directory',url:'https://unseen.example.com/list'}}}));
     const b=expandedBatch();b.opened.delete(growthUrl);
     assert.throws(()=>vet2(opportunityBase,b));
     for (const signals of [
