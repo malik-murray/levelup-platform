@@ -24,16 +24,20 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
     if(!Object.hasOwn(screens,path)) return;
     let timer=0, clearMark=()=>{};
     let entries:Entry[]=[];
-    try {
-      const saved=JSON.parse(localStorage.getItem(key)||'[]');
-      if(Array.isArray(saved)) entries=saved.filter(r=>r && typeof r.screen==='string' && Array.isArray(r.findings) && r.findings.every((f:{rule:Rule})=>f && Object.hasOwn(rules,f.rule))).slice(0,24);
+      const readSaved=()=>{
+      try {
+        const saved=JSON.parse(localStorage.getItem(key)||'[]');
+        if(Array.isArray(saved)) entries=saved.filter(r=>r && typeof r.screen==='string' && Array.isArray(r.findings) && r.findings.every((f:{rule:Rule})=>f && Object.hasOwn(rules,f.rule))).slice(0,24);
     } catch { setNotice('Storage unavailable. Results may disappear when you leave.'); }
+    };
+    readSaved();
     setHistory(entries);
     const reset=()=>{entries=[];};
     window.addEventListener("design-clear",reset);
     const scan=()=>{
       if(document.hidden || document.querySelector('[data-design-review][open]')) return;
       const {report,targets}=inspect(currentScreen(path));
+      readSaved();
       const old=entries.find(r=>id(r)===id(report));
       const changed=old && JSON.stringify(old.findings)!==JSON.stringify(report.findings);
       entries=[{...report,previous:changed?old.findings.length:old?.previous},...entries.filter(r=>id(r)!==id(report))].slice(0,24);
