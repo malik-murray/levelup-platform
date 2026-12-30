@@ -145,10 +145,14 @@ async function run() {
           await checkDeployment(ctx,cfg,expectedSha);
           await navigate(page,cfg,ROUTE);
           const arm=state=>{approvedPost=state?{...state,verified:authenticatedUserId===cfg.userId,used:false}:null;return approvedPost;};
-          development.push(...await exerciseDevelopment(page,name,arm));
+          await exerciseDevelopment(page,name,arm,{
+            origin:cfg.app,
+            stage:label=>{stage='development-flow:'+label;},
+            record:entry=>development.push(entry)
+          });
         }
         if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
-      } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:'Setup or authentication check failed; no credential or page data logged'});}
+      } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:stage.startsWith('development-flow:')?'Development flow check failed; fixed stage only':'Setup or authentication check failed; no credential or page data logged'});}
       finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
