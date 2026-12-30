@@ -4,6 +4,10 @@ const routes = Object.freeze([
   '/habit/weekly-plan', '/goals', '/trends', '/career', '/finance',
   '/fitness', '/home-search', '/markets', '/newsfeed', '/sports-betting', '/settings',
 ]);
+// Use the same screen registry as the in-app Design & UX Agent.
+const {screens} = require('../src/components/designAudit.ts');
+const designRoutes = Object.freeze(Object.keys(screens));
+const expandedRoutes = Object.freeze([...new Set([...routes,...designRoutes])]);
 function origin(value, label, local = false) {
   assert(value, label + ' is required');
   let u;
@@ -51,4 +55,5 @@ function permit(cfg, raw, method) {
   }
   return false;
 }
-module.exports = {routes, config, permit};
+module.exports = {routes, designRoutes, expandedRoutes, config, permit};
+

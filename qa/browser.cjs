@@ -1,5 +1,7 @@
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const {config, permit, routes} = require('./safety.cjs');
+const {config, permit, expandedRoutes: routes, designRoutes} = require('./safety.cjs');
+const {inspect,screens,rules} = require('../src/components/designAudit.ts');
+const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -14,6 +16,9 @@ async function run() {
   const cfg = config(process.env);
   await fs.mkdir(output,{recursive:true});
   const results = [];
+  const audits = [];
+  const expectedSha = process.env.QA_EXPECTED_SHA || null;
+  if (cfg.mode === "preview") assert(/^[a-f0-9]{40}$/.test(expectedSha || ""), "Expected preview commit required");
   const logFixture = (message) => { if (cfg.mode === 'fixture') console.log(message); };
   logFixture('Launching Chromium');
   const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {})});
@@ -67,6 +72,7 @@ async function run() {
         const page=await ctx.newPage();
         stage='login';
         logFixture(name+' login page');
+        if (cfg.mode === 'preview') await checkDeployment(ctx,cfg,expectedSha);
         await navigate(page,cfg,'/login');
         await page.getByPlaceholder('Email',{exact:true}).waitFor({timeout:20000});
         await page.getByPlaceholder('Password',{exact:true}).waitFor({timeout:20000});
@@ -114,17 +120,28 @@ async function run() {
             assert.equal(errors,0,'Uncaught browser error');
             assert(metrics.scrollWidth<=metrics.width+1,'Horizontal overflow');
             if (cfg.screenshots) await page.screenshot({path:path.join(output,name+'-'+route.slice(1).replaceAll('/','-')+'.png'),fullPage:true,timeout:15000});
+            if (designRoutes.includes(route)) {
+              const audit = await page.evaluate(({source,screen}) => {
+                // The trusted local function source is compiled outside the page and
+                // takes a static screen name; no page content is executed as code.
+                const inspectPage = new Function('return ('+source+')')();
+                const {report} = inspectPage(screen);
+                return {pages:report.pages, findings:report.findings.map(f=>f.rule)};
+              },{source:inspect.toString(),screen:screens[route]});
+              audits.push(summarizeAudit(name,route,audit));
+            }
             results.push({viewport:name,route,status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
+        if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
       } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:'Setup or authentication check failed; no credential or page data logged'});}
       finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
-  const report={mode:cfg.mode,checkedAt:new Date().toISOString(),expectedChecks:cfg.mode==='production-public'?2:34,passed:results.filter(r=>r.status==='pass').length,failed:results.filter(r=>r.status==='fail').length,results};
+  const report=makeReport(cfg.mode,expectedSha,results,audits);
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));
-  if(report.failed || report.passed!==report.expectedChecks) process.exitCode=1;
+  if(!report.complete) process.exitCode=1;
 }
 run().catch(()=>{console.error('QA failed before completion; verify configuration and browser installation.');process.exitCode=1;});

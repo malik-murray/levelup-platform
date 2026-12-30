@@ -5,7 +5,7 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
-const {routes}=require('./safety.cjs');
+const {expandedRoutes:routes,designRoutes}=require('./safety.cjs');
 const id='00000000-0000-4000-8000-000000000001';
 async function listen(handler) {
   const server=http.createServer(handler);
@@ -29,7 +29,7 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
     res.setHeader('Content-Type','text/html');
     if(req.url==='/login')return res.end('<html><body><h1>Log in</h1><form><input type="email" placeholder="Email"><input type="password" placeholder="Password"><button>Log in</button></form><script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("'+db.origin+'/auth/v1/token?grant_type=password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e.target.elements[0].value,password:e.target.elements[1].value})});if(r.ok)location.href="/dashboard"}</script></body></html>');
     if(!routes.includes(req.url)){res.statusCode=404;return res.end('Not found');}
-    res.end('<html><body><h1>Level Up synthetic authenticated page '+req.url+'</h1><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
+    res.end('<html><body><h1>Level Up synthetic authenticated page '+req.url+'</h1><button style="width:24px;height:24px"></button><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
   });
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'levelup-qa-'));
   try {
@@ -41,9 +41,9 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
     const exit=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',resolve);});
     assert.equal(exit,0,diagnostic.slice(-12000));
     const report=JSON.parse(await fs.readFile(path.join(dir,'summary.json'),'utf8'));
-    assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,34);
+    assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,2*(routes.length+1));assert.equal(report.design.auditedViews,2*designRoutes.length);assert(report.complete);assert(report.design.views.every(r=>r.flags.some(f=>f.rule==='unnamed')));
     assert.equal(logins,2);assert.equal(writes,0);
-    assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=32));
+    assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=2*routes.length));
   } finally {await fs.rm(dir,{recursive:true,force:true});app.server.closeAllConnections();db.server.closeAllConnections();app.server.close();db.server.close();}
 });
 
@@ -81,3 +81,4 @@ test('Chromium service-worker blocking reproduces the original registration/upda
     await ctx.close();
   } finally {if(browser)await browser.close();app.server.closeAllConnections();app.server.close();}
 });
+
