@@ -18,7 +18,7 @@ const fallback = { subject: 'Make room for growth without extra admin', task: 'r
 const normalize = (s: string) => s.trim().toLowerCase();
 const optOut = 'If you prefer no further emails, just reply “no thanks.”';
 
-const proof = 'I’ve spent a decade building automation systems in the federal sector for teams of hundreds supporting programs that manage billions of dollars. One intake system I built increased throughput by 53%.';
+const proof = 'I’ve personally designed and developed federal automation systems for teams of hundreds supporting programs that manage billions of dollars. As the sole developer, I built an intake system that increased throughput by 53%.';
 const offer = [
   'I recently launched Level Up Solutions and am selecting three businesses for one custom automation each as I build my commercial portfolio.',
   'No Charge and no ongoing commitment.',
@@ -44,6 +44,7 @@ export function outcomeEmailDraft(p: Prospect, destination: string, sender: stri
   const original = p.suggestions.email_body.trim();
   const subject = p.suggestions.email_subject.trim();
   const firm = p.title.replace(/[,\s]+(?:inc\.?|llc|ltd\.?)$/i, '').trim() || p.title;
+  if (p.suggestions.email_template_revision && original && subject) return {channel:'email',destination,subject,body:original};
   const hasProof = /53%/.test(original) && /hundreds/i.test(original) && /billions/i.test(original);
   if (hasProof && subject && /15[ -]minute/i.test(original) && !/20[ -]minute|\[[^\]]+\]|https?:\/\/|\bguarantee(?:d|s)?\b/i.test(original) &&
       !/^which .+\?$/i.test(subject)) {

@@ -49,7 +49,7 @@ async function researchRegion(region: string, date: string, model: string, secto
     catch { throw new ResearchProviderError('provider_output_invalid_or_incomplete'); }
 }
 
-export function toRow(candidate: VettedCandidate, rank: number): ResearchRow {
+export function toRow(candidate: VettedCandidate, rank: number, sharedTemplateApplied = false): ResearchRow {
     const e = candidate.evidence;
     // Stable firm-domain identity across days; the existing normalized-firm
     // unique key provides an additional guard against manual-report duplicates.
@@ -57,7 +57,7 @@ export function toRow(candidate: VettedCandidate, rank: number): ResearchRow {
     const reason = e.location + ' · ' + e.practice + (e.opportunity ? '. Buying signal: ' + e.opportunity.signals.map(s=>s.kind.replace(/_/g,' ')+': '+s.detail).join('; ') : '. Hiring: ' + e.job.title) + '. Observed workflow: ' +
         (e.opportunity?.workflow.detail ?? e.job.detail) + '. Hypothesis (not confirmed buying intent): ' + e.hypothesis +
         '. Team: ' + e.team.count + ' ' + e.team.count_type + ' listed. Buyer/contact: ' + e.contact.buyer + '.';
-    const sales = { ...candidate.sales, email_body: foundingEmail(candidate.sales.email_body) };
+    const sales = { ...candidate.sales, email_body: sharedTemplateApplied ? candidate.sales.email_body : foundingEmail(candidate.sales.email_body) };
     const row = parseSalesImport({ demo: false, items: [{
         id, category: 'prospects', rank, title: candidate.title, fit: e.score + '/10 · ' + (e.score >= 8 ? 'High priority' : 'Qualified'),
         outlook: e.opportunity ? 'Public opportunity signals checked by AI; buying interest unknown.' : 'Active hiring signal checked by AI; buying interest unknown.',

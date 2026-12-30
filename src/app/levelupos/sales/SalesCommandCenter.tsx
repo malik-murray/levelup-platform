@@ -3,6 +3,7 @@
 import { foundingEmail } from '@/lib/levelupos/sales-email';
 import EmailPreview from './EmailPreview';
 import EmailQueue from './EmailQueue';
+import SharedEmailTemplate,{type SharedEmailSource} from './SharedEmailTemplate';
 import FirstClientPlan from './FirstClientPlan';
 import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
 import Link from 'next/link';
@@ -95,7 +96,9 @@ function LeadReview({
   connected,
   send,
   refresh,
+  onShared,
 }: {
+  onShared:(source:SharedEmailSource)=>void;
   connected: boolean;
   send: (id: string, version: number) => Promise<void>;
   refresh: () => Promise<void>;
@@ -544,7 +547,11 @@ function LeadReview({
               onChange={(e) => draftPatch({ body: e.target.value })}
             />
           </label>
-          {channel === 'email' && <EmailPreview body={draft.body} />}
+          {channel === 'email' && <>
+            {lead.suggestions.email_template_review_required&&<p className="text-sm text-amber-700 dark:text-amber-300">Shared paragraphs need individual review before approval.</p>}
+            <EmailPreview body={draft.body} />
+            {!lead.touches.length&&<button className={outline} type="button" disabled={busy} onClick={()=>onShared({title:lead.title,body:draft.body})}>Use shared paragraphs</button>}
+          </>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               className={outline}
@@ -679,6 +686,8 @@ function LeadReview({
 
 export default function SalesCommandCenter() {
   const [view, setView] = useState<'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>('plan');
+  const [sharedSource,setSharedSource]=useState<SharedEmailSource|null>(null);
+  const openShared=(source:SharedEmailSource)=>{setSharedSource(source);requestAnimationFrame(()=>document.getElementById('shared-email-template')?.scrollIntoView({block:'start',behavior:'smooth'}));};
   const [leads, setLeads] = useState<Prospect[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -900,7 +909,7 @@ export default function SalesCommandCenter() {
       </div>
       {view === 'plan' && <FirstClientPlan leads={leads} total={total} loaded={loaded} now={now} openPipeline={() => setView('pipeline')} />}
       {view === 'pipeline' && <GmailPanel {...gmail} />}
-      <div hidden={view !== "pipeline"}><EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh}/></div>
+      <div hidden={view !== "pipeline"}><SharedEmailTemplate source={sharedSource} busy={busy} setBusy={setBusy} refresh={refresh}/><EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh} onShared={openShared}/></div>
       {view === 'playbook' && <SalesPlaybookPanel />}
       <div hidden={view !== 'stats'}>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1170,6 +1179,7 @@ export default function SalesCommandCenter() {
               connected={!!gmail.status?.connected}
               send={send}
               refresh={refresh}
+              onShared={openShared}
             />
           ) : (
             <section className={`${panel} flex min-h-40 items-center justify-center text-sm text-slate-500`}>
