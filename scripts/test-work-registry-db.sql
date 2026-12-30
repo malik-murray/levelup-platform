@@ -29,13 +29,13 @@ begin
  if has_table_privilege('authenticated','public.levelupos_work_registry','insert') or has_column_privilege('authenticated','public.levelupos_work_leases','lease_token','select') then raise exception 'unsafe table privileges'; end if;
 perform set_config('request.jwt.claim.sub',u::text,true);
  perform set_config('registry.test.key',k,true);
-end $;
+end $$;
 set local role authenticated;
-do $ begin
+do $$ begin
  if (select count(*) from public.levelupos_work_registry where work_key like 'fixture:'||current_setting('registry.test.key')||':%')<>3 then raise exception 'owner read failed'; end if;
  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
  if exists(select 1 from public.levelupos_work_registry where work_key like 'fixture:'||current_setting('registry.test.key')||':%') then raise exception 'foreign owner read'; end if;
-end $;
+end $$;
 reset role;
 select 'passed: acquisition, atomic collision, dependency, wrong token, renew, stale expiry, reconciliation, fencing, grants' as result;
 rollback;
