@@ -1,3 +1,4 @@
+import { offerHtml } from './offer-html.js';
 // Pure Gmail protocol helpers; no access to credentials or external network.
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'node:crypto';
 export const gmailScopes = ['https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/gmail.readonly'];
@@ -18,7 +19,13 @@ export function rawMail(from:string,to:string,subject:string,body:string,id:stri
  const chunks:string[]=[];let chunk='';for(const ch of subject){if(Buffer.byteLength(chunk+ch)>36){chunks.push(chunk);chunk='';}chunk+=ch;}if(chunk)chunks.push(chunk);
  const encoded=chunks.map(x=>'=?UTF-8?B?'+Buffer.from(x,'utf8').toString('base64')+'?=').join('\r\n ');
  const encodedBody=Buffer.from(body,'utf8').toString('base64').match(/.{1,76}/g)?.join('\r\n')??'';
- return Buffer.from(['From: '+from,'To: '+to,'Subject: '+encoded,'Message-ID: <'+id+'@'+from.split('@')[1]+'>','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encodedBody].join('\r\n')).toString('base64url');
+ const html=offerHtml(body);
+ const boundary='levelup-'+id;
+ const plain=['Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encodedBody];
+ const parts=html ? ['Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,...plain,
+   '--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',
+   Buffer.from(html,'utf8').toString('base64').match(/.{1,76}/g)?.join('\r\n') ?? '', '--'+boundary+'--',''] : plain;
+ return Buffer.from(['From: '+from,'To: '+to,'Subject: '+encoded,'Message-ID: <'+id+'@'+from.split('@')[1]+'>','MIME-Version: 1.0',...parts].join('\r\n')).toString('base64url');
 }
 export type GmailMessage={id:string;threadId?:string;internalDate?:string;labelIds?:string[];payload?:{headers?:{name:string;value:string}[];mimeType?:string;body?:{data?:string};parts?:GmailMessage['payload'][]}};
 export function header(m:GmailMessage,n:string){return m.payload?.headers?.find(h=>h.name.toLowerCase()===n.toLowerCase())?.value??'';}

@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { supabase } from '@auth/supabaseClient';
 import { formatDate, getWeekStart } from '@/lib/habitHelpers';
 import { neon } from '@/app/dashboard/neonTheme';
 import TrendsLayoutShell from '@/app/trends/components/TrendsLayoutShell';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 
 type CompletedPriority = {
     id: string;

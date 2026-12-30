@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { supabase } from '@auth/supabaseClient';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
@@ -36,7 +36,6 @@ import {
 } from '@/lib/habit/backlogCategories';
 import { BacklogCategoryPicker } from '@/components/habit/BacklogCategoryPicker';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 type TodoItem = {

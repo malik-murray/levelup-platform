@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import TrendsLayoutShell from '@/app/trends/components/TrendsLayoutShell';
 import GoalsPageContent from '@/app/goals/components/GoalsPageContent';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 
 export default function GoalsPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);

@@ -2,13 +2,9 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-const outfit = Outfit({
-  subsets: ['latin'],
-  weight: ['400', '600', '700', '800'],
-});
 
 /** Served unoptimized so mobile/desktop always get the same PNG (avoids stale per-width `/_next/image` caches). */
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';

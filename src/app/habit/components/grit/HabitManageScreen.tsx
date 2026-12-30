@@ -4,14 +4,13 @@ import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import type { GritHabitTemplate, TimeOfDay } from '../../lib/gritTypes';
 import { SortableHabitList } from './SortableHabitList';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { useGuestSidebar } from '@/app/guest/GuestShellContext';
 import { neon } from '@/app/dashboard/neonTheme';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 interface HabitManageScreenProps {
