@@ -26,7 +26,8 @@ test('rejects unrelated project, malformed pages, and API errors instead of inve
 function dbFixture(prior:number,threshold=0) {
  const upserts:unknown[]=[];
  const db={from:(table:string)=>{
-  const chain:any={select:()=>chain,eq:()=>chain,maybeSingle:async()=>({error:null,data:table==='levelupos_cost_settings'?{alerts:true,alert_above_usd:threshold}:{confirmed_usd:prior}}),upsert:async(value:unknown,opts:unknown)=>{upserts.push({table,value,opts});return {error:null}}};
+  type Chain={select:()=>Chain;eq:()=>Chain;maybeSingle:()=>Promise<{error:null;data:{alerts:boolean;alert_above_usd:number}|{confirmed_usd:number}}>;upsert:(value:unknown,opts:unknown)=>Promise<{error:null}>};
+  const chain:Chain={select:()=>chain,eq:()=>chain,maybeSingle:async()=>({error:null,data:table==='levelupos_cost_settings'?{alerts:true,alert_above_usd:threshold}:{confirmed_usd:prior}}),upsert:async(value:unknown,opts:unknown)=>{upserts.push({table,value,opts});return {error:null}}};
   return chain;
  }} as unknown as SupabaseClient;
  return {db,upserts};
