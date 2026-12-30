@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {allowDevelopmentPost}=require('./development-flow.cjs');
+const {allowDevelopmentPost,savedRedirect,confirmDevelopmentSave}=require('./development-flow.cjs');
 const cfg={mode:'preview',app:'https://preview.example.test'};
 const req=(url=cfg.app+'/levelupos/development',method='POST',body='action=approve&id=123')=>({url:()=>url,method:()=>method,postData:()=>body});
 const state=()=>({action:'approve',token:'123',verified:true,used:false});
@@ -16,7 +16,6 @@ test('one-use narrow mutation gate, preview only',()=>{
   assert(!allowDevelopmentPost(cfg,req(),null));
 });
 
-const {savedRedirect}=require('./development-flow.cjs');
 test('saved redirect accepts only the exact success GET on the isolated origin',()=>{
   const url=cfg.app+'/levelupos/development?result=saved';
   assert.equal(savedRedirect(cfg.app,{location:'/levelupos/development?result=saved'}),url);
@@ -29,7 +28,6 @@ test('saved redirect accepts only the exact success GET on the isolated origin',
 });
 
 test('approval diagnostic phases expose only allowlisted server result codes',async()=>{
-  const {confirmDevelopmentSave}=require('./development-flow.cjs');
   for(const [location,phase] of [
     ['/levelupos/development?result=stale','server-result-stale'],
     ['/levelupos/development?result=private-data','success-redirect'],
