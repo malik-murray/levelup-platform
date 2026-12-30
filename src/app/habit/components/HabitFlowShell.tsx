@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { outfit } from '@/lib/outfit';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
@@ -37,6 +38,21 @@ export function HabitFlowLoading() {
         <p className="text-sm text-slate-400">Loading…</p>
       </div>
     </div>
+  );
+}
+
+export function HabitDraftMissing() {
+  return (
+    <HabitFlowShell title="Habit setup">
+      <section className="mx-auto max-w-md rounded-2xl border border-slate-700 bg-slate-950/90 p-6 text-center text-slate-100">
+        <h2 className="text-lg font-semibold">No habit draft yet</h2>
+        <p className="mt-2 text-sm text-slate-300">Start a habit or open an existing one before choosing its settings.</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <Link href="/habit/new" className={neon.buttonPrimary + ' min-h-11'}>Create habit</Link>
+          <Link href="/habit" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-4 text-sm font-semibold hover:bg-slate-800">View habits</Link>
+        </div>
+      </section>
+    </HabitFlowShell>
   );
 }
 
