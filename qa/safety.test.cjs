@@ -1,0 +1,12 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {routes,config,permit} = require('./safety.cjs');
+const env = {QA_MODE:'preview', QA_PREVIEW_ORIGIN:'https://preview.example.test', QA_PRODUCTION_ORIGIN:'https://prod.example.test', QA_PREVIEW_SUPABASE_ORIGIN:'https://preview-db.example.test', QA_PRODUCTION_SUPABASE_ORIGIN:'https://prod-db.example.test', QA_TEST_EMAIL:'qa@example.test', QA_TEST_PASSWORD:'not-a-real-password', QA_TEST_USER_ID:'00000000-0000-4000-8000-000000000001', QA_SYNTHETIC_DATA:'true'};
+test('all 16 sidebar destinations are unique',()=>assert.equal(new Set(routes).size,16));
+test('preview cannot equal production',()=>assert.throws(()=>config({...env,QA_PREVIEW_ORIGIN:env.QA_PRODUCTION_ORIGIN})));
+test('preview cannot share production database',()=>assert.throws(()=>config({...env,QA_PREVIEW_SUPABASE_ORIGIN:env.QA_PRODUCTION_SUPABASE_ORIGIN})));
+test('requires synthetic account and expected ID',()=>{assert.throws(()=>config({...env,QA_SYNTHETIC_DATA:'false'}));assert.throws(()=>config({...env,QA_TEST_USER_ID:''}));});
+test('requires clean https origins',()=>{for(const value of ['http://preview.example.test','https://preview.example.test/?secret=x','https://u:p@preview.example.test','https://preview.example.test/path'])assert.throws(()=>config({...env,QA_PREVIEW_ORIGIN:value}));});
+test('blocks cross-origin and production DB requests',()=>{const c=config(env);assert(!permit(c,'https://prod-db.example.test/rest/v1/notes','GET'));assert(!permit(c,'https://evil.example.test','GET'));});
+test('allows preview reads and auth, blocks writes and integrations',()=>{const c=config(env);assert(permit(c,c.app+'/dashboard','GET'));assert(permit(c,c.db+'/rest/v1/notes','GET'));assert(permit(c,c.db+'/auth/v1/token?grant_type=password','POST'));for(const method of ['POST','PUT','PATCH','DELETE']){assert(!permit(c,c.app+'/api/levelupos/gmail',method));assert(!permit(c,c.db+'/rest/v1/notes',method));}assert(!permit(c,c.app+'/api/plaid/sync-all','GET'));assert(!permit(c,c.db+'/rest/v1/rpc/mutate','GET'));});
+test('production is anonymous and cannot use preview credentials or screenshots',()=>{assert.throws(()=>config({...env,QA_MODE:'production-public'}));const c=config({QA_MODE:'production-public',QA_PRODUCTION_ORIGIN:env.QA_PRODUCTION_ORIGIN});assert(permit(c,c.app+'/login','GET'));assert(!permit(c,c.app+'/api/levelupos/jobs','GET'));assert(!permit(c,c.app+'/login','POST'));assert(!permit(c,env.QA_PREVIEW_SUPABASE_ORIGIN+'/auth/v1/token','POST'));});

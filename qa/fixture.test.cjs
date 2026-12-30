@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const http=require('node:http');
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const {routes}=require('./safety.cjs');
+const id='00000000-0000-4000-8000-000000000001';
+async function listen(handler) {
+  const server=http.createServer(handler);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  return {server,origin:'http://127.0.0.1:'+server.address().port};
+}
+test('real browser fixture covers every route and prevents outgoing mutations', {timeout:150000}, async()=>{
+  let writes=0, logins=0;
+  const db=await listen((req,res)=>{
+    res.setHeader('Access-Control-Allow-Origin','*');
+    res.setHeader('Access-Control-Allow-Headers','content-type');
+    if(req.method==='OPTIONS')return res.end();
+    if(req.url==='/auth/v1/token?grant_type=password' && req.method==='POST'){
+      logins++;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({user:{id}}));
+    }
+    if(req.method!=='GET')writes++;res.end('{}');
+  });
+  const app=await listen((req,res)=>{
+    if(req.method!=='GET'){writes++;res.end('unexpected mutation');return;}
+    res.setHeader('Content-Type','text/html');
+    if(req.url==='/login')return res.end('<html><body><h1>Log in</h1><form><input type="email" placeholder="Email"><input type="password" placeholder="Password"><button>Log in</button></form><script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("'+db.origin+'/auth/v1/token?grant_type=password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e.target.elements[0].value,password:e.target.elements[1].value})});if(r.ok)location.href="/dashboard"}</script></body></html>');
+    if(!routes.includes(req.url)){res.statusCode=404;return res.end('Not found');}
+    res.end('<html><body><h1>Level Up synthetic authenticated page '+req.url+'</h1><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
+  });
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'levelup-qa-'));
+  try {
+    const env={...process.env,CI:'false',QA_MODE:'fixture',QA_PREVIEW_ORIGIN:app.origin,QA_PRODUCTION_ORIGIN:'https://prod.example.test',QA_PREVIEW_SUPABASE_ORIGIN:db.origin,QA_PRODUCTION_SUPABASE_ORIGIN:'https://prod-db.example.test',QA_TEST_EMAIL:'qa@example.test',QA_TEST_PASSWORD:'synthetic-password',QA_TEST_USER_ID:id,QA_SYNTHETIC_DATA:'true',QA_VERCEL_SECRET:'',QA_SCREENSHOTS:'false',QA_OUTPUT:dir};
+    const child=spawn(process.execPath,[path.join(__dirname,'browser.cjs')],{env,stdio:'ignore'});
+    const exit=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',resolve);});
+    const report=JSON.parse(await fs.readFile(path.join(dir,'summary.json'),'utf8'));
+    assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,34);
+    assert.equal(logins,2);assert.equal(writes,0);
+    assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=32));
+  } finally {await fs.rm(dir,{recursive:true,force:true});app.server.close();db.server.close();}
+});
