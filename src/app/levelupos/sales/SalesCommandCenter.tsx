@@ -271,6 +271,7 @@ function LeadReview({
             </div>
             {lead.research_evidence.opportunity && (
               <div className="space-y-2">
+                <a href={lead.research_evidence.opportunity.discovery.url} target="_blank" rel="noreferrer" className="underline">Discovered via {lead.research_evidence.opportunity.discovery.category.replace(/_/g,' ')} ↗</a>
                 {lead.research_evidence.opportunity.signals.map(signal=>(
                   <div key={signal.kind}>
                     <a href={signal.url} target="_blank" rel="noreferrer" className="font-medium underline decoration-amber-500">{signal.kind.replace(/_/g,' ')} ↗</a>
