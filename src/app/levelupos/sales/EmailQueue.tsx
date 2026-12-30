@@ -226,7 +226,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           </summary>
             <div className="space-y-2">
               <EmailPreview body={draft.body} fallback />
-              {!p.approved_at&&p.suggestions?.email_review&&<div className="text-xs space-y-1"><p>{p.suggestions.email_review.semantic?.rationale}</p>{p.suggestions.email_review.checks?.map(c=><p key={c.code}>{c.message}</p>)}</div>
+              {!p.approved_at&&p.suggestions?.email_review&&<div className="text-xs space-y-1"><p>{p.suggestions.email_review.semantic?.rationale}</p>{p.suggestions.email_review.checks?.map(c=><p key={c.code}>{c.message}</p>)}</div>}
               {!p.approved_at&&<details className="rounded-lg border border-slate-500/30 p-2">
                 <summary className="min-h-11 cursor-pointer py-2 font-semibold">Edit draft</summary>
               {p.research_evidence?.alternatives?.email?.destination === draft.destination &&

@@ -36,7 +36,7 @@ test('wrong recipient, deceptive subject and placeholders are blockers', () => {
 });
 test('score and review must bind exact current draft and cannot survive edits', () => {
     const pending = requestEmailReview(prospect, draft, draft.destination, true, now);
-    const reviewed = {...pending, status: 'reviewed' as const, semantic: {reviewedAt: now, score: 94, rationale: 'Verified source and reviewed copy.', draft,rubric}};
+    const reviewed = {...pending, status: 'reviewed' as const, semantic: {reviewedAt: now, score: 95, rationale: 'Verified source and reviewed copy.', draft,rubric}};
     expect(reviewerPassed(reviewed, draft)).toBe(true);
     expect(reviewerPassed(reviewed, {...draft, subject: 'New subject'})).toBe(false);
     expect(sameEmail(draft, {...draft, destination: 'another@example.test'})).toBe(false);
