@@ -1,6 +1,7 @@
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const {config, permit, expandedRoutes: routes, designRoutes} = require('./safety.cjs');
+const {config, permit, expandedRoutes: legacyRoutes, designRoutes: legacyDesignRoutes} = require('./safety.cjs');
 const {inspect,screens,rules} = require('../src/components/designAudit.ts');
+const {fullRoutes,fullScreens}=require('./route-inventory.cjs');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
 const assert = require('node:assert/strict');
@@ -15,11 +16,14 @@ async function navigate(page, cfg, route) {
 }
 async function run() {
   const cfg = config(process.env);
+  const fullUx=process.env.QA_FULL_UX==='true';
+  assert(!fullUx||['preview','fixture'].includes(cfg.mode),'Full UX scan is isolated only');
+  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullRoutes:legacyDesignRoutes,screenNames=fullUx?fullScreens:screens;
   await fs.mkdir(output,{recursive:true});
   const results = [];
   const audits = [];
   const devFlow = process.env.QA_CHECK_DEVELOPMENT === 'true';
-  assert(!devFlow || cfg.mode === 'preview', 'Development flow is preview only');
+  assert(!devFlow || (cfg.mode === 'preview'&&!fullUx), 'Development flow is preview only');
   const development = [];
   const expectedSha = process.env.QA_EXPECTED_SHA || null;
   if (cfg.mode === "preview") assert(/^[a-f0-9]{40}$/.test(expectedSha || ""), "Expected preview commit required");
@@ -133,8 +137,8 @@ async function run() {
                 const inspectPage = new Function('return ('+source+')')();
                 const {report} = inspectPage(screen);
                 return {pages:report.pages, findings:report.findings.map(f=>f.rule)};
-              },{source:inspect.toString(),screen:screens[route]});
-              audits.push(summarizeAudit(name,route,audit));
+              },{source:inspect.toString(),screen:screenNames[route]});
+              audits.push(summarizeAudit(name,route,audit,fullUx));
             }
             results.push({viewport:name,route,status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
@@ -156,7 +160,7 @@ async function run() {
       finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
-  const report=makeReport(cfg.mode,expectedSha,results,audits);
+  const report=makeReport(cfg.mode,expectedSha,results,audits,fullUx);
   if(devFlow){report.development={expectedChecks:12,passed:development.length,results:development};report.complete=report.complete&&development.length===12;}
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));
