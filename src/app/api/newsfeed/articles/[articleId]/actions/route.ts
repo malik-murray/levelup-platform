@@ -59,7 +59,7 @@ export async function POST(
             .single();
 
         // Prepare update data
-        const updateData: any = {
+        const updateData: {user_id: string; article_id: string; updated_at: string; is_saved?: boolean; is_archived?: boolean; preferred_summary_length?: number} = {
             user_id: user.id,
             article_id: articleId,
             updated_at: new Date().toISOString(),

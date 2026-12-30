@@ -1,3 +1,6 @@
+import { costOwner, assertPaidAllowed, recordNewsUsage } from '@/lib/levelupos/cost-server';
+import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { ChatOpenAI } from '@langchain/openai';
@@ -325,8 +328,12 @@ async function analyzeWithRetry(
         model: 'gpt-4o-mini',
         temperature: 0.1,
         timeout: 30000,
+        maxRetries: 0,
     });
-    const structuredModel = model.withStructuredOutput(analysisSchema);
+    const owner = costOwner();
+    if (!owner) throw new Error('News cost owner not configured');
+    await assertPaidAllowed(getServiceRoleSupabase(),owner);
+    const structuredModel = model.withStructuredOutput(analysisSchema, {includeRaw:true});
     const readerProfile = formatUserContextForPrompt(userFeedContext);
     const prompt = `
 You are a high-signal news analyst. Return only JSON matching schema.
@@ -348,7 +355,14 @@ Use short, actionable "why_it_matters" and "user_action" tailored to the reader 
     let lastError: string | null = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
         try {
-            const analysis = await structuredModel.invoke(prompt);
+            const attemptId = randomUUID();
+            const result = await structuredModel.invoke(prompt).catch(async(error)=>{
+                await recordNewsUsage(owner,attemptId,{});
+                throw error;
+            });
+            await recordNewsUsage(owner,result.raw.id || attemptId,result.raw);
+            const analysis = result.parsed;
+            if (!analysis) throw new Error('News output not parsed');
             if (analysis.confidence < 0.5) {
                 throw new Error(`Analysis confidence too low (${analysis.confidence})`);
             }
@@ -429,7 +443,7 @@ async function analyzeNode(state: NewsfeedGraphStateType) {
             let analysisResult:
                 | ReturnType<typeof heuristicAnalysis>
                 | (z.infer<typeof analysisSchema> & { finalScore: number });
-            if (!process.env.OPENAI_API_KEY) {
+            if (!process.env.OPENAI_API_KEY || !costOwner()) {
                 analysisResult = heuristicAnalysis(article, sourceConfig, userFeedContext);
             } else {
                 try {

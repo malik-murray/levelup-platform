@@ -30,7 +30,13 @@ export function validDevice(sub: WebPushSubscriptionJson) {
   }
 }
 export async function notifyDevice(sub: WebPushSubscriptionJson, scope?: string) {
-  if (!validDevice(sub) || (scope && !validScope(scope))) return { ok: false as const, statusCode: 410 };
+  if (!validDevice(sub) || (scope && scope !== 'cost' && !validScope(scope))) return { ok: false as const, statusCode: 410 };
+  if (scope === 'cost') {
+    return sendWebPushNotification(sub, {
+      title:'LevelUp · Cost & Usage', body:'New cost report or API spending alert. Open to review.',
+      data:{kind:'agent',scope:'cost',url:'/levelupos/performance?days=1'},
+    });
+  }
   return sendWebPushNotification(sub, {
     title: 'LevelUp · Agent inbox',
     body: scope ? 'You have a new agent update.' : 'Test received. Agent notifications are on.',

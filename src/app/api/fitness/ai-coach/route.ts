@@ -1,3 +1,5 @@
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
@@ -28,6 +30,8 @@ type CoachingRequest = {
 };
 
 export async function POST(request: NextRequest) {
+    const auth = await getAuthenticatedUser(request);
+    if (!auth) return NextResponse.json({error:'Unauthorized'}, {status:401});
     try {
         if (process.env.FITNESS_AI_TRAINER_ENABLED === 'false') {
             return NextResponse.json({
@@ -46,7 +50,7 @@ Rules:
 - Mention the exercise if provided.
 - Tone should match coachingTone and motivationStyle.`;
         const completion = await withTimeout(
-            openai.chat.completions.create({
+            meteredChat(auth.user.id, 'fitness', openai, {
                 model: 'gpt-4o-mini',
                 temperature: 0.5,
                 max_tokens: 300,

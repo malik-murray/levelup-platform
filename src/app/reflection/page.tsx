@@ -18,7 +18,7 @@ type Reflection = {
 };
 
 export default function ReflectionPage() {
-    const [reflections, setReflections] = useState<Reflection[]>([
+    const [reflections, setReflections] = useState<Reflection[]>(() => [
         {
             id: '1',
             rawText: 'Today I realized that consistency is more important than perfection. I missed my workout but still did 10 minutes of stretching. Small wins matter.',

@@ -88,7 +88,7 @@ export interface LayerOutput {
     score: number; // 0-10 contribution to buy/sell signal
     flags: string[]; // e.g., ["overbought", "near_support", "bullish_macd"]
     notes: string; // Plain-English description
-    metadata?: Record<string, any>; // Additional structured data
+    metadata?: Record<string, unknown>; // Additional structured data
 }
 
 /**

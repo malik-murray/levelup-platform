@@ -83,7 +83,7 @@ export async function createWorkoutPlanFromGeneratedPlan(
         muscle_slugs: muscleSlugs,
         difficulty: difficulty ?? null,
         is_template: isTemplate,
-    } as any;
+    };
 
     const { data: planData, error: planError } = await client
         .from('fitness_workout_plans')

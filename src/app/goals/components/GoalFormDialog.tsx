@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { GoalFormSavePayload, GoalFormValues, MilestoneDraft } from '@/lib/goals/types';
 import { GOAL_CATEGORIES } from '@/lib/goals/types';
 import { goalCategoryLabel } from '@/lib/goals/categories';
@@ -37,8 +37,11 @@ function newMilestoneDraft(): MilestoneDraft {
   };
 }
 
-export default function GoalFormDialog({
-  open,
+export default function GoalFormDialog(props: Props) {
+  return props.open ? <GoalFormContent key={props.editingGoalId ?? "new"} {...props} /> : null;
+}
+
+function GoalFormContent({
   title,
   initial,
   initialMilestones,
@@ -49,21 +52,9 @@ export default function GoalFormDialog({
   onClose,
   onSave,
 }: Props) {
-  const [milestones, setMilestones] = useState<MilestoneDraft[]>([]);
+  const [milestones, setMilestones] = useState<MilestoneDraft[]>(() => initialMilestones.map(m => ({...m})));
   const [removedMilestoneIds, setRemovedMilestoneIds] = useState<string[]>([]);
-  const [linkedHabitIds, setLinkedHabitIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (open) {
-      setMilestones(
-        initialMilestones.length > 0 ? initialMilestones.map((m) => ({ ...m })) : []
-      );
-      setRemovedMilestoneIds([]);
-      setLinkedHabitIds([...initialLinkedHabitIds]);
-    }
-  }, [open, initialMilestones, initialLinkedHabitIds]);
-
-  if (!open) return null;
+  const [linkedHabitIds, setLinkedHabitIds] = useState<string[]>(() => [...initialLinkedHabitIds]);
 
   const updateMilestone = (clientId: string, patch: Partial<MilestoneDraft>) => {
     setMilestones((prev) => prev.map((m) => (m.clientId === clientId ? { ...m, ...patch } : m)));

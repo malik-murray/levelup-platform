@@ -1,3 +1,4 @@
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
@@ -209,7 +210,7 @@ Respond with a JSON object in this exact format:
     "resolutions": "A detailed, actionable list of personalized resolutions and tips (3-5 paragraphs). Make it specific to their patterns and challenges identified in the analysis."
 }`;
 
-        const response = await openai.chat.completions.create({
+        const response = await meteredChat(user.id, 'emotions', openai, {
             model: 'gpt-4o',
             messages: [
                 {

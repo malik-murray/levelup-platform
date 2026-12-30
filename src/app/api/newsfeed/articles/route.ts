@@ -262,7 +262,7 @@ export async function GET(request: NextRequest) {
             }
 
             const articleIds = filteredArticles.map((article) => article.id);
-            const userActionsMap: Record<string, any> = {};
+            const userActionsMap: Record<string, {is_saved?: boolean; is_archived?: boolean; preferred_summary_length?: number}> = {};
 
             if (articleIds.length > 0) {
                 const { data: actions } = await supabase

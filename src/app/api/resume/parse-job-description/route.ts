@@ -1,3 +1,5 @@
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
@@ -11,6 +13,8 @@ function getOpenAIClient(): OpenAI {
 }
 
 export async function POST(request: NextRequest) {
+    const auth = await getAuthenticatedUser(request);
+    if (!auth) return NextResponse.json({error:'Unauthorized'}, {status:401});
   try {
     const { jobDescription } = await request.json();
 
@@ -50,7 +54,7 @@ Include ALL sections you find, such as:
 The "detectedHeaders" array should list just the header names in the order they appear.`;
 
     const openai = getOpenAIClient();
-    const completion = await openai.chat.completions.create({
+    const completion = await meteredChat(auth.user.id, 'career', openai, {
       model: 'gpt-4o',
       messages: [
         {

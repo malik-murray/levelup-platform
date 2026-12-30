@@ -19,8 +19,11 @@ export function RepeatScreen({ returnTo }: { returnTo: string }) {
   const [draft, setDraft] = useState<import('../../lib/gritTypes').GritHabitFormDraft | null>(null);
 
   useEffect(() => {
-    const d = getStoredDraft();
-    setDraft(d || null);
+    const frame = window.requestAnimationFrame(() => {
+      const d = getStoredDraft();
+      setDraft(d || null);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const select = (time_of_day: TimeOfDay | null) => {

@@ -131,7 +131,7 @@ export class BinanceCryptoProvider extends BaseMarketDataProvider {
             
             // Binance klines format: [openTime, open, high, low, close, volume, ...]
             // We need to convert to OHLCV format
-            const candles: OHLCV[] = data.map((kline: any[]) => ({
+            const candles: OHLCV[] = data.map((kline: [number, string, string, string, string, string, ...unknown[]]) => ({
                 timestamp: kline[0], // Open time in milliseconds
                 open: parseFloat(kline[1]),
                 high: parseFloat(kline[2]),

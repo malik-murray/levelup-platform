@@ -17,7 +17,7 @@ type EmotionEntry = {
 };
 
 export default function EmotionsPage() {
-    const [entries, setEntries] = useState<EmotionEntry[]>([
+    const [entries, setEntries] = useState<EmotionEntry[]>(() => [
         {
             id: '1',
             emotion: 'Anxious',

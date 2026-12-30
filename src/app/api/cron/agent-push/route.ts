@@ -1,3 +1,5 @@
+import { runCostMonitor } from '@/lib/levelupos/cost-server';
+import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
 import { type NextRequest, NextResponse } from 'next/server';
 import { authorizeCronRequest, isCronConfigured } from '@/lib/cron/authorizeCronRequest';
 import { pushAdmin, notifyDevice } from '@/lib/push/agentPush';
@@ -6,8 +8,13 @@ export const maxDuration = 120;
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   if (!isCronConfigured() || !authorizeCronRequest(request)) return new NextResponse(null, { status: 401 });
+  let costMonitoring = false;
+  try {
+    const result = await runCostMonitor(getServiceRoleSupabase());
+    costMonitoring = !result.syncFailed;
+  } catch { console.warn('Cost monitor unavailable'); }
   const db = pushAdmin();
-  if (!db) return new NextResponse(null, { status: 503 });
+  if (!db) return NextResponse.json({costMonitoring, pushConfigured:false}, { status: costMonitoring ? 200 : 503 });
   const { data, error } = await db.rpc('claim_agent_push');
   if (error) return new NextResponse(null, { status: 500 });
   let accepted = 0;
@@ -38,5 +45,5 @@ export async function GET(request: NextRequest) {
         ),
     );
   }
-  return NextResponse.json({ claimed: data.length, accepted });
+  return NextResponse.json({ claimed: data.length, accepted, costMonitoring });
 }

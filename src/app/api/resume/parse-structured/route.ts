@@ -1,3 +1,5 @@
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
@@ -14,6 +16,8 @@ function getOpenAIClient(): OpenAI {
  * Parse resume text into structured data using OpenAI
  */
 export async function POST(request: NextRequest) {
+    const auth = await getAuthenticatedUser(request);
+    if (!auth) return NextResponse.json({error:'Unauthorized'}, {status:401});
   try {
     const body = await request.json();
     const { resumeText } = body;
@@ -107,7 +111,7 @@ IMPORTANT:
 - Extract all skills, even if they're in different sections
 - Be thorough in extracting experience bullets and achievements`;
 
-    const response = await openai.chat.completions.create({
+    const response = await meteredChat(auth.user.id, 'career', openai, {
       model: 'gpt-4o',
       messages: [
         {

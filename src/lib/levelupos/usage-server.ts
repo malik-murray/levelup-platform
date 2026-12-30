@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AgentScope } from './agent-context';
-type Agent = AgentScope | 'chief' | 'workout';
+export type Agent = AgentScope | 'chief' | 'workout' | 'manager' | 'fitness' | 'news' | 'emotions';
 function count(v: unknown) {
   return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null;
 }
@@ -33,6 +33,10 @@ export function measure(model: string, body: unknown) {
     /^gpt-4o-mini(-2024-07-18)?$/.test(actual) &&
     ['default', 'standard'].includes(data?.service_tier ?? 'default');
   // Standard text rates per million. https://developers.openai.com/api/docs/models/gpt-6-luna
+  // Standard GPT-4o snapshots; leave legacy/unknown variants unpriced.
+  const four =
+    /^gpt-4o(-2024-(08-06|11-20))?$/.test(actual) &&
+    ['default', 'standard'].includes(data?.service_tier ?? 'default');
   const luna =
     /^gpt-6-luna(-\d{4}-\d\d-\d\d)?$/.test(actual) &&
     ['default', 'standard'].includes(data?.service_tier ?? 'default');
@@ -43,6 +47,8 @@ export function measure(model: string, body: unknown) {
         1e6
       : known && mini && calls === 0 && cached <= input && !writes
         ? ((input - cached) * 0.15 + cached * 0.075 + output * 0.6) / 1e6
+        : known && four && calls === 0 && cached <= input && !writes
+        ? ((input - cached) * 2.5 + cached * 1.25 + output * 10) / 1e6
         : known && priced && calls !== null && cached + writes <= input
           ? (((input - cached - writes) * 2 + cached * 0.1 + writes * 2.5) * (input > 272000 ? 2 : 1) +
               output * (input > 272000 ? 15 : 10)) /
@@ -94,7 +100,7 @@ export function workoutEvents(user_id: string, raw: unknown) {
     return [
       {
         user_id,
-        agent: 'workout',
+        agent: e.event_key.startsWith('manager:') ? 'manager' : 'workout',
         day,
         event_key: e.event_key,
         ...measure(e.model, {

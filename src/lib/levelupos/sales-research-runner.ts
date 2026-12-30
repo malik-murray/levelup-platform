@@ -1,3 +1,4 @@
+import { assertPaidAllowed } from './cost-server';
 import { foundingEmail } from './sales-email';
 import { recordResponse } from './usage-server';
 import 'server-only';
@@ -40,9 +41,9 @@ async function researchRegion(region: string, date: string, model: string, secto
             text: { format: { type: 'json_schema', name: 'business_research', strict: true, schema: candidateSchema } },
             input: researchPrompt(region, date, sector),
         }),
-    });
-    if (!response.ok) throw new ResearchProviderError('provider_http_' + response.status);
-    const body:unknown=await response.json();
+    }).catch(async(error)=>{ await meter(null); throw error; });
+    if (!response.ok) { await meter(null); throw new ResearchProviderError('provider_http_' + response.status); }
+    const body:unknown=await response.json().catch(async(error)=>{await meter(null);throw error;});
     await meter(body).catch(()=>console.warn('[sales-research] usage unavailable'));
     try { return readResearchResponse(body); }
     catch { throw new ResearchProviderError('provider_output_invalid_or_incomplete'); }
@@ -84,6 +85,7 @@ export async function runDailyResearch(mode: Mode, now = new Date()): Promise<Re
     const db = getServiceRoleSupabase();
     // Fail before any paid search if the DB schema/owner is missing. Unique
     // claim prevents duplicated cost from a repeated cron call or refresh.
+    await assertPaidAllowed(db, config.owner);
     const claim = await db.rpc('levelupos_sales_research_claim', {
         p_user_id: config.owner, p_date: day, p_mode: mode, p_target: target, p_batches: regions.length,
     });

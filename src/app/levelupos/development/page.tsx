@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { DEV_SETTINGS, DEV_TASKS, OWNER_FIELDS, TASK_FIELDS, LABELS, isWorkerStale, qaEvidence, type DevelopmentTask } from '@/lib/levelupos/development-agent';
 import { developmentAction } from './actions';
+import { DevelopmentSubmit } from './DevelopmentSubmit';
 export const dynamic='force-dynamic';
 export const metadata={title:'LevelUpOS | Development'};
 const button='rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-300';
@@ -39,14 +40,12 @@ function TaskCard({task}:{task:DevelopmentTask}){
     {task.question&&<p className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">{task.question}</p>}
     {task.user_response&&<p className="mt-2 break-words text-sm"><strong>Your answer:</strong> {task.user_response}</p>}
     {task.status==='review'&&<p className="mt-3 text-xs">Approving permits merging and deploying this tested PR revision only. Extra production migrations or destructive actions still require specific approval.</p>}
-    {['proposed','review','requested','approved','needs_input','blocked'].includes(task.status)&&<form action={developmentAction} className="mt-4 flex flex-wrap gap-2">
-      <TaskFields task={task}/>
-      {task.status==='needs_input'&&<label className="w-full text-sm font-medium">Your answer<textarea name="response" required maxLength={4000} rows={2} className="mt-1 w-full rounded-lg border border-slate-400/50 bg-transparent p-2"/></label>}
-      {task.status==='proposed'&&<button className={button} name="action" value="approve">Approve build</button>}
-      {task.status==='review'&&task.tests_passed&&qaEvidence(task)&&<button className={button} name="action" value="merge">Approve merge &amp; deploy</button>}
-      {task.status==='needs_input'&&<button className={button} name="action" value="reply">Send answer</button>}
-      <button formNoValidate className={secondary} name="action" value="decline">Decline</button>
-    </form>}
+    {['proposed','review','requested','approved','needs_input','blocked'].includes(task.status)&&<div className="mt-4 flex flex-wrap gap-2">
+      {task.status==='proposed'&&<form action={developmentAction}><TaskFields task={task}/><input type="hidden" name="action" value="approve"/><DevelopmentSubmit className={button}>Approve build</DevelopmentSubmit></form>}
+      {task.status==='review'&&task.tests_passed&&qaEvidence(task)&&<form action={developmentAction}><TaskFields task={task}/><input type="hidden" name="action" value="merge"/><DevelopmentSubmit className={button}>Approve merge &amp; deploy</DevelopmentSubmit></form>}
+      {task.status==='needs_input'&&<form action={developmentAction} className="w-full space-y-2"><TaskFields task={task}/><input type="hidden" name="action" value="reply"/><label className="block text-sm font-medium">Your answer<textarea name="response" required maxLength={4000} rows={2} className="mt-1 w-full rounded-lg border border-slate-400/50 bg-transparent p-2"/></label><DevelopmentSubmit className={button}>Send answer</DevelopmentSubmit></form>}
+      <form action={developmentAction}><TaskFields task={task}/><input type="hidden" name="action" value="decline"/><DevelopmentSubmit className={secondary}>Decline</DevelopmentSubmit></form>
+    </div>}
     <p className="mt-4 text-xs text-slate-500">Updated {timestamp(task.updated_at)} ET</p>
   </article>;
 }
@@ -70,7 +69,7 @@ export default async function DevelopmentPage({searchParams}:{searchParams:Promi
       <div><p className="text-lg font-semibold">{!settings.enabled?'Paused':isWorkerStale(settings.last_checked_at)?'Enabled · awaiting check-in':'Monitoring hourly'}</p>
         <p className="mt-1 text-sm text-slate-500">Last check: {timestamp(settings.last_checked_at)}{settings.last_checked_at?' ET':''}</p>
         {settings.last_summary&&<p className="mt-2 break-words text-sm">{settings.last_summary}</p>}
-      </div><form action={developmentAction}><input type="hidden" name="settings_version" value={settings.updated_at}/><button name="action" value={settings.enabled?'pause':'enable'} className={settings.enabled?secondary:button}>{settings.enabled?'Pause worker':'Enable 24/7 checks'}</button></form>
+      </div><form action={developmentAction}><input type="hidden" name="settings_version" value={settings.updated_at}/><input type="hidden" name="action" value={settings.enabled?'pause':'enable'}/><DevelopmentSubmit className={settings.enabled?secondary:button}>{settings.enabled?'Pause worker':'Enable 24/7 checks'}</DevelopmentSubmit></form>
       <p className="w-full text-xs text-slate-500">Pausing prevents new work on the next worker check; an in-flight operation may need to stop at its next checkpoint. ChatGPT sends material updates.</p>
     </section>
     {taskError?<p role="alert">Queue unavailable. Refresh to retry.</p>:<>
@@ -80,11 +79,12 @@ export default async function DevelopmentPage({searchParams}:{searchParams:Promi
         <input type="hidden" name="action" value="request"/><input type="hidden" name="request_id" value={randomUUID()}/>
         <label className="block text-sm font-medium">Title<input name="title" required maxLength={180} className="mt-1 w-full rounded-lg border border-slate-400/50 bg-transparent p-2"/></label>
         <label className="block text-sm font-medium">What should change?<textarea name="description" required maxLength={6000} rows={3} className="mt-1 w-full rounded-lg border border-slate-400/50 bg-transparent p-2"/></label>
-        <button className={button}>Submit for inspection</button>
+        <DevelopmentSubmit className={button}>Submit for inspection</DevelopmentSubmit>
       </form></details>
       <section className="space-y-3"><h2 className="text-xl font-semibold">Work queue</h2>{active.length?active.map(t=><TaskCard key={t.id} task={t}/>):<p className="text-sm text-slate-500">No active work.</p>}</section>
       <details className="space-y-3"><summary className="cursor-pointer text-lg font-semibold">History ({history.length})</summary>{history.map(t=><TaskCard key={t.id} task={t}/>)}</details>
     </>}
   </main>;
 }
+
 
