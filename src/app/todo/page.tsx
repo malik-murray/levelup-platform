@@ -858,7 +858,7 @@ export default function TodoPage() {
                 Task Backlog
               </h1>
               <p className="mt-2 text-center text-sm text-slate-300">
-                Create tasks here, put each one in a quadrant, then assign it to a day. The dashboard shows that day's tasks in the same quadrants.
+                Create tasks here, put each one in a quadrant, then assign it to a day. The dashboard shows that day&apos;s tasks in the same quadrants.
               </p>
               <div className="mt-4 flex items-center justify-center gap-2">
                 <button

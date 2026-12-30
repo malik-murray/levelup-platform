@@ -32,7 +32,7 @@ function getOpenAIClient(): OpenAI {
 export async function POST(request: NextRequest) {
   try {
     // Parse request body
-    let requestBody: any;
+    let requestBody: GenerationRequest;
     try {
       requestBody = await request.json();
     } catch (jsonError) {
@@ -243,6 +243,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'An unexpected error occurred' }, { status: 500 });
   }
 }
+
 
 
 

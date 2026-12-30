@@ -20,14 +20,14 @@ export function IconPickerScreen({ returnTo }: { returnTo: string }) {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
       const storedDraft = getStoredDraft();
       setDraft(storedDraft || null);
       if (storedDraft?.icon && isKnownEmoji(storedDraft.icon)) {
         setCategory(findCategoryForEmoji(storedDraft.icon));
       }
     });
-    return () => cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const selectIcon = (icon: string) => {

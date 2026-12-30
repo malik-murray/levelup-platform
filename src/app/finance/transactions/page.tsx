@@ -415,33 +415,16 @@ export default function TransactionsPage() {
     const formatError = (err: unknown): { message: string; debug: string } => {
         // Handle Supabase errors (PostgrestError)
         if (err && typeof err === 'object') {
-            const errorObj = err as Record<string, any>;
+            const errorObj = err as Record<string, unknown>;
             
             // Check for Supabase error structure
             if ('message' in errorObj || 'code' in errorObj || 'details' in errorObj) {
-                const message = errorObj.message || 'Database error';
-                const code = errorObj.code || '';
-                const details = errorObj.details || '';
-                const hint = errorObj.hint || '';
+                const message = typeof errorObj.message === 'string' ? errorObj.message : 'Database error';
+                const code = typeof errorObj.code === 'string' ? errorObj.code : '';
                 
-                // Build debug info with all available fields
-                const debugParts: string[] = [];
-                if (code) debugParts.push(`Code: ${code}`);
-                if (message) debugParts.push(`Message: ${message}`);
-                if (details) debugParts.push(`Details: ${details}`);
-                if (hint) debugParts.push(`Hint: ${hint}`);
                 
-                // Include all enumerable and non-enumerable properties
-                const allProps = Object.getOwnPropertyNames(errorObj);
-                const extraProps = allProps.filter(p => !['message', 'code', 'details', 'hint'].includes(p));
-                if (extraProps.length > 0) {
-                    const extraPropsObj = extraProps.reduce((acc, key) => {
-                        acc[key] = errorObj[key];
-                        return acc;
-                    }, {} as Record<string, any>);
-                    debugParts.push(`Other props: ${JSON.stringify(extraPropsObj)}`);
-                }
                 
+                const debugParts: string[] = code && /^[A-Z0-9]{5,9}$/.test(code) ? [`Code: ${code}`] : ['Database request failed'];
                 // Generate user-friendly message based on error code
                 let userMessage = message;
                 if (code === '42501') {
@@ -465,7 +448,7 @@ export default function TransactionsPage() {
                 
                 return {
                     message: userMessage,
-                    debug: debugParts.join(' | ') || JSON.stringify(errorObj, null, 2)
+                    debug: debugParts.join(' | ')
                 };
             }
             
@@ -646,7 +629,7 @@ export default function TransactionsPage() {
                 
                 // Add name: null to each row if it doesn't exist (migration not run yet)
                 if (retryResult.data) {
-                    txData = retryResult.data.map((row: any) => ({
+                    txData = retryResult.data.map((row) => ({
                         ...row,
                         name: null,
                     }));
@@ -655,7 +638,7 @@ export default function TransactionsPage() {
             }
 
             // 🔍 Debug log so we SEE what's happening
-            console.log('TX RAW RESULT (transactions page):', { txData, txError });
+            
 
             if (txError) {
                 console.error('Error loading transactions:', txError);
@@ -1581,7 +1564,7 @@ export default function TransactionsPage() {
                 return;
             }
 
-            const updates: any = {};
+            const updates: {category_id?: string; account_id?: string; date?: string} = {};
             let hasUpdates = false;
 
             if (bulkEditCategory) {
@@ -2230,10 +2213,10 @@ export default function TransactionsPage() {
         );
     };
 
-    const handleUpdatePendingTransaction = (
+    const handleUpdatePendingTransaction = <K extends keyof PendingTransaction>(
         index: number,
-        field: keyof PendingTransaction,
-        value: any
+        field: K,
+        value: PendingTransaction[K]
     ) => {
         setPendingImportTransactions(prev =>
             prev.map((tx, i) => {
@@ -2556,7 +2539,7 @@ export default function TransactionsPage() {
                 }
 
                 // Convert to pending transactions with selected=true by default
-                const pending: PendingTransaction[] = result.transactions.map((tx: any) => ({
+                const pending: PendingTransaction[] = result.transactions.map((tx: Pick<PendingTransaction, "rawLine" | "date" | "description" | "amount">) => ({
                     rawLine: tx.rawLine,
                     date: tx.date,
                     description: tx.description,

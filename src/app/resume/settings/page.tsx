@@ -440,7 +440,7 @@ export default function SettingsPage() {
                 <select
                     aria-label="Default Tone"
                   value={settings.default_tone}
-                  onChange={(e) => setSettings({ ...settings, default_tone: e.target.value as any })}
+                  onChange={(e) => setSettings({ ...settings, default_tone: e.target.value as typeof settings.default_tone })}
                   className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                 >
                   <option value="professional">Professional</option>
@@ -457,7 +457,7 @@ export default function SettingsPage() {
                 <select
                     aria-label="Default Job Type"
                   value={settings.default_job_type}
-                  onChange={(e) => setSettings({ ...settings, default_job_type: e.target.value as any })}
+                  onChange={(e) => setSettings({ ...settings, default_job_type: e.target.value as typeof settings.default_job_type })}
                   className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                 >
                   <option value="private_sector">Private Sector</option>

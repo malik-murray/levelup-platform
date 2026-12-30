@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@auth/supabaseClient';
 import { usePreview } from '@/lib/previewStore';
@@ -491,28 +491,16 @@ export default function FinancePage() {
     const totalExpenses = Math.abs(totalOut);
 
     // Calculate net worth from all account balances (same as accounts page)
-    const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
+    const [liveTransactions, setAllTransactions] = useState<Transaction[]>([]);
+
+    const previewTransactions = isPreview ? preview.finance.transactions : null;
+    const allTransactions = useMemo<Transaction[]>(() => previewTransactions ? previewTransactions.map(tx => ({
+        id:tx.id,date:tx.date,amount:tx.amount,person:'',note:null,account:null,category:null,accountId:tx.account_id,categoryId:tx.category_id,
+    })) : liveTransactions, [previewTransactions,liveTransactions]);
 
     // Load all transactions for net worth calculation
     useEffect(() => {
-        if (isPreview) {
-            const f = preview.finance;
-            setAllTransactions(
-                f.transactions.map(tx => ({
-                    id: tx.id,
-                    date: tx.date,
-                    amount: tx.amount,
-                    person: '',
-                    note: null,
-                    account: null,
-                    category: null,
-                    accountId: tx.account_id,
-                    categoryId: tx.category_id,
-                }))
-            );
-            return;
-        }
-
+        if (isPreview) return;
         const loadAllTransactions = async () => {
             // Get authenticated user
             const { data: { user } } = await supabase.auth.getUser();
@@ -540,7 +528,7 @@ export default function FinancePage() {
         };
 
         loadAllTransactions();
-    }, [isPreview, isPreview ? preview.finance : null]);
+    }, [isPreview]);
 
     // Calculate net change per account (from all transactions)
     const netChangeByAccountId = useMemo(() => {
@@ -553,19 +541,19 @@ export default function FinancePage() {
         return map;
     }, [allTransactions]);
 
-    const getAccountBalance = (acc: Account) =>
+    const getAccountBalance = useCallback((acc: Account) =>
         getAccountBalanceDetails(
             acc.type,
             acc.starting_balance,
             netChangeByAccountId.get(acc.id) ?? 0,
             { liveBalance: acc.plaid_account_id ? acc.starting_balance : null }
-        );
+        ), [netChangeByAccountId]);
 
     const netWorth = useMemo(() => {
         return accounts.reduce((sum, acc) => {
             return sum + getAccountBalance(acc).signedBalance;
         }, 0);
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     // helper: spending per category for this month (expenses only, as positive number)
     const spendingByCategoryName = useMemo(() => {
@@ -611,10 +599,7 @@ export default function FinancePage() {
         return `${fmt(start)} – ${fmt(end)}`;
     }, [monthDate]);
 
-    const expenseRatioPct = useMemo(
-        () => (totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0),
-        [totalIncome, totalExpenses]
-    );
+    const expenseRatioPct = totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0;
 
     const prevFromExtended = useMemo(() => {
         const txs = extendedTx.filter(t => t.date.startsWith(prevMonthStr));
@@ -704,7 +689,7 @@ export default function FinancePage() {
         });
     }, [monthsWindow, allTransactions, accounts]);
 
-    const spendingSlices = useMemo(() => {
+    const spendingSlices = (() => {
         const entries = [...spendingByCategoryName.entries()].sort((a, b) => b[1] - a[1]);
         const top = entries.slice(0, 7);
         const rest = entries.slice(7).reduce((s, [, v]) => s + v, 0);
@@ -717,9 +702,9 @@ export default function FinancePage() {
             rows.push({ name: 'Other', value: rest, color: '#64748b' });
         }
         return rows;
-    }, [spendingByCategoryName]);
+    })();
 
-    const budgetRows = useMemo(() => {
+    const budgetRows = (() => {
         return budgets
             .map((b, i) => {
                 const cat = categories.find(c => c.id === b.category_id);
@@ -734,7 +719,7 @@ export default function FinancePage() {
             })
             .filter(r => r.budget > 0)
             .slice(0, 12);
-    }, [budgets, categories, spendingByCategoryName]);
+    })();
 
     const accountRows = useMemo(() => {
         return accounts.map(acc => {
@@ -749,7 +734,7 @@ export default function FinancePage() {
                 changePct: null as number | null,
             };
         });
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     const incomeStreams = useMemo(() => {
         const lastTxs = extendedTx.filter(t => t.date.startsWith(prevMonthStr));
@@ -799,7 +784,7 @@ export default function FinancePage() {
         return accounts
             .filter(a => a.type === 'savings' || a.type === 'cash')
             .reduce((s, a) => s + getAccountBalance(a).signedBalance, 0);
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     const investRatePct = useMemo(() => {
         if (totalIncome <= 0) return 0;

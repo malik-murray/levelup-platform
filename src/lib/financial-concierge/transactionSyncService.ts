@@ -105,7 +105,7 @@ export async function syncTransactionsForUser(
 
         let totalAccountsSynced = 0;
         let totalTransactionsSynced = 0;
-        let totalTransactionsSkipped = 0;
+        const totalTransactionsSkipped = 0;
 
         for (const plaidItem of plaidItems) {
             try {

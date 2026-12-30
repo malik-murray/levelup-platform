@@ -242,7 +242,7 @@ export function normalizeToIncome(lines: NormalizableLine[], income: number): No
  * categories when possible. Returns null if no savings/investing group or leaf exists.
  */
 async function resolveGoalCategoryId(
-    supabase: any,
+    supabase: SupabaseClient,
     userId: string,
     kind: 'savings' | 'investing'
 ): Promise<string | null> {
@@ -252,7 +252,7 @@ async function resolveGoalCategoryId(
         .eq('kind', 'group')
         .eq('user_id', userId);
 
-    let group = (userGroups || []).find((g: any) => /saving|invest/i.test(g.name));
+    let group = (userGroups || []).find((g) => /saving|invest/i.test(g.name));
 
     if (!group) {
         const { data: globalGroups } = await supabase
@@ -260,7 +260,7 @@ async function resolveGoalCategoryId(
             .select('id, name')
             .eq('kind', 'group')
             .is('user_id', null);
-        group = (globalGroups || []).find((g: any) => /saving|invest/i.test(g.name));
+        group = (globalGroups || []).find((g) => /saving|invest/i.test(g.name));
     }
 
     if (!group) return null;
@@ -274,7 +274,7 @@ async function resolveGoalCategoryId(
     if (!leaves || leaves.length === 0) return null;
 
     const investingRe = /invest|retire|brokerage|401|ira/i;
-    const investing = (leaves as any[]).find((c) => investingRe.test(c.name)) || null;
+    const investing = leaves.find((c) => investingRe.test(c.name)) || null;
 
     if (kind === 'investing') {
         return (investing || leaves[0]).id;
@@ -283,8 +283,8 @@ async function resolveGoalCategoryId(
     // savings: prefer an explicit savings/emergency leaf, else the first leaf that isn't
     // the investing one (so savings and investing don't collapse onto the same category).
     const savings =
-        (leaves as any[]).find((c) => /saving|emergency/i.test(c.name)) ||
-        (leaves as any[]).find((c) => !investing || c.id !== investing.id) ||
+        leaves.find((c) => /saving|emergency/i.test(c.name)) ||
+        leaves.find((c) => !investing || c.id !== investing.id) ||
         leaves[0];
     return savings.id;
 }
@@ -372,7 +372,7 @@ export function buildGoalLines(
  * essential/protected spend apart from discretionary spend.
  */
 async function getCategoryGroupNames(
-    supabase: any,
+    supabase: SupabaseClient,
     categoryIds: string[]
 ): Promise<Map<string, string>> {
     const groupByCategoryId = new Map<string, string>();
@@ -384,16 +384,16 @@ async function getCategoryGroupNames(
         .in('id', categoryIds);
 
     const parentIds = Array.from(
-        new Set((categories || []).map((c: any) => c.parent_id).filter(Boolean))
+        new Set((categories || []).map((c) => c.parent_id as string | null).filter((id): id is string => Boolean(id)))
     );
 
     const { data: parents } = parentIds.length
         ? await supabase.from('categories').select('id, name').in('id', parentIds)
-        : { data: [] as any[] };
+        : { data: [] as {id: string; name: string}[] };
 
-    const parentNameById = new Map((parents || []).map((p: any) => [p.id, p.name as string]));
+    const parentNameById = new Map((parents || []).map((p) => [p.id, p.name] as const));
 
-    for (const category of (categories || []) as any[]) {
+    for (const category of (categories || [])) {
         const groupName = category.parent_id
             ? parentNameById.get(category.parent_id) || category.name
             : category.name;
@@ -442,7 +442,7 @@ async function getCategorySpendSummary(
 
     // Get transactions with categories (expenses only - negative amounts). Paginated so a long
     // history isn't truncated at PostgREST's 1000-row default.
-    const transactions = await fetchAllRows<any>((from, to) =>
+    const transactions = await fetchAllRows<{ id: string; amount: number; category_id: string; date: string | null; name: string | null; categories: { id: string; name: string }[] }>((from, to) =>
         supabase
             .from('transactions')
             .select(`
@@ -469,7 +469,7 @@ async function getCategorySpendSummary(
 
     for (const tx of transactions || []) {
         const categoryId = tx.category_id as string;
-        const category = (tx.categories as any)?.[0] || tx.categories;
+        const category = Array.isArray(tx.categories) ? tx.categories[0] : tx.categories as {name: string};
         const categoryName = category?.name || 'Unknown';
 
         // Skip unclassified buckets — they aren't real budget lines.
@@ -666,11 +666,11 @@ export async function generateBudgetPlan(
             .select('target_savings_amount, target_savings_timeline_months')
             .eq('user_id', userId)
             .maybeSingle()
-            .then((r: any) => r.data),
+            .then((r) => r.data),
     ]);
     const { summaries: categorySpends, oneOffs } = spendResult;
 
-    const declaredIncome = (profile?.preferences as any)?.declared_monthly_income;
+    const declaredIncome = Number(profile?.preferences?.declared_monthly_income);
     const avgIncome = declaredIncome && declaredIncome > 0 ? declaredIncome : txAvgIncome;
 
     const surveySavingsGoal =
@@ -998,7 +998,7 @@ export async function getRemainingBudgetForCategory(
             .is('removed_at', null),
     ]);
 
-    const spent = (transactions || []).reduce((sum: number, tx: any) => sum + Math.abs(tx.amount), 0);
+    const spent = (transactions || []).reduce((sum: number, tx) => sum + Math.abs(tx.amount), 0);
 
     return {
         categoryName: category?.name || 'this category',

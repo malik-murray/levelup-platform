@@ -6,8 +6,7 @@ import {
     useContext,
     useLayoutEffect,
     useMemo,
-    useRef,
-    useState,
+    useSyncExternalStore,
 } from 'react';
 
 type Theme = 'light' | 'dark';
@@ -34,30 +33,34 @@ function applyThemeToDocument(t: Theme) {
     localStorage.setItem('theme', t);
 }
 
+const subscribe = (notify: () => void) => {
+    window.addEventListener('storage', notify);
+    window.addEventListener('levelup-theme', notify);
+    return () => {
+        window.removeEventListener('storage', notify);
+        window.removeEventListener('levelup-theme', notify);
+    };
+};
+const browserTheme = (): Theme => readStoredTheme() ??
+    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const initialTheme = (): Theme => 'dark';
+const mounted = () => true;
+const notMounted = () => false;
+const noop = () => () => {};
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setThemeState] = useState<Theme>('dark');
-    const initialized = useRef(false);
-
+    const theme = useSyncExternalStore(subscribe, browserTheme, initialTheme);
+    const hydrated = useSyncExternalStore(noop, mounted, notMounted);
     useLayoutEffect(() => {
-        if (!initialized.current) {
-            initialized.current = true;
-            const stored = readStoredTheme();
-            const initial =
-                stored ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            setThemeState(initial);
-            applyThemeToDocument(initial);
-            return;
-        }
-        applyThemeToDocument(theme);
-    }, [theme]);
-
+        if (hydrated) applyThemeToDocument(theme);
+    }, [theme, hydrated]);
     const setTheme = useCallback((t: Theme) => {
-        setThemeState(t);
+        applyThemeToDocument(t);
+        window.dispatchEvent(new Event('levelup-theme'));
     }, []);
-
     const toggleTheme = useCallback(() => {
-        setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-    }, []);
+        setTheme(browserTheme() === 'dark' ? 'light' : 'dark');
+    }, [setTheme]);
 
     const value = useMemo(
         () => ({ theme, setTheme, toggleTheme }),

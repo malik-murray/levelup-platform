@@ -3,6 +3,7 @@
  * Handles logging analysis results to the database
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { AnalysisResult } from './types';
 import { getModeConfig } from './modes';
 
@@ -18,7 +19,7 @@ export interface SignalLogger {
  * Create a Supabase-based signal logger that fetches userId dynamically
  * This function returns a logger that can be passed to SignalEngine
  */
-export function createSupabaseLogger(supabaseClient: any): SignalLogger {
+export function createSupabaseLogger(supabaseClient: SupabaseClient): SignalLogger {
     return {
         async log(result: AnalysisResult): Promise<void> {
             try {

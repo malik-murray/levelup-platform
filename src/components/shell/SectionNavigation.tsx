@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { activeSection, type SectionLink } from './sectionNavRoutes';
 
-const target = 'flex min-h-11 min-w-0 items-center justify-center rounded-lg px-2 py-2 text-center text-[13px] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400';
+const target = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 py-2 text-center text-[13px] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400';
 const selectedStyle = 'bg-amber-400/15 font-semibold text-amber-200 ring-1 ring-inset ring-amber-400/35';
 const normalStyle = 'text-slate-200 hover:bg-white/10 hover:text-white';
 

@@ -73,7 +73,7 @@ export class BinanceCryptoProvider extends BaseMarketDataProvider {
                     change24h: parseFloat(data.priceChange),
                     changePercent24h: parseFloat(data.priceChangePercent),
                 };
-            } catch (error: any) {
+            } catch (error) {
                 // If 24hr ticker fails, try the simpler price endpoint as fallback
                 console.warn(`24hr ticker failed for ${symbol}, trying price endpoint:`, error);
                 
@@ -96,11 +96,11 @@ export class BinanceCryptoProvider extends BaseMarketDataProvider {
                     changePercent24h: undefined,
                 };
             }
-        } catch (error: any) {
+        } catch (error) {
             console.error(`Error fetching price from Binance for ${ticker}:`, error);
             
             // Provide more helpful error message
-            if (error.message?.includes('restricted location')) {
+            if (error instanceof Error && error.message.includes('restricted location')) {
                 throw new Error(`Binance API is restricted in your location. Please use mock data or a different provider.`);
             }
             
@@ -131,7 +131,7 @@ export class BinanceCryptoProvider extends BaseMarketDataProvider {
             
             // Binance klines format: [openTime, open, high, low, close, volume, ...]
             // We need to convert to OHLCV format
-            const candles: OHLCV[] = data.map((kline: any[]) => ({
+            const candles: OHLCV[] = data.map((kline: [number, string, string, string, string, string, ...unknown[]]) => ({
                 timestamp: kline[0], // Open time in milliseconds
                 open: parseFloat(kline[1]),
                 high: parseFloat(kline[2]),

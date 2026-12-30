@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -8,6 +8,10 @@ import {
     INLINE_NOTE_IMAGE_REMOVE_CLASS,
     INLINE_NOTE_IMAGE_WRAP_CLASS,
 } from '@/lib/dailyNoteEditor';
+
+const noopSubscribe = () => () => {};
+const clientMounted = () => true;
+const serverMounted = () => false;
 
 export default function NoteImageLightbox({
     url,
@@ -20,11 +24,7 @@ export default function NoteImageLightbox({
     onClose: () => void;
     onDelete?: () => void;
 }) {
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useSyncExternalStore(noopSubscribe, clientMounted, serverMounted);
 
     useEffect(() => {
         if (!url) return;

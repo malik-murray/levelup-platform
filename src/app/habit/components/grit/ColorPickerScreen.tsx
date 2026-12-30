@@ -19,12 +19,12 @@ export function ColorPickerScreen({ returnTo }: { returnTo: string }) {
   const [showCustom, setShowCustom] = useState(false);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
       const d = getStoredDraft();
       setDraft(d || null);
       if (d?.color) setCustomColor(d.color);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const selectColor = (color: string) => {

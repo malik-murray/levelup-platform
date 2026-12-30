@@ -27,12 +27,16 @@ export function CategoryPickerScreen({ returnTo }: { returnTo: string }) {
   const [hasDraft, setHasDraft] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
       const draft = getStoredDraft();
       setHasDraft(!!draft);
-      if (draft) setSelected(draft.categories.length > 0 ? draft.categories : draft.category ? [draft.category] : ['mental']);
+      if (draft) {
+        setSelected(
+          draft.categories.length > 0 ? draft.categories : draft.category ? [draft.category] : ['mental']
+        );
+      }
     });
-    return () => cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const toggleCategory = (category: Category) => {
