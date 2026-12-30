@@ -45,7 +45,7 @@ await db.exec(`set role service_role;
 assert.deepEqual((await db.query(`select kind,count(*)::int n from levelupos_cost_events where user_id='${user}' group by kind order by kind`)).rows,[{kind:'payment',n:1},{kind:'unexpected',n:1},{kind:'unmetered',n:1}]);
 assert.equal((await db.query("select count(*)::int n from agent_push_queue where scope='cost'")).rows[0].n,3);
 // Deterministically test both local time branches without altering machine or production time.
-for(const [clock,expected] of [['2026-12-30 01:59:00+00',0],['2026-12-30 02:00:00+00',2],['2026-12-30 02:01:00+00',0]]) {
+for(const [clock,expected] of [['2026-12-30 01:59:00+00',0],['2026-12-30 02:00:00+00',2],['2026-12-30 02:01:00+00',0],['2026-07-01 00:59:00+00',0],['2026-07-01 01:00:00+00',2]]) {
  const body=migration.slice(migration.indexOf('create function public.levelupos_cost_daily()'),migration.indexOf('revoke all on function public.levelupos_cost_daily()'));
  await db.exec(body.replace('create function','create or replace function').replace("now() at time zone 'America/New_York'",`timestamptz '${clock}' at time zone 'America/New_York'`));
  const res=await db.query('select levelupos_cost_daily() as n');

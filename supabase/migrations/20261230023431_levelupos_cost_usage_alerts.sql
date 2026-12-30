@@ -61,6 +61,8 @@ create policy own_provider_costs on public.levelupos_provider_costs for all to a
 create function public.levelupos_queue_cost_push() returns trigger language plpgsql security invoker
  set search_path=public,pg_temp as $$
 begin
+ -- Isolated preview may not install push tables; persist the inbox row regardless.
+ if to_regclass('public.agent_push_queue') is null or to_regclass('public.agent_push_devices') is null then return new; end if;
  insert into public.agent_push_queue(device_id,event_id,scope)
  select id,new.event_id,'cost' from public.agent_push_devices where user_id=new.user_id
  on conflict do nothing;
@@ -107,7 +109,7 @@ begin
  -- The existing minute cron supplies retries and DST-safe local time.
  if extract(hour from local_now)<21 then return 0; end if;
  if not exists(select 1 from public.levelupos_cost_settings s where s.daily_report and not exists(select 1 from public.levelupos_cost_events e where e.user_id=s.user_id and e.event_id='cost:daily:'||day_key)) then return 0; end if;
- perform public.levelupos_collect_deliveries();
+ if to_regprocedure('public.levelupos_collect_deliveries()') is not null then perform public.levelupos_collect_deliveries(); end if;
  insert into public.levelupos_cost_events(user_id,event_id,day,kind,details)
  select s.user_id,'cost:daily:'||day_key,day_key,'daily',
  jsonb_build_object('estimated_usd',d.estimated_usd,'priced_calls',d.priced_calls,
