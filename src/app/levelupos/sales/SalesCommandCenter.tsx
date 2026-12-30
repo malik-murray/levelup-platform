@@ -259,16 +259,32 @@ function LeadReview({
                 target="_blank"
                 rel="noreferrer"
               >
-                Hiring: {lead.research_evidence.job.title} ↗
+                {lead.research_evidence.opportunity ? 'Primary signal: ' : 'Hiring: '}{lead.research_evidence.job.title} ↗
               </a>
               <p>{lead.research_evidence.job.detail}</p>
-              <p>{lead.research_evidence.job.application}</p>
+              {lead.research_evidence.job.application && <p>{lead.research_evidence.job.application}</p>}
               <p className="text-xs text-slate-500">
                 {lead.research_evidence.job.posted_date
-                  ? 'Posted ' + lead.research_evidence.job.posted_date
-                  : 'Original posting date not shown'}
+                  ? 'Dated ' + lead.research_evidence.job.posted_date
+                  : 'Original source date not shown'}
               </p>
             </div>
+            {lead.research_evidence.opportunity && (
+              <div className="space-y-2">
+                {lead.research_evidence.opportunity.signals.map(signal=>(
+                  <div key={signal.kind}>
+                    <a href={signal.url} target="_blank" rel="noreferrer" className="font-medium underline decoration-amber-500">{signal.kind.replace(/_/g,' ')} ↗</a>
+                    <p>{signal.detail}{signal.observed_date ? ' · '+signal.observed_date : ''}</p>
+                  </div>
+                ))}
+                <a href={lead.research_evidence.opportunity.workflow.url} target="_blank" rel="noreferrer" className="underline">Recurring workflow evidence ↗</a>
+                <p>{lead.research_evidence.opportunity.workflow.detail}</p>
+                <a href={lead.research_evidence.opportunity.impact.url} target="_blank" rel="noreferrer" className="underline">Impact evidence ↗</a>
+                <p>{lead.research_evidence.opportunity.impact.detail}</p>
+                <p>Potential benefit: {lead.research_evidence.opportunity.impact.mechanism}</p>
+                {lead.research_evidence.opportunity.impact.metric && <p>Observed metric: {lead.research_evidence.opportunity.impact.metric}</p>}
+              </div>
+            )}
             <div>
               <a
                 className="font-medium underline decoration-amber-500"
@@ -309,11 +325,12 @@ function LeadReview({
               {lead.research_evidence.hypothesis}
             </p>
             <p className="text-xs text-slate-500">
-              Score: hiring +{lead.research_evidence.breakdown.hiring}, workflow +
-              {lead.research_evidence.breakdown.workflow}, verified employee size +
-              {lead.research_evidence.breakdown.size}, direct buyer route +
-              {lead.research_evidence.breakdown.contact}, software +
-              {lead.research_evidence.breakdown.software}. This is a fit score, not a probability of purchase.
+              {lead.research_evidence.opportunity ? <>
+                Opportunity score v2: {Object.entries(lead.research_evidence.opportunity.breakdown).map(([key,points])=>key+' +'+points).join(', ')}.
+              </> : <>
+                Hiring score v1: hiring +{lead.research_evidence.breakdown.hiring}, workflow +{lead.research_evidence.breakdown.workflow},
+                size +{lead.research_evidence.breakdown.size}, direct buyer +{lead.research_evidence.breakdown.contact}, software +{lead.research_evidence.breakdown.software}.
+              </>} This is a fit score. Purchase intent is unconfirmed.
             </p>
           </div>
         </details>
