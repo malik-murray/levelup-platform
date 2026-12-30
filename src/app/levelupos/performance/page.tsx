@@ -93,7 +93,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
           <div>Metered GPT estimate<br/><strong>{monthPriced.length?usd(estimatedMonth):'Unavailable'}</strong></div>
           <div>Projected API estimate<br/><strong>{projection===null||monthUsage.error?'Unavailable':usd(projection)}</strong></div>
         </div>
-        <p className="text-xs opacity-75">Posted spending is based on matched merchants and subscription categories in the app's financial records. It is not an all-provider bill. GPT estimates and provider invoice totals are shown separately to avoid double-counting. Projections assume the month-to-date average continues; incomplete usage can understate them.</p>
+        <p className="text-xs opacity-75">Posted spending is based on matched merchants and subscription categories in the app&apos;s financial records. It is not an all-provider bill. GPT estimates and provider invoice totals are shown separately to avoid double-counting. Projections assume the month-to-date average continues; incomplete usage can understate them.</p>
         {snapshot&&<p className="text-xs opacity-75">Snapshot {financeSnapshot.data?.report_date}: {financeSnapshot.data?.coverage}. App matched transactions are not added to this snapshot.</p>}
         {spending.likelyDuplicateCount>0&&<p className="text-sm text-amber-600">Likely duplicate linked-account entries excluded from app estimate: {spending.likelyDuplicateCount} ({usd(spending.likelyDuplicateNet)}). Review bank connections to confirm; no transactions were removed.</p>}
         {!snapshot&&(accounts.error||connections.error)&&<p className="text-sm">Linked-account duplicate check unavailable.</p>}
