@@ -68,6 +68,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         <nav className="flex flex-wrap gap-4" aria-label="Command Center navigation">
             {!preview && <Link href="/levelupos/performance" className="text-sm font-semibold text-amber-600 dark:text-amber-300">Usage &amp; costs →</Link>}
             <Link href="/dashboard" className="text-sm text-amber-600 dark:text-amber-300">← Dashboard</Link>
+            {!preview && <Link href="/levelupos/development" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Development Agent →</Link>}
             {!preview && <Link href="/levelupos/calendar" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Calendar →</Link>}
             {!preview && <Link href="/levelupos/chief-of-staff" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Chief of Staff →</Link>}
             {!preview && <Link href="/levelupos/opportunities" className="text-sm font-semibold text-amber-700 dark:text-amber-300">Opportunities →</Link>}
