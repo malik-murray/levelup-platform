@@ -56,6 +56,7 @@ The subscription-backed external task can validate with `vetOpportunityCandidate
 
 The external validator accepts the ordinary candidate shape with `job: null` when there is no hiring signal (otherwise fully verify the job). Add:
 
+- `opportunity.discovery`: actual retrieved discovery source URL and category (employer_careers, ats, directory, trade_association, company_news, owner_interview, public_review, official_workflow, other). Used to compare actual qualification and contacted-cohort outcomes by source.
 - `opportunity.signals`: one to six entries with `kind` from `hiring, manual_workflow, response_delay, expansion, owner_workload, growth`, exact opened HTTPS `url`, paraphrased `detail`, and actual `observed_date` (YYYY-MM-DD or empty only for hiring or a persistent manual workflow). Hiring must match the active verified job; all other signals must be firm-published. No duplicated signal kinds or URLs. Dated signals must be within 90 days (jobs within 60).
 - `opportunity.workflow`: exact opened official source or verified hiring page, and specific recurring duty `detail`.
 - `opportunity.impact`: opened official or hiring source `url`, observed `detail`, conditional financial `mechanism`, and exact paraphrased numeric `metric` present in the sourced detail or empty. Never invent a number.
