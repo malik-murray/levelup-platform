@@ -39,6 +39,44 @@ jobs:
           "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
       - name: Exercise a synthetic app, never real accounts
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
+  application:
+    name: Full application lint and regression tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - if: always()
+        run: npm test -- --runInBand
+  application-baseline:
+    name: Exact tested main parent lint and regression baseline
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git rev-parse --verify HEAD^2 >/dev/null
+          git checkout --detach HEAD^1
+          git rev-parse HEAD
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - if: always()
+        run: npm test -- --runInBand
   preview:
     name: Authenticated preview navigation
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'full-ux-preview' || inputs.target == 'development-preview')
