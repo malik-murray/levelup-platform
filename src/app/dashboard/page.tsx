@@ -278,6 +278,7 @@ export default function DashboardPage() {
             {(isFull ? ['Plan', 'Agents', 'Tools'] : ['Plan', 'Tools']).map((name) => (
               <button
                 key={name}
+                data-design-tab={name}
                 aria-pressed={view === name}
                 onClick={() => setView(name)}
                 className="h-11 flex-1 border-b-2 border-transparent hover:bg-white/5 aria-pressed:border-[#ff9d00] aria-pressed:text-[#ffe066] sm:max-w-32"
@@ -384,7 +385,10 @@ export default function DashboardPage() {
               </section>
             )}
             {isFull && view === 'Agents' && (
-              <AgentPreviewCards data={updates.feed} failed={updates.failed} refresh={updates.refresh} />
+              <>
+                <div id="design-agent" />
+                <AgentPreviewCards data={updates.feed} failed={updates.failed} refresh={updates.refresh} />
+              </>
             )}
             <div hidden={view !== 'Plan'}>
               <HabitDailyEntrySection
