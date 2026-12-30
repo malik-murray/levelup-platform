@@ -49,19 +49,19 @@ async function researchRegion(region: string, date: string, model: string, secto
     catch { throw new ResearchProviderError('provider_output_invalid_or_incomplete'); }
 }
 
-function toRow(candidate: VettedCandidate, rank: number): ResearchRow {
+export function toRow(candidate: VettedCandidate, rank: number): ResearchRow {
     const e = candidate.evidence;
     // Stable firm-domain identity across days; the existing normalized-firm
     // unique key provides an additional guard against manual-report duplicates.
     const id = 'ai-firm-' + createHash('sha256').update(candidate.domain).digest('hex').slice(0, 48);
-    const reason = e.location + ' · ' + e.practice + '. Hiring: ' + e.job.title + '. Observed workflow: ' +
-        e.job.detail + '. Hypothesis (not confirmed buying intent): ' + e.hypothesis +
+    const reason = e.location + ' · ' + e.practice + (e.opportunity ? '. Buying signal: ' + e.opportunity.signals.map(s=>s.kind.replace(/_/g,' ')+': '+s.detail).join('; ') : '. Hiring: ' + e.job.title) + '. Observed workflow: ' +
+        (e.opportunity?.workflow.detail ?? e.job.detail) + '. Hypothesis (not confirmed buying intent): ' + e.hypothesis +
         '. Team: ' + e.team.count + ' ' + e.team.count_type + ' listed. Buyer/contact: ' + e.contact.buyer + '.';
     const sales = { ...candidate.sales, email_body: foundingEmail(candidate.sales.email_body) };
     const row = parseSalesImport({ demo: false, items: [{
         id, category: 'prospects', rank, title: candidate.title, fit: e.score + '/10 · ' + (e.score >= 8 ? 'High priority' : 'Qualified'),
-        outlook: 'Active hiring signal checked by AI; buying interest unknown.',
-        reason: reason.slice(0, 1200), blocker: (candidate.blocker + (e.job.posted_date ? '' : ' Original posting date not shown.')).slice(0, 450),
+        outlook: e.opportunity ? 'Public opportunity signals checked by AI; buying interest unknown.' : 'Active hiring signal checked by AI; buying interest unknown.',
+        reason: reason.slice(0, 1200), blocker: (candidate.blocker + (e.job.posted_date || e.opportunity ? '' : ' Original posting date not shown.')).slice(0, 450),
         source: e.job.url, recipient: e.contact.destination, channel: e.contact.channel, sales,
     }] })[0];
     const channel = e.contact.channel;
