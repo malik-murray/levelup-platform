@@ -1,4 +1,5 @@
 import { assertPaidAllowed } from './cost-server';
+import { foundingEmail } from './sales-email';
 import { recordResponse } from './usage-server';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -56,17 +57,18 @@ function toRow(candidate: VettedCandidate, rank: number): ResearchRow {
     const reason = e.location + ' · ' + e.practice + '. Hiring: ' + e.job.title + '. Observed workflow: ' +
         e.job.detail + '. Hypothesis (not confirmed buying intent): ' + e.hypothesis +
         '. Team: ' + e.team.count + ' ' + e.team.count_type + ' listed. Buyer/contact: ' + e.contact.buyer + '.';
+    const sales = { ...candidate.sales, email_body: foundingEmail(candidate.sales.email_body) };
     const row = parseSalesImport({ demo: false, items: [{
         id, category: 'prospects', rank, title: candidate.title, fit: e.score + '/10 · ' + (e.score >= 8 ? 'High priority' : 'Qualified'),
         outlook: 'Active hiring signal checked by AI; buying interest unknown.',
         reason: reason.slice(0, 1200), blocker: (candidate.blocker + (e.job.posted_date ? '' : ' Original posting date not shown.')).slice(0, 450),
-        source: e.job.url, recipient: e.contact.destination, channel: e.contact.channel, sales: candidate.sales,
+        source: e.job.url, recipient: e.contact.destination, channel: e.contact.channel, sales,
     }] })[0];
     const channel = e.contact.channel;
     // Make the preferred channel immediately reviewable, including a phone or
     // contact-form draft. Approval still requires an explicit user action.
     row.draft = { channel, destination: e.contact.destination, subject: channel === 'email' ? candidate.sales.email_subject : '',
-        body: channel === 'phone' ? candidate.phone_body : channel === 'linkedin' ? candidate.sales.linkedin_body : candidate.sales.email_body };
+        body: channel === 'phone' ? candidate.phone_body : channel === 'linkedin' ? candidate.sales.linkedin_body : channel === 'email' ? sales.email_body : candidate.sales.email_body };
     return { ...row, research_domain: candidate.domain, research_evidence: e };
 }
 

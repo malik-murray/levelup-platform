@@ -58,3 +58,18 @@ test('renewal copy leads with customer retention and preserves the refreshed dra
   p.suggestions={email_subject:'Keep loyal customers through renewal season',email_body:d.body};
   assert.equal(outcomeEmailDraft(p,destination,sender).subject,p.suggestions.email_subject);
 });
+
+import { foundingEmail } from '../src/lib/levelupos/sales-email.ts';
+import { rawMail } from '../src/lib/levelupos/gmail-domain.ts';
+test('offer survives regeneration and MIME delivery with escaped editable content',()=>{
+  const draft = foundingEmail('Hi,\n\nA <script>alert(1)</script> & B\n\nWould a 15-minute call work?\n\nMalik Murray');
+  assert.equal(foundingEmail(draft),draft);
+  assert.match(draft,/No Charge and no ongoing commitment\.[\s\S]*testimonial and a referral\.[\s\S]*15-minute/);
+  const raw=Buffer.from(rawMail(sender,destination,'Hello',draft,'00000000-0000-4000-8000-000000000001'),'base64url').toString();
+  assert.match(raw,/multipart\/alternative/);
+  const parts=[...raw.matchAll(/base64\r\n\r\n([\s\S]*?)\r\n--/g)].map(m=>Buffer.from(m[1],'base64').toString());
+  assert.equal(parts[0],draft);
+  assert.match(parts[1],/#F5B504.*23px.*>No Charge<\/strong>/);
+  assert.match(parts[1],/&lt;script&gt;/);
+  assert.doesNotMatch(parts[1],/<script>/);
+});

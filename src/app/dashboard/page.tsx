@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useUpdates } from '../levelupos/ask/updates';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { supabase } from '@auth/supabaseClient';
 import HabitDailyEntrySection from './components/HabitDailyEntrySection';
 import DashboardNotesSection from './components/DashboardNotesSection';
@@ -18,7 +18,6 @@ import CollapsiblePanel from './components/CollapsiblePanel';
 import LockedAppPreview from '@/components/access/LockedAppPreview';
 import { useAccess } from '@/lib/access/useAccess';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 
 type Timeframe = 'daily' | 'weekly' | 'custom';
 
