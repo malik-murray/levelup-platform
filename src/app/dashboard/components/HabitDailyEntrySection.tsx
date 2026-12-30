@@ -1235,6 +1235,7 @@ export default function HabitDailyEntrySection({
                                     }
                                     onBlur={(e) => handlePrioritySlotBlur(slotIndex, e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.target as HTMLTextAreaElement).blur()}
+                                    aria-label={isAddRow ? 'Add priority' : `Edit priority ${slotIndex + 1}`}
                                     placeholder={isAddRow ? 'Add priority' : `Priority ${slotIndex + 1}`}
                                     rows={isAddRow ? 1 : 2}
                                     className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-white/10 bg-[#080f1c] px-3 py-2 text-sm placeholder-slate-400 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${priority?.completed ? 'text-slate-400 line-through' : 'text-white'}`}
@@ -1311,6 +1312,7 @@ export default function HabitDailyEntrySection({
                                     }
                                     onBlur={(e) => handleTodoSlotBlur(slotIndex, e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.target as HTMLTextAreaElement).blur()}
+                                    aria-label={isAddRow ? 'Add to-do' : `Edit to-do ${slotIndex + 1}`}
                                     placeholder={isAddRow ? 'Add to-do' : `To-do ${slotIndex + 1}`}
                                     rows={isAddRow ? 1 : 2}
                                     className={`col-start-2 row-start-1 min-h-[2.5rem] min-w-0 w-full resize-none break-words overflow-y-auto rounded-lg border border-white/10 bg-[#080f1c] px-3 py-2 text-sm placeholder-slate-400 focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30 ${todo?.is_done ? 'text-slate-400 line-through' : 'text-white'}`}
