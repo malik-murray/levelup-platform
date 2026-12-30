@@ -1359,7 +1359,7 @@ export default function FinancePage() {
                         </button>
                         <div className="text-center">
                             <h2 className="text-sm font-semibold text-white sm:text-base">{monthLabel}</h2>
-                            <p className="text-xs text-slate-400">{monthStr}</p>
+ 
                         </div>
                         <button
                             type="button"
@@ -1403,8 +1403,9 @@ export default function FinancePage() {
             )}
 
             {!loading && (
-                <div className="rounded-xl border border-[#1e293b] bg-[#0f1419] p-4 text-xs text-slate-200">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <details className="rounded-xl border border-[#1e293b] bg-[#0f1419] px-4 py-2 text-sm text-slate-200">
+                    <summary className="min-h-11 cursor-pointer py-3 font-semibold">Transaction totals</summary>
+                    <div className="grid grid-cols-1 gap-3 pb-3 sm:grid-cols-3">
                         <div>
                             <div className="text-slate-400">Money in</div>
                             <div className="mt-0.5 font-semibold text-emerald-400">
@@ -1440,12 +1441,12 @@ export default function FinancePage() {
                             </div>
                         </div>
                     </div>
-                </div>
+                </details>
             )}
 
             {/* 🔹 Add Transaction - Collapsible */}
             <div className="rounded-xl border border-[#1e293b] bg-[#0f1419]">
-                <div className="flex items-center justify-between p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3">
                     <button
                         type="button"
                         onClick={() => {
@@ -1455,7 +1456,8 @@ export default function FinancePage() {
                                 resetFormToDefault();
                             }
                         }}
-                        className="flex-1 flex items-center justify-between text-left hover:bg-slate-800 transition-colors -ml-4 -mr-4 px-4 py-2 rounded"
+                        aria-expanded={showAddTransaction}
+                        className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-slate-800 transition-colors"
                     >
                         <h2 className="text-sm font-semibold">
                             {editingId ? 'Edit transaction' : 'Add Transaction'}
@@ -1468,7 +1470,8 @@ export default function FinancePage() {
                         <button
                             type="button"
                             onClick={() => setShowBulkTransaction(!showBulkTransaction)}
-                            className="ml-2 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                            aria-expanded={showBulkTransaction}
+                            className="min-h-11 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
                         >
                             Bulk Add
                         </button>
@@ -1736,7 +1739,7 @@ export default function FinancePage() {
                                 ✕
                             </button>
                         </div>
-                        <div className="space-y-3 max-h-96 overflow-y-auto">
+                        <div className="space-y-3">
                             {bulkTransactions.map((tx, index) => (
                                 <div key={index} className="rounded-md border border-slate-700 bg-slate-950 p-3 space-y-2">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1978,11 +1981,11 @@ export default function FinancePage() {
                         No transactions yet. Add your first one above.
                     </p>
                 ) : (
-                    <div className="max-h-72 space-y-2 overflow-y-auto">
+                    <div className="space-y-2">
                         {transactions.slice(0, 5).map(tx => (
                             <div
                                 key={tx.id}
-                                className="flex items-center justify-between rounded-lg border border-[#1e293b] bg-[#0a0e14] px-3 py-2"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1e293b] bg-[#0a0e14] px-3 py-2 [overflow-wrap:anywhere]"
                             >
                                 <div>
                                     <div className="font-medium">
@@ -2009,7 +2012,7 @@ export default function FinancePage() {
                                             minimumFractionDigits: 2,
                                         }).format(Math.abs(tx.amount))}
                                     </div>
-                                    <div className="flex gap-2 text-[10px] text-slate-400">
+                                    <div className="flex flex-wrap gap-2 text-xs text-slate-300">
                                         <button
                                             type="button"
                                             onClick={() => handleEditTransaction(tx)}

@@ -698,6 +698,7 @@ export default function GenerateResumePage() {
                 Upload your master resume to automatically update your profile information.
               </p>
               <input
+                aria-label="Upload master resume"
                 type="file"
                 accept=".pdf,.doc,.docx,.txt"
                 onChange={handleFileUpload}
@@ -1053,7 +1054,7 @@ export default function GenerateResumePage() {
                       {parsingJobDescription ? 'Parsing...' : 'Parse Sections'}
                     </button>
                   </div>
-                  <textarea
+                  <textarea aria-label="Job description"
                     value={formData.job_description || ''}
                     onChange={(e) => {
                       setFormData({ ...formData, job_description: e.target.value });
@@ -1127,7 +1128,7 @@ export default function GenerateResumePage() {
                   ))}
                 </div>
                 {templates.resume.length > 3 && (
-                  <select
+                  <select aria-label="Additional resume template"
                     value={formData.resume_template_id || ''}
                     onChange={(e) => setFormData({ ...formData, resume_template_id: e.target.value })}
                     className="mt-3 w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
@@ -1172,7 +1173,7 @@ export default function GenerateResumePage() {
                   ))}
                 </div>
                 {templates.coverLetter.length > 3 && (
-                  <select
+                  <select aria-label="Additional cover letter template"
                     value={formData.cover_letter_template_id || ''}
                     onChange={(e) => setFormData({ ...formData, cover_letter_template_id: e.target.value })}
                     className="mt-3 w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
@@ -1419,7 +1420,7 @@ export default function GenerateResumePage() {
                   </button>
                 </div>
                 <div className="rounded-md border border-slate-800 bg-slate-900 p-4">
-                  <textarea
+                  <textarea aria-label="Resume text"
                     value={resumeFormattedText}
                     onChange={(e) => {
                       setResumeFormattedText(e.target.value);
@@ -1481,7 +1482,7 @@ export default function GenerateResumePage() {
                   </button>
                 </div>
                 <div className="rounded-md border border-slate-800 bg-slate-900 p-4">
-                  <textarea
+                  <textarea aria-label="Cover letter text"
                     value={coverLetterFormattedText}
                     onChange={(e) => {
                       setCoverLetterFormattedText(e.target.value);
@@ -1511,7 +1512,7 @@ function ResumePreview({
       {content.profile !== undefined && (
         <div>
           <h4 className="font-semibold text-amber-300 mb-2">Professional Summary</h4>
-          <textarea
+          <textarea aria-label="Professional summary"
             value={content.profile || ''}
             onChange={(e) => {
               onChange({ ...content, profile: e.target.value });
@@ -1527,7 +1528,7 @@ function ResumePreview({
           {content.experience.map((exp, idx) => (
             <div key={idx} className="mb-4 p-3 bg-slate-800 rounded border border-slate-700">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
-                <input
+                <input aria-label="Job title"
                   type="text"
                   value={exp.title}
                   onChange={(e) => {
@@ -1538,7 +1539,7 @@ function ResumePreview({
                   className="font-semibold bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                   placeholder="Job Title"
                 />
-                <input
+                <input aria-label="Employer"
                   type="text"
                   value={exp.company}
                   onChange={(e) => {
@@ -1550,7 +1551,7 @@ function ResumePreview({
                   placeholder="Company"
                 />
               </div>
-              <input
+              <input aria-label="Employment dates"
                 type="text"
                 value={exp.dates}
                 onChange={(e) => {
@@ -1565,6 +1566,7 @@ function ResumePreview({
                 {exp.bullets.map((bullet, bIdx) => (
                   <textarea
                     key={bIdx}
+                    aria-label={`Experience bullet ${bIdx+1}`}
                     value={bullet}
                     onChange={(e) => {
                       const updated = [...content.experience];
@@ -1596,7 +1598,7 @@ function ResumePreview({
       {content.skills !== undefined && (
         <div>
           <h4 className="font-semibold text-amber-300 mb-2">Core Skills & Tools</h4>
-          <input
+          <input aria-label="Core skills and tools"
             type="text"
             value={content.skills.join(', ')}
             onChange={(e) => {
@@ -1614,7 +1616,7 @@ function ResumePreview({
           {content.education.map((edu, idx) => (
             <div key={idx} className="mb-2 p-2 bg-slate-800 rounded border border-slate-700">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <input
+                <input aria-label="Degree"
                   type="text"
                   value={edu.degree || ''}
                   onChange={(e) => {
@@ -1625,7 +1627,7 @@ function ResumePreview({
                   className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                   placeholder="Degree"
                 />
-                <input
+                <input aria-label="Institution"
                   type="text"
                   value={edu.institution || ''}
                   onChange={(e) => {
@@ -1646,7 +1648,7 @@ function ResumePreview({
           <h4 className="font-semibold text-amber-300 mb-2">Role Alignment</h4>
           {content.role_alignment.summary_of_duties && content.role_alignment.summary_of_duties.length > 0 && (
             <div className="mb-3">
-              <input
+              <input aria-label="Summary of duties heading"
                 type="text"
                 value={content.role_alignment.summary_of_duties_header || 'Summary of Duties'}
                 onChange={(e) => {
@@ -1665,6 +1667,7 @@ function ResumePreview({
                 {content.role_alignment.summary_of_duties.map((bullet, idx) => (
                   <textarea
                     key={idx}
+                    aria-label={`Summary of duties bullet ${idx+1}`}
                     value={bullet}
                     onChange={(e) => {
                       const updated = [...content.role_alignment!.summary_of_duties!];
@@ -1686,7 +1689,7 @@ function ResumePreview({
           )}
           {content.role_alignment.essential_functions && content.role_alignment.essential_functions.length > 0 && (
             <div className="mb-3">
-              <input
+              <input aria-label="Essential functions heading"
                 type="text"
                 value={content.role_alignment.essential_functions_header || 'Essential Functions'}
                 onChange={(e) => {
@@ -1705,6 +1708,7 @@ function ResumePreview({
                 {content.role_alignment.essential_functions.map((bullet, idx) => (
                   <textarea
                     key={idx}
+                    aria-label={`Essential functions bullet ${idx+1}`}
                     value={bullet}
                     onChange={(e) => {
                       const updated = [...content.role_alignment!.essential_functions!];
@@ -1726,7 +1730,7 @@ function ResumePreview({
           )}
           {content.role_alignment.minimum_qualifications && content.role_alignment.minimum_qualifications.length > 0 && (
             <div className="mb-3">
-              <input
+              <input aria-label="Minimum qualifications heading"
                 type="text"
                 value={content.role_alignment.minimum_qualifications_header || 'Minimum Qualifications'}
                 onChange={(e) => {
@@ -1745,6 +1749,7 @@ function ResumePreview({
                 {content.role_alignment.minimum_qualifications.map((bullet, idx) => (
                   <textarea
                     key={idx}
+                    aria-label={`Minimum qualifications bullet ${idx+1}`}
                     value={bullet}
                     onChange={(e) => {
                       const updated = [...content.role_alignment!.minimum_qualifications!];
@@ -1973,6 +1978,7 @@ function CoverLetterPreview({
           {content.body.map((paragraph, idx) => (
             <textarea
               key={idx}
+              aria-label={`Cover letter body paragraph ${idx+1}`}
               value={paragraph}
               onChange={(e) => {
                 const updated = [...content.body];

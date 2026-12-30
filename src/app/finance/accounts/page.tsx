@@ -1182,7 +1182,7 @@ export default function AccountsPage() {
     };
 
     return (
-        <section className="relative flex flex-col lg:flex-row gap-4 py-4 -mx-2 sm:mx-0">
+        <section className="relative flex min-w-0 flex-col gap-4 py-2 lg:flex-row lg:items-start sm:py-4">
             {notification && (
                 <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 rounded-md border border-emerald-600 bg-emerald-950 px-4 py-2 text-xs text-emerald-200 shadow-lg">
                     {notification}
@@ -1190,12 +1190,12 @@ export default function AccountsPage() {
             )}
 
             {/* Left sidebar - Accounts */}
-            <aside className="flex w-full flex-shrink-0 flex-col lg:sticky lg:top-4 lg:h-[calc(100vh-5rem)] lg:w-80">
+            <aside className="flex w-full min-w-0 shrink-0 flex-col lg:w-80">
                 <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-800 bg-slate-900 text-xs">
-                    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5">
+                    <div className="flex shrink-0 flex-col gap-3 border-b border-slate-800 px-4 py-3">
                         <div>
-                            <h2 className="text-sm font-semibold text-slate-100">Accounts</h2>
-                            <p className="text-[11px] text-slate-400">
+                            <h2 className="text-base font-semibold text-slate-100">Accounts</h2>
+                            <p className="mt-2 text-sm text-slate-400">
                                 Net worth:{' '}
                                 <span
                                     className={
@@ -1207,7 +1207,7 @@ export default function AccountsPage() {
                                     {formatCurrency(netWorth)}
                                 </span>
                             </p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
+                            <p className="mt-1 text-sm text-slate-400">
                                 Spendable:{' '}
                                 <span className="font-semibold tabular-nums text-sky-400">
                                     {formatCurrency(spendableTotal)}
@@ -1221,7 +1221,9 @@ export default function AccountsPage() {
                                     )
                                 </span>
                             </p>
-                            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                            <details className="mt-2">
+                                <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-slate-300">Liquidity breakdown</summary>
+                                <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs text-slate-400">
                                 {ACCOUNT_LIQUIDITY_ORDER.map(tag => (
                                     <span key={tag} className="inline-flex items-center gap-1">
                                         <span
@@ -1236,13 +1238,14 @@ export default function AccountsPage() {
                                         </span>
                                     </span>
                                 ))}
-                            </div>
+                                </div>
+                            </details>
                         </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
+                        <div className="grid grid-cols-2 gap-2">
                             <PlaidLinkButton
                                 label="Link bank"
                                 hideInlineError
-                                buttonClassName="rounded-md bg-amber-400 px-2 py-1 text-[10px] font-semibold text-black hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                buttonClassName="min-h-11 w-full rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-black hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
                                 onSuccess={() => {
                                     setNotification(
                                         'Bank linked. Syncing accounts and transactions…'
@@ -1256,13 +1259,14 @@ export default function AccountsPage() {
                             <button
                                 type="button"
                                 onClick={() => setShowAddAccount(v => !v)}
-                                className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-medium text-slate-300 hover:bg-slate-800"
+                                aria-expanded={showAddAccount}
+                                className="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800"
                             >
-                                {showAddAccount ? 'Close' : '+ Manual'}
+                                {showAddAccount ? 'Close form' : '+ Manual'}
                             </button>
                             <Link
                                 href="/finance/settings/integrations"
-                                className="text-[9px] text-slate-500 underline hover:text-slate-300"
+                                className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg text-sm text-slate-300 underline hover:text-white"
                             >
                                 Manage links
                             </Link>
@@ -1278,7 +1282,7 @@ export default function AccountsPage() {
                                 Prefer linking your bank above for live balances. Or add a
                                 manual account:
                             </p>
-                            <input
+                            <input aria-label="Account name"
                                 value={newAccountName}
                                 onChange={e => setNewAccountName(e.target.value)}
                                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -1286,7 +1290,7 @@ export default function AccountsPage() {
                                 autoFocus
                             />
                             <div className="grid grid-cols-2 gap-2">
-                                <select
+                                <select aria-label="New account type"
                                     value={newAccountType}
                                     onChange={e => {
                                         const t = (e.target.value || '') as AccountType | '';
@@ -1304,14 +1308,14 @@ export default function AccountsPage() {
                                         </option>
                                     ))}
                                 </select>
-                                <input
+                                <input aria-label="Starting balance"
                                     value={newStartingBalance}
                                     onChange={e => setNewStartingBalance(e.target.value)}
                                     className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
                                     placeholder="Balance"
                                 />
                             </div>
-                            <select
+                            <select aria-label="Account liquidity"
                                 value={newLiquidity}
                                 onChange={e =>
                                     setNewLiquidity(
@@ -1329,7 +1333,7 @@ export default function AccountsPage() {
                                 ))}
                             </select>
                             {newAccountType === 'credit' && (
-                                <input
+                                <input aria-label="Credit limit"
                                     value={newCreditLimit}
                                     onChange={e => setNewCreditLimit(e.target.value)}
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
@@ -1355,7 +1359,7 @@ export default function AccountsPage() {
                             or + Manual to get started.
                         </p>
                     ) : (
-                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                        <div className="min-w-0 flex-1">
                             {accountsByGroup.map(
                                 ({ group, label, accounts: groupAccounts, groupTotal }) => {
                                     const collapsed = collapsedGroups.has(group);
@@ -1550,9 +1554,11 @@ export default function AccountsPage() {
                                                                 <div
                                                                     role="button"
                                                                     tabIndex={0}
+                                                                    aria-pressed={isSelected}
                                                                     onClick={() => {
                                                                         setSelectedAccountId(acc.id);
                                                                         setTxAccountId(acc.id);
+                                                                        if(window.innerWidth<1024)requestAnimationFrame(()=>document.getElementById('account-detail')?.scrollIntoView({block:'start'}));
                                                                     }}
                                                                     onKeyDown={e => {
                                                                         if (
@@ -1562,9 +1568,10 @@ export default function AccountsPage() {
                                                                             e.preventDefault();
                                                                             setSelectedAccountId(acc.id);
                                                                             setTxAccountId(acc.id);
+                                                                            if(window.innerWidth<1024)requestAnimationFrame(()=>document.getElementById('account-detail')?.scrollIntoView({block:'start'}));
                                                                         }
                                                                     }}
-                                                                    className={`group flex cursor-pointer items-center gap-2 px-3 py-1 transition-colors ${
+                                                                    className={`group flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 transition-colors ${
                                                                         isSelected
                                                                             ? 'bg-emerald-950/60'
                                                                             : 'hover:bg-slate-800/70'
@@ -1669,7 +1676,7 @@ export default function AccountsPage() {
             </aside>
 
             {/* Main content - Breakdown chart or selected account transactions */}
-            <main className="flex-1 min-w-0 space-y-4">
+            <section aria-label="Account details" id="account-detail" className="flex-1 min-w-0 space-y-4 scroll-mt-4">
                 {!selectedAccountId ? (
                     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4 sm:p-6">
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1677,15 +1684,14 @@ export default function AccountsPage() {
                                 <h2 className="text-base font-semibold text-slate-100">
                                     Account breakdown
                                 </h2>
-                                <p className="mt-0.5 text-[11px] text-slate-400">
-                                    Where your money sits across accounts
-                                </p>
+
                             </div>
-                            <div className="flex rounded-md border border-slate-700 bg-slate-950 p-0.5 text-[11px]">
+                            <div role="group" aria-label="Account breakdown grouping" className="grid grid-cols-3 gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1 text-sm">
                                 <button
                                     type="button"
                                     onClick={() => setPieMode('group')}
-                                    className={`rounded px-2.5 py-1 ${
+                                    aria-pressed={pieMode === 'group'}
+                                    className={`min-h-11 rounded-lg px-2 py-2 ${
                                         pieMode === 'group'
                                             ? 'bg-slate-700 text-slate-100'
                                             : 'text-slate-400 hover:text-slate-200'
@@ -1696,7 +1702,8 @@ export default function AccountsPage() {
                                 <button
                                     type="button"
                                     onClick={() => setPieMode('account')}
-                                    className={`rounded px-2.5 py-1 ${
+                                    aria-pressed={pieMode === 'account'}
+                                    className={`min-h-11 rounded-lg px-2 py-2 ${
                                         pieMode === 'account'
                                             ? 'bg-slate-700 text-slate-100'
                                             : 'text-slate-400 hover:text-slate-200'
@@ -1707,7 +1714,8 @@ export default function AccountsPage() {
                                 <button
                                     type="button"
                                     onClick={() => setPieMode('liquidity')}
-                                    className={`rounded px-2.5 py-1 ${
+                                    aria-pressed={pieMode === 'liquidity'}
+                                    className={`min-h-11 rounded-lg px-2 py-2 ${
                                         pieMode === 'liquidity'
                                             ? 'bg-slate-700 text-slate-100'
                                             : 'text-slate-400 hover:text-slate-200'
@@ -1876,15 +1884,17 @@ export default function AccountsPage() {
                 ) : (
                     <>
                         <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-base font-semibold">
+                            <button type="button" onClick={()=>setSelectedAccountId(null)} className="mb-3 min-h-11 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">← Account breakdown</button>
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
                                     {selectedAccount?.name} — Transactions
                                 </h2>
-                                <div className="flex items-center gap-2 text-xs text-slate-300">
+                                <div className="flex items-center gap-2 text-sm text-slate-300">
                                     <button
                                         type="button"
                                         onClick={goToPrevMonth}
-                                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 hover:bg-slate-800"
+                                        aria-label="Previous month"
+                                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 hover:bg-slate-800"
                                     >
                                         ◀
                                     </button>
@@ -1892,7 +1902,8 @@ export default function AccountsPage() {
                                     <button
                                         type="button"
                                         onClick={goToNextMonth}
-                                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 hover:bg-slate-800"
+                                        aria-label="Next month"
+                                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 hover:bg-slate-800"
                                     >
                                         ▶
                                     </button>
@@ -1905,7 +1916,7 @@ export default function AccountsPage() {
                                     No transactions for this account in {monthLabel}.
                                 </p>
                             ) : (
-                                <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+                                <div className="space-y-2">
                                     {[...filteredTransactions]
                                         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                                         .map(tx => {
@@ -2183,7 +2194,7 @@ export default function AccountsPage() {
                         </div>
                     </>
                 )}
-            </main>
+            </section>
         </section>
     );
 }
