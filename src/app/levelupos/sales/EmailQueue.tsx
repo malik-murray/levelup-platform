@@ -32,9 +32,9 @@ async function post<T>(url:string, body:object, method='POST'):Promise<T> {
 
 type Props = {
   leads: Prospect[]; busy:boolean; setBusy:(v:boolean)=>void; connected?:string;
-  replaceLead:(lead:Prospect)=>void; refresh:()=>Promise<void>; total:number;
+  replaceLead:(lead:Prospect)=>void; refresh:()=>Promise<void>; total:number; onShared?:(source:{title:string;body:string})=>void;
 };
-export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,refresh,total}:Props) {
+export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,refresh,total,onShared}:Props) {
   const [edits,setEdits] = useState<Record<string,Draft>>({});
   const [footer,setFooter] = useState('');
   const [matches,setMatches] = useState<Record<string,ContactOption[]>>({});
@@ -161,7 +161,15 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
                 {k==='body'?<textarea className={field} rows={10} value={draft.body} onChange={e=>edit(id,{...draft,body:e.target.value})}/>:
                   <input className={field} value={draft[k]} onChange={e=>edit(id,{...draft,[k]:e.target.value})}/>}
               </label>)}
+              {p.suggestions?.email_template_review_required&&<p className="text-sm text-amber-700 dark:text-amber-300">Shared paragraphs need individual review before approval.</p>}
               <EmailPreview body={draft.body} />
+              {onShared&&<button className={button} type="button" onClick={()=>onShared({title:p.title,body:draft.body})}>Use shared paragraphs</button>}
+              {!p.approved_at&&edits[id]&&<button className={button} type="button" onClick={async()=>{
+                if(lock.current||busy)return;lock.current=true;setBusy(true);
+                try{const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'save_draft',draft}},'PATCH');replaceLead(lead);setReport(old=>[...old,'Saved '+p.title+' · nothing approved or sent']);}
+                catch(e){setReport(old=>[...old,e instanceof Error?e.message:'Save failed']);}
+                finally{lock.current=false;setBusy(false);}
+              }}>Save draft</button>}
               <button className={button} onClick={()=>edit(id,compose(p,draft.destination))}>Rewrite draft</button>
             </div>
           </details>
