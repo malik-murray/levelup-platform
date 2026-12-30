@@ -67,7 +67,7 @@ function parseDateOnly(s: string): Date {
 function nextDatesForWeekdays(start: Date, weekdays: number[], count: number): string[] {
     const sorted = [...new Set(weekdays)].sort((a, b) => a - b);
     const out: string[] = [];
-    let d = new Date(start);
+    const d = new Date(start);
     while (out.length < count) {
         if (sorted.includes(d.getDay())) out.push(toDateOnly(d));
         d.setDate(d.getDate() + 1);

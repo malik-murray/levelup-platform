@@ -90,7 +90,7 @@ export interface Template {
     font?: string;
     fontSize?: number;
     paragraphSpacing?: number;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   is_default: boolean;
   created_at?: string;
@@ -104,7 +104,7 @@ export interface UserSettings {
   default_job_type: JobType;
   default_resume_template_id?: string;
   default_cover_letter_template_id?: string;
-  default_header_footer_options: Record<string, any>;
+  default_header_footer_options: Record<string, unknown>;
   default_visibility_preferences: {
     show_salary?: boolean;
     show_awards?: boolean;
@@ -112,7 +112,7 @@ export interface UserSettings {
     show_languages?: boolean;
     show_certifications?: boolean;
     show_projects?: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   updated_at?: string;
   created_at?: string;
@@ -148,7 +148,7 @@ export interface Generation {
     experience_emphasis?: number; // 0-100
     skills_emphasis?: number; // 0-100
     length?: '1-page' | '2-page';
-    [key: string]: any;
+    [key: string]: unknown;
   };
   job_description: string;
   generated_resume_markdown?: string;

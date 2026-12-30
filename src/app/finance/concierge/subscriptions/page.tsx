@@ -150,7 +150,8 @@ export default function SubscriptionsPage() {
                     <h2 className="text-xl font-semibold mb-4">Pending Confirmation</h2>
                     <div className="space-y-3">
                         {unconfirmedItems.map((item) => {
-                            const category = (item as any).categories?.[0] || (item as any).categories;
+                            const relation = (item as typeof item & {categories?: {name: string} | {name: string}[]}).categories;
+                            const category = Array.isArray(relation) ? relation[0] : relation;
                             const categoryName = category?.name || 'Uncategorized';
 
                             return (
@@ -208,7 +209,8 @@ export default function SubscriptionsPage() {
                     <h2 className="text-xl font-semibold mb-4">Confirmed Subscriptions</h2>
                     <div className="space-y-3">
                         {confirmedItems.map((item) => {
-                            const category = (item as any).categories?.[0] || (item as any).categories;
+                            const relation = (item as typeof item & {categories?: {name: string} | {name: string}[]}).categories;
+                            const category = Array.isArray(relation) ? relation[0] : relation;
                             const categoryName = category?.name || 'Uncategorized';
 
                             return (

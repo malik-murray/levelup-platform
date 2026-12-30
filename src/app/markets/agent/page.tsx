@@ -39,7 +39,7 @@ export default async function MarketAgentPage(){
             </section>
             <section className={panel}><h2 className="text-xl font-bold">Finance-aware moves to review</h2><p className={muted+' mt-2'}>{latest?marketStatus(latest.finance_status):'Waiting for financial analysis'}</p>
                 {latest?<><p className="mt-3 whitespace-pre-wrap text-sm">{latest.finance_context}</p><ol className="mt-4 space-y-3">{latest.moves.map((m,i)=><li key={i} className="rounded-lg bg-slate-500/10 p-3 text-sm"><strong>{m.action}</strong><p className="mt-1">{m.reason}</p><p className={muted+' mt-1'}>Before acting: {m.conditions}</p></li>)}</ol></>:<p className="mt-3 text-sm">No investment budget or recommendation assumed without confirmed financial data.</p>}
-                <p className={muted+' mt-4'}>I'm not a financial advisor. These are considerations, not trade instructions. No trades, transfers, or account changes are made. Prices are dated snapshots.</p><Link href="/levelupos/ask?agent=markets" className="mt-4 inline-block rounded-lg border border-slate-500/50 px-4 py-2 text-sm font-semibold">Ask the market agent</Link>
+                <p className={muted+' mt-4'}>I&apos;m not a financial advisor. These are considerations, not trade instructions. No trades, transfers, or account changes are made. Prices are dated snapshots.</p><Link href="/levelupos/ask?agent=markets" className="mt-4 inline-block rounded-lg border border-slate-500/50 px-4 py-2 text-sm font-semibold">Ask the market agent</Link>
             </section>
         </>}
     </main>;

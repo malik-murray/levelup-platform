@@ -2,6 +2,7 @@
  * Helper functions for fetching and organizing budget groups
  */
 
+import type { PostgrestError } from "@supabase/supabase-js";
 import { supabase } from '@auth/supabaseClient';
 import type { Category, CategoryBudget, Transaction, BudgetGroup, BudgetCategoryRow, BudgetSummary } from './types';
 import { computeMonthCashflow, computeTotalBudgeted, resolveStickyBudgetAmounts, isSavingsInvestingBucket, isPlainTransferCategory } from './budgetOverview';
@@ -47,8 +48,8 @@ async function loadBudgetMonthData(
 
     // Fetch all categories
     // Note: sort_order might not exist if migration hasn't run yet, so we try to select it but handle gracefully
-    let categoriesData: any[] | null = null;
-    let categoriesError: any = null;
+    let categoriesData: (Pick<Category, "id" | "name" | "kind" | "parent_id" | "type"> & {sort_order?: number | null})[] | null = null;
+    let categoriesError: PostgrestError | null = null;
     
     // Get authenticated user
     const { data: { user } } = await supabase.auth.getUser();
@@ -107,8 +108,8 @@ async function loadBudgetMonthData(
 
     // Sort by sort_order if it exists, otherwise by name
     const sortedCategories = [...categoriesData].sort((a, b) => {
-        const orderA = (a as any).sort_order ?? 999999;
-        const orderB = (b as any).sort_order ?? 999999;
+        const orderA = a.sort_order ?? 999999;
+        const orderB = b.sort_order ?? 999999;
         if (orderA !== orderB && orderA !== 999999 && orderB !== 999999) {
             return orderA - orderB;
         }
@@ -620,7 +621,7 @@ export async function duplicateBudgets(
     }
 
     const existingCategoryIds = new Set(
-        (existingBudgets || []).map((b: any) => b.category_id)
+        (existingBudgets || []).map((b) => b.category_id)
     );
 
     // Prepare budgets to insert (only new ones or updates)

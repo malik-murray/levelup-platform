@@ -132,13 +132,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({
                 link_token: linkTokenResponse.data.link_token,
             });
-        } catch (plaidError: any) {
-            console.error('Plaid API error:', plaidError);
+        } catch (plaidError: unknown) {
+            const error = typeof plaidError === "object" && plaidError !== null ? plaidError as {response?: {data?: {error_message?: string; error_code?: string}};message?: string} : {};
+            console.error('Plaid link creation failed');
             // Plaid errors have a specific structure
-            const errorMessage = plaidError?.response?.data?.error_message || 
-                                plaidError?.message || 
+            const errorMessage = error.response?.data?.error_message || 
+                                error.message || 
                                 'Failed to create Link token with Plaid';
-            const errorCode = plaidError?.response?.data?.error_code || 'UNKNOWN';
+            const errorCode = error.response?.data?.error_code || 'UNKNOWN';
             
             return NextResponse.json(
                 { 

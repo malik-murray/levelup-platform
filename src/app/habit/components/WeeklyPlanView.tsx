@@ -187,13 +187,14 @@ export default function WeeklyPlanView() {
             setEvents(eventsData);
 
             // Load or create weekly plan
-            let { data: planData, error: planLoadError } = await supabase
+            const { data: loadedPlan, error: planLoadError } = await supabase
                 .from('habit_weekly_plans')
                 .select('*')
                 .eq('user_id', user.id)
                 .eq('week_start_date', weekStartStr)
                 .maybeSingle();
 
+            let planData = loadedPlan;
             if (planLoadError && planLoadError.code !== 'PGRST116') {
                 // PGRST116 is "not found" which is expected if no plan exists
                 console.error('Error loading weekly plan:', planLoadError);

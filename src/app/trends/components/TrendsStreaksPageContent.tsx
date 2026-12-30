@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { neon } from '@/app/dashboard/neonTheme';
 import type { HabitMomentumRow } from '@/lib/trends/trendsHabitMomentum';
 import type { StreaksPageReadyModel } from '@/app/trends/useStreaksPageData';
@@ -118,10 +118,10 @@ export default function TrendsStreaksPageContent({ model }: Props) {
         });
     }, [habitMomentumRows, categoryFilter, timeFilter]);
 
-    const byNameOrCategory = (a: HabitMomentumRow, b: HabitMomentumRow) =>
+    const byNameOrCategory = useCallback((a: HabitMomentumRow, b: HabitMomentumRow) =>
         sortBy === 'category'
             ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name)
-            : a.name.localeCompare(b.name);
+            : a.name.localeCompare(b.name), [sortBy]);
 
     const goodSorted = useMemo(() => {
         const copy = [...filteredRows];
@@ -145,7 +145,7 @@ export default function TrendsStreaksPageContent({ model }: Props) {
             );
         }
         return copy;
-    }, [filteredRows, streakScope, sortBy]);
+    }, [filteredRows, streakScope, sortBy, byNameOrCategory]);
 
     const badSorted = useMemo(() => {
         const copy =
@@ -172,7 +172,7 @@ export default function TrendsStreaksPageContent({ model }: Props) {
             );
         }
         return copy;
-    }, [filteredRows, streakScope, sortBy]);
+    }, [filteredRows, streakScope, sortBy, byNameOrCategory]);
 
     return (
         <main className="min-w-0 space-y-8 px-4 py-8 pb-12 lg:px-8">

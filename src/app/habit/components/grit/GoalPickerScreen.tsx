@@ -17,11 +17,10 @@ export function GoalPickerScreen({ returnTo }: { returnTo: string }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const draft = getStoredDraft();
-    setSelectedIds(draft?.goal_ids ?? (draft?.goal_id ? [draft.goal_id] : []));
-
     void (async () => {
       const { data: auth } = await supabase.auth.getUser();
+      const draft = getStoredDraft();
+      setSelectedIds(draft?.goal_ids ?? (draft?.goal_id ? [draft.goal_id] : []));
       const uid = auth.user?.id;
       if (!uid) {
         setLoading(false);

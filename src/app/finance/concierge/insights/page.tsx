@@ -6,6 +6,18 @@ import { useFeatureFlags } from '@/lib/featureFlags';
 import { supabase } from '@auth/supabaseClient';
 import { RecommendationTooltip } from '@/components/ExplainabilityTooltip';
 
+function formatNumber(value: unknown, fractionDigits = 0): string {
+    return typeof value === 'number' && Number.isFinite(value)
+        ? value.toLocaleString('en-US', { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits })
+        : 'Unavailable';
+}
+
+function forecastAmount(value: unknown): unknown {
+    if (!Array.isArray(value) || !value.length) return undefined;
+    const first: unknown = value[0];
+    return first && typeof first === 'object' && 'projected_cashflow' in first ? first.projected_cashflow : undefined;
+}
+
 export default function ConciergeInsightsPage() {
     const featureFlags = useFeatureFlags();
     const [loading, setLoading] = useState(true);
@@ -301,7 +313,7 @@ export default function ConciergeInsightsPage() {
                                                             ? 'increasing'
                                                             : 'decreasing'}{' '}
                                                         by{' '}
-                                                        {insight.insight_data.percent_change?.toFixed(1)}% compared to
+                                                        {formatNumber(insight.insight_data.percent_change, 1)}% compared to
                                                         previous month.
                                                     </p>
                                                 </div>
@@ -309,12 +321,9 @@ export default function ConciergeInsightsPage() {
                                             {insight.insight_type === 'recurring_subscription' && (
                                                 <div>
                                                     <p>
-                                                        You have {insight.insight_data.subscription_count} active
+                                                        You have {formatNumber(insight.insight_data.subscription_count)} active
                                                         subscriptions totaling $
-                                                        {insight.insight_data.total_monthly_recurring?.toLocaleString(
-                                                            'en-US',
-                                                            { minimumFractionDigits: 2 }
-                                                        )}{' '}
+                                                        {formatNumber(insight.insight_data.total_monthly_recurring, 2)}{' '}
                                                         per month.
                                                     </p>
                                                 </div>
@@ -322,11 +331,8 @@ export default function ConciergeInsightsPage() {
                                             {insight.insight_type === 'unusual_spend' && (
                                                 <div>
                                                     <p>
-                                                        {insight.insight_data.unusual_count} unusual transactions
-                                                        detected (above ${insight.insight_data.threshold?.toLocaleString(
-                                                            'en-US',
-                                                            { minimumFractionDigits: 2 }
-                                                        )}).
+                                                        {formatNumber(insight.insight_data.unusual_count)} unusual transactions
+                                                        detected (above ${formatNumber(insight.insight_data.threshold, 2)}).
                                                     </p>
                                                 </div>
                                             )}
@@ -334,21 +340,16 @@ export default function ConciergeInsightsPage() {
                                                 <div>
                                                     <p>
                                                         Projected monthly cashflow: $
-                                                        {insight.insight_data.forecast?.[0]?.projected_cashflow?.toLocaleString(
-                                                            'en-US',
-                                                            { minimumFractionDigits: 2 }
-                                                        )}
+                                                        {formatNumber(forecastAmount(insight.insight_data.forecast), 2)}
                                                     </p>
                                                 </div>
                                             )}
                                             {insight.insight_type === 'category_overage' && (
                                                 <div>
                                                     <p>
-                                                        {insight.insight_data.overage_count} categories over budget
+                                                        {formatNumber(insight.insight_data.overage_count)} categories over budget
                                                         with total overage of $
-                                                        {insight.insight_data.total_overage?.toLocaleString('en-US', {
-                                                            minimumFractionDigits: 2,
-                                                        })}
+                                                        {formatNumber(insight.insight_data.total_overage, 2)}
                                                     </p>
                                                 </div>
                                             )}
