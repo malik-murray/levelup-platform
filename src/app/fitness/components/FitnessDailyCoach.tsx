@@ -9,6 +9,7 @@ import { createWorkoutPlanFromGeneratedPlan, getWorkoutPlanWithItems, listWorkou
 import { dailyCoachDecision, type DailyActivity, type DailyReadiness, type DailyVenue } from '@/lib/fitness/dailyCoach';
 import { draftDailyStrength } from '@/lib/fitness/dailyStrengthPlan';
 import { hasUnreviewedLimitations } from '@/lib/fitness/localPlanOptions';
+import FitnessWellnessJournal from './FitnessWellnessJournal';
 import type { GeneratedWorkoutItem } from '@/lib/fitness/workoutGenerator';
 
 type Props = {
@@ -28,7 +29,7 @@ const field = 'w-full min-h-11 rounded-lg border border-zinc-600 bg-zinc-900 p-2
 export default function FitnessDailyCoach({ profile, hasScheduledWorkout, hasInProgressSession, trainedToday, children }: Props) {
     const [readiness,setReadiness] = useState<DailyReadiness>('unanswered');
     const [activity,setActivity] = useState<DailyActivity>('strength');
-    const [venue,setVenue] = useState<DailyVenue>(profile.equipment_access.includes('full_gym')?'gym':'home');
+    const [venue,setVenue] = useState<DailyVenue>(profile.equipment_access.includes('full_gym')?'gym':profile.equipment_access.includes('dumbbells')?'home_dumbbells':'home');
     const [minutes,setMinutes] = useState(Math.max(15,Math.min(60,profile.session_duration_minutes)));
     const [reviewedPlan,setReviewedPlan] = useState(false);
     const [draft,setDraft] = useState<{items:GeneratedWorkoutItem[]; key:string}|null>(null);
@@ -60,7 +61,7 @@ export default function FitnessDailyCoach({ profile, hasScheduledWorkout, hasInP
             if(!user || user.id!==profile.user_id) throw new Error('Sign in again to save your session.');
             const latest=await getFitnessUserProfileForUser(user.id,supabase);
             if(!latest || latest.updated_at!==profile.updated_at || hasUnreviewedLimitations(latest.injuries_limitations)) throw new Error('Your profile needs review. Refresh before saving a workout.');
-            const name=`Daily coach · ${venue} · ${minutes} min · ${today()}`;
+            const name=`Daily coach · ${venue==='home_dumbbells'?'home dumbbells':venue} · ${minutes} min · ${today()}`;
             const existing=(await listWorkoutPlansForUser(user.id,supabase)).find(p=>p.name===name);
             if(existing){
                 const saved=await getWorkoutPlanWithItems(existing.id,supabase);
@@ -93,7 +94,7 @@ export default function FitnessDailyCoach({ profile, hasScheduledWorkout, hasInP
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <label className="text-xs text-zinc-400">Activity<select value={activity} className={field} onChange={e=>{reset();setActivity(e.target.value as DailyActivity)}}><option value="strength">Strength</option><option value="basketball">Basketball</option><option value="recovery">Recovery</option></select></label>
-                    <label className="text-xs text-zinc-400">Equipment<select value={venue} className={field} onChange={e=>{reset();setVenue(e.target.value as DailyVenue)}}><option value="gym">Gym</option><option value="home">Home (bodyweight)</option></select></label>
+                    <label className="text-xs text-zinc-400">Equipment<select value={venue} className={field} onChange={e=>{reset();setVenue(e.target.value as DailyVenue)}}><option value="gym">Gym</option><option value="home">Home (bodyweight)</option><option value="home_dumbbells">Home (dumbbells)</option></select></label>
                     <label className="text-xs text-zinc-400">Time (minutes)<input type="number" min={15} max={60} step={5} value={minutes} className={field} onChange={e=>{reset();setMinutes(Number(e.target.value));}}/></label>
                 </div>
             </fieldset>
@@ -105,7 +106,7 @@ export default function FitnessDailyCoach({ profile, hasScheduledWorkout, hasInP
             {activeDraft && <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-white">Your {minutes}-minute session</h3>
                 <p className="text-xs text-zinc-400">Warm up gradually, include rest, and cool down. Keep repetitions controlled and finish with time to spare.</p>
-                {venue==='home'&&<p className="text-xs text-zinc-400">Equipment-free option; not a complete replacement for gym pulling exercises.</p>}
+                {venue!=='gym'&&<p className="text-xs text-zinc-400">Home option; not a complete replacement for gym pulling exercises.</p>}
                 <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800 px-3">
                     {activeDraft.map(item=><li key={item.exercise.slug} className="py-2 text-sm"><p className="font-medium text-white">{item.exercise.name}</p><p className="text-xs text-zinc-400">{item.sets} sets · {item.repRange} · {item.restSeconds}s rest</p></li>)}
                 </ul>
@@ -116,11 +117,12 @@ export default function FitnessDailyCoach({ profile, hasScheduledWorkout, hasInP
             <div className="grid grid-cols-2 gap-2 text-xs">
                 <Link className="rounded-lg border border-zinc-700 p-3 text-amber-300" href="/fitness/metrics?date=today">Sleep, water &amp; weight</Link>
                 <Link className="rounded-lg border border-zinc-700 p-3 text-amber-300" href="/fitness/meals?add=true">Log nutrition</Link>
-                <Link className="rounded-lg border border-zinc-700 p-3 text-amber-300" href="/fitness/workouts">Log basketball / mobility</Link>
+                <Link className="rounded-lg border border-zinc-700 p-3 text-amber-300" href="/fitness/workouts">Quick log exercises</Link>
                 <Link className="rounded-lg border border-zinc-700 p-3 text-amber-300" href="/fitness/progress">Training progress</Link>
             </div>
-            <p className="text-xs text-zinc-500">Check-in choices are temporary; saved plans and activity/metric logs are stored in your account. Supplement and recovery journals are not yet tracked separately.</p>
+            <p className="text-xs text-zinc-500">Check-in choices are temporary; saved plans and activity/metric logs are stored in your account.</p>
         </section>
         {children(decision.allowScheduledStart)}
+        <FitnessWellnessJournal userId={profile.user_id} strengthTarget={profile.days_per_week}/>
     </div>;
 }
