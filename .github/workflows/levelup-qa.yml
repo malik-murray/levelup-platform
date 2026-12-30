@@ -11,6 +11,10 @@ on:
         options: [preview, production-public]
         default: preview
         required: true
+      expected_sha:
+        description: Exact reviewed Vercel commit SHA (required for preview)
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -28,13 +32,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs
+      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs
       - name: Install isolated Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
           "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
       - name: Exercise a synthetic app, never real accounts
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --test qa/fixture.test.cjs
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
   preview:
     name: Authenticated preview navigation
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'preview'
@@ -56,6 +60,7 @@ jobs:
       - name: Check preview configuration and scan pages
         env:
           QA_MODE: preview
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
           QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
           QA_PREVIEW_SUPABASE_ORIGIN: ${{ vars.QA_PREVIEW_SUPABASE_ORIGIN }}
@@ -65,7 +70,7 @@ jobs:
           QA_TEST_USER_ID: ${{ secrets.QA_TEST_USER_ID }}
           QA_VERCEL_SECRET: ${{ secrets.QA_VERCEL_SECRET }}
           QA_SYNTHETIC_DATA: ${{ vars.QA_SYNTHETIC_DATA }}
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node qa/browser.cjs
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
       - name: Publish sanitized counts only
         if: always()
         uses: actions/upload-artifact@v4
@@ -96,7 +101,7 @@ jobs:
         env:
           QA_MODE: production-public
           QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node qa/browser.cjs
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
       - name: Publish sanitized counts only
         if: always()
         uses: actions/upload-artifact@v4
