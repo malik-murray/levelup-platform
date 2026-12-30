@@ -355,7 +355,7 @@ IMPORTANT:
   return prompt;
 }
 
-function buildUserDataSection(profile: UserProfileDefaults, options: any): string {
+function buildUserDataSection(profile: UserProfileDefaults, options: GenerationRequest['options']): string {
   let section = '';
 
   if (profile.full_name) section += `Name: ${profile.full_name}\n`;
@@ -366,7 +366,7 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
 
   if (profile.experience && profile.experience.length > 0) {
     section += '\nWORK EXPERIENCE:\n';
-    profile.experience.forEach((exp: any) => {
+    profile.experience.forEach((exp) => {
       section += `- ${exp.title} at ${exp.company}`;
       if (exp.location) section += ` (${exp.location})`;
       if (exp.startDate) {
@@ -388,7 +388,7 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
 
   if (profile.education && profile.education.length > 0) {
     section += '\nEDUCATION:\n';
-    profile.education.forEach((edu: any) => {
+    profile.education.forEach((edu) => {
       section += `- ${edu.degree} from ${edu.institution}`;
       if (edu.location) section += ` (${edu.location})`;
       if (edu.graduationDate) section += ` | ${edu.graduationDate}`;
@@ -404,14 +404,14 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
       if (typeof skills[0] === 'string') {
         section += skills.join(', ') + '\n';
       } else {
-        section += skills.map((s: any) => s.name || s).join(', ') + '\n';
+        section += skills.map(s => typeof s === 'string' ? s : s.name).join(', ') + '\n';
       }
     }
   }
 
   if (options.show_certifications && profile.certifications && profile.certifications.length > 0) {
     section += '\nCERTIFICATIONS:\n';
-    profile.certifications.forEach((cert: any) => {
+    profile.certifications.forEach((cert) => {
       section += `- ${cert.name} from ${cert.issuer || 'N/A'}`;
       if (cert.date) section += ` (${cert.date})`;
       section += '\n';
@@ -420,7 +420,7 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
 
   if (options.show_awards && profile.awards && profile.awards.length > 0) {
     section += '\nAWARDS & RECOGNITION:\n';
-    profile.awards.forEach((award: any) => {
+    profile.awards.forEach((award) => {
       section += `- ${award.title}`;
       if (award.issuer) section += ` from ${award.issuer}`;
       if (award.date) section += ` (${award.date})`;
@@ -430,7 +430,7 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
 
   if (options.show_service && profile.service && profile.service.length > 0) {
     section += '\nSERVICE / VOLUNTEER WORK:\n';
-    profile.service.forEach((svc: any) => {
+    profile.service.forEach((svc) => {
       section += `- ${svc.role} at ${svc.organization}`;
       if (svc.startDate) {
         section += ` | ${svc.startDate}`;
@@ -444,14 +444,14 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
 
   if (options.show_languages && profile.languages && profile.languages.length > 0) {
     section += '\nLANGUAGES:\n';
-    profile.languages.forEach((lang: any) => {
+    profile.languages.forEach((lang) => {
       section += `- ${lang.name}: ${lang.proficiency || 'N/A'}\n`;
     });
   }
 
   if (options.show_projects && profile.projects && profile.projects.length > 0) {
     section += '\nPROJECTS:\n';
-    profile.projects.forEach((proj: any) => {
+    profile.projects.forEach((proj) => {
       section += `- ${proj.name}: ${proj.description || ''}`;
       if (proj.technologies && proj.technologies.length > 0) {
         section += ` (Technologies: ${proj.technologies.join(', ')})`;
@@ -463,7 +463,7 @@ function buildUserDataSection(profile: UserProfileDefaults, options: any): strin
   return section;
 }
 
-function buildTemplateInstructions(template: Template | undefined, options: any): string {
+function buildTemplateInstructions(template: Template | undefined, options: GenerationRequest['options']): string {
   if (!template) {
     return 'FORMAT: Use a clean, professional format with standard sections.';
   }
@@ -504,7 +504,7 @@ function buildToneInstructions(tone: Tone): string {
   return instructions[tone] || instructions.professional;
 }
 
-function buildVisibilityInstructions(options: any): string {
+function buildVisibilityInstructions(options: GenerationRequest['options']): string {
   const instructions: string[] = [];
 
   if (!options.show_awards) {

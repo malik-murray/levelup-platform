@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -21,14 +21,14 @@ export async function POST(
                 get(name: string) {
                     return cookieStore.get(name)?.value;
                 },
-                set(name: string, value: string, options: any) {
+                set(name: string, value: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, value, options);
                     } catch (error) {
                         // Ignore cookie set errors in API routes
                     }
                 },
-                remove(name: string, options: any) {
+                remove(name: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, '', { ...options, maxAge: 0 });
                     } catch (error) {
@@ -59,7 +59,7 @@ export async function POST(
             .single();
 
         // Prepare update data
-        const updateData: any = {
+        const updateData: {user_id: string; article_id: string; updated_at: string; is_saved?: boolean; is_archived?: boolean; preferred_summary_length?: number} = {
             user_id: user.id,
             article_id: articleId,
             updated_at: new Date().toISOString(),

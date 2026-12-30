@@ -108,6 +108,8 @@ export default function GenerateResumePage() {
     resume: GeneratedResumeContent;
     cover_letter: GeneratedCoverLetterContent;
     generation_id: string;
+    resume_docx_base64?: string;
+    cover_letter_docx_base64?: string;
   } | null>(null);
   const [resumeFormattedText, setResumeFormattedText] = useState<string>('');
   const [coverLetterFormattedText, setCoverLetterFormattedText] = useState<string>('');
@@ -505,7 +507,7 @@ export default function GenerateResumePage() {
         generation_id: data.generation_id,
         resume_docx_base64: data.resume_docx_base64,
         cover_letter_docx_base64: data.cover_letter_docx_base64,
-      } as any);
+      });
 
       // Format the content for display
       setResumeFormattedText(formatResumeContent(data.resume, profile));
@@ -800,7 +802,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Work Experience ({profile.experience.length} position{profile.experience.length > 1 ? 's' : ''})</label>
                       <div className="space-y-3 max-h-64 overflow-y-auto">
-                        {profile.experience.map((exp: any, idx: number) => (
+                        {profile.experience.map((exp, idx: number) => (
                           <div key={idx} className="p-3 bg-slate-900 rounded border border-slate-800">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
                               <div>
@@ -843,7 +845,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Education ({profile.education.length} entry{profile.education.length > 1 ? 'ies' : 'y'})</label>
                       <div className="space-y-2 max-h-40 overflow-y-auto">
-                        {profile.education.map((edu: any, idx: number) => (
+                        {profile.education.map((edu, idx: number) => (
                           <div key={idx} className="p-3 bg-slate-900 rounded border border-slate-800">
                             <div className="text-sm text-slate-200">
                               <span className="font-semibold">{edu.degree || 'N/A'}</span>
@@ -869,7 +871,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Certifications ({profile.certifications.length})</label>
                       <div className="space-y-1 max-h-32 overflow-y-auto">
-                        {profile.certifications.map((cert: any, idx: number) => (
+                        {profile.certifications.map((cert, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {cert.name}{cert.issuer && ` from ${cert.issuer}`}{cert.date && ` (${cert.date})`}
                           </div>
@@ -883,7 +885,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Projects ({profile.projects.length})</label>
                       <div className="space-y-2 max-h-32 overflow-y-auto">
-                        {profile.projects.map((proj: any, idx: number) => (
+                        {profile.projects.map((proj, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             <span className="font-semibold text-slate-300">{proj.name}</span>
                             {proj.description && <span>: {proj.description.substring(0, 100)}{proj.description.length > 100 ? '...' : ''}</span>}
@@ -898,7 +900,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Languages</label>
                       <div className="text-sm text-slate-400">
-                        {profile.languages.map((lang: any, idx: number) => (
+                        {profile.languages.map((lang, idx: number) => (
                           <span key={idx} className="inline-block mr-3 mb-2">
                             {lang.name} ({lang.proficiency || 'N/A'})
                           </span>
@@ -912,7 +914,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Awards ({profile.awards.length})</label>
                       <div className="space-y-1 max-h-24 overflow-y-auto">
-                        {profile.awards.map((award: any, idx: number) => (
+                        {profile.awards.map((award, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {award.title}{award.issuer && ` from ${award.issuer}`}{award.date && ` (${award.date})`}
                           </div>
@@ -926,7 +928,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Service & Volunteer ({profile.service.length})</label>
                       <div className="space-y-1 max-h-24 overflow-y-auto">
-                        {profile.service.map((svc: any, idx: number) => (
+                        {profile.service.map((svc, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {svc.role} at {svc.organization}
                             {svc.startDate && <span className="ml-2">({svc.startDate} - {svc.endDate || 'Present'})</span>}
@@ -1871,7 +1873,7 @@ function CoverLetterTemplatePreview({ template }: { template: Template }) {
           </>
         ) : isModern ? (
           <>
-            I'm excited to apply for this role. My experience in software development and passion for innovation make me an ideal candidate...
+            I&apos;m excited to apply for this role. My experience in software development and passion for innovation make me an ideal candidate...
           </>
         ) : (
           <>

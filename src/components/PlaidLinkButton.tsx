@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { usePlaidLink } from 'react-plaid-link';
+import { usePlaidLink, type PlaidLinkOnSuccessMetadata } from 'react-plaid-link';
 import { supabase } from '@auth/supabaseClient';
 
 interface PlaidLinkButtonProps {
@@ -54,7 +54,7 @@ export function PlaidLinkButton({
                     const errorDetails = errorData.details ? ` (${errorData.details})` : '';
                     
                     // Log the full error for debugging
-                    console.log('Plaid API Error:', { errorMessage, errorData, status: response.status });
+                    console.warn('Plaid link request failed', response.status);
                     
                     // Handle configuration errors gracefully
                     if (errorMessage.includes('not configured') || errorMessage.includes('Plaid Client ID') || errorMessage.includes('Plaid Secret')) {
@@ -70,7 +70,7 @@ export function PlaidLinkButton({
                 setLinkToken(data.link_token);
                 setError(null); // Clear error on success
             } catch (err) {
-                console.error('Error fetching Link token:', err);
+                console.error('Error fetching Link token');
                 setError(err instanceof Error ? err.message : 'Failed to initialize Plaid Link');
                 if (onError) {
                     onError(err instanceof Error ? err : new Error('Unknown error'));
@@ -83,7 +83,7 @@ export function PlaidLinkButton({
 
     // Handle successful Plaid Link connection
     const onPlaidSuccess = useCallback(
-        async (publicToken: string, metadata: any) => {
+        async (publicToken: string, metadata: PlaidLinkOnSuccessMetadata) => {
             setLoading(true);
             setError(null);
 
@@ -122,8 +122,7 @@ export function PlaidLinkButton({
                 });
 
                 if (!syncResponse.ok) {
-                    const errorData = await syncResponse.json();
-                    console.warn('Sync failed:', errorData);
+                    console.warn('Sync failed', syncResponse.status);
                     // Don't throw - the connection was successful, sync can be retried
                 }
 
@@ -131,7 +130,7 @@ export function PlaidLinkButton({
                     onSuccess();
                 }
             } catch (err) {
-                console.error('Error processing Plaid connection:', err);
+                console.error('Error processing Plaid connection');
                 const errorMessage = err instanceof Error ? err.message : 'Failed to connect bank account';
                 setError(errorMessage);
                 if (onError) {
@@ -149,7 +148,7 @@ export function PlaidLinkButton({
         onSuccess: onPlaidSuccess,
         onExit: (err, metadata) => {
             if (err) {
-                console.error('Plaid Link exit error:', err);
+                console.error('Plaid Link exit error');
                 setError(err.error_message || 'Connection cancelled');
             }
         },

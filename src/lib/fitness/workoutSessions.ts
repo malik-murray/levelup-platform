@@ -107,7 +107,7 @@ export async function createSessionFromPlan(
         status: 'in_progress',
         name: plan.name,
         notes: null,
-    } as any;
+    };
 
     const { data: sessionData, error: sessionError } = await client
         .from('fitness_workout_sessions')
@@ -190,7 +190,7 @@ export async function createSessionFromPlanDay(
         name: `${plan.name} • Day ${targetDay}`,
         notes: null,
         program_schedule_id: options?.programScheduleId ?? null,
-    } as any;
+    };
 
     const { data: sessionData, error: sessionError } = await client
         .from('fitness_workout_sessions')
@@ -559,7 +559,7 @@ export async function getExerciseHistoryForUser(
 
     const result: ExerciseHistoryEntry[] = [];
     for (const row of data ?? []) {
-        const session = (row as any).fitness_workout_sessions;
+        const session = row.fitness_workout_sessions as unknown as Pick<WorkoutSession, "user_id" | "status" | "started_at" | "ended_at"> | null;
         if (!session || session.user_id !== user.id || session.status !== 'completed') continue;
 
         result.push({
@@ -731,7 +731,7 @@ export async function getTrainingConsistencyForUser(
     let currentStreak = 0;
     const anchor = trainedToday ? todayStr : dateSet.has(yesterdayStr) ? yesterdayStr : null;
     if (anchor) {
-        let d = new Date(anchor + 'T12:00:00');
+        const d = new Date(anchor + 'T12:00:00');
         while (true) {
             const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             if (!dateSet.has(key)) break;
@@ -1206,8 +1206,8 @@ export async function getPreviousLoggedPerformanceForExercises(
 
     const result: Record<string, PreviousWorkoutPerformanceItem | null> = {};
 
-    (data ?? []).forEach((row: any) => {
-        const session = row.fitness_workout_sessions;
+    (data ?? []).forEach((row) => {
+        const session = row.fitness_workout_sessions as unknown as Pick<WorkoutSession, "user_id" | "status" | "started_at" | "ended_at"> | null;
         if (!session) return;
         if (session.user_id !== userId) return;
         if (session.status !== 'completed') return;
@@ -1586,7 +1586,7 @@ export async function createQuickLogSession(
         status: 'in_progress',
         name: quickLogSessionName(entry, exercise?.name ?? null),
         notes: null,
-    } as any;
+    };
 
     const { data: sessionData, error: sessionError } = await client
         .from('fitness_workout_sessions')

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { UserSurveyInput, UserSurvey } from '@/lib/financial-concierge/types';
 import { createOrUpdateUserProfile } from '@/lib/financial-concierge/userProfileService';
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
                 get(name: string) {
                     return cookieStore.get(name)?.value;
                 },
-                set(name: string, value: string, options: any) {
+                set(name: string, value: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, value, options);
                     } catch (error) {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
                         // This can be ignored if you have middleware refreshing user sessions.
                     }
                 },
-                remove(name: string, options: any) {
+                remove(name: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, '', { ...options, maxAge: 0 });
                     } catch (error) {
@@ -61,9 +61,9 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({ survey: data as UserSurvey });
     } catch (error) {
-        console.error('Error fetching survey:', error);
+        console.error('Survey read failed');
         return NextResponse.json(
-            { error: error instanceof Error ? error.message : 'Failed to fetch survey' },
+            { error: 'Failed to fetch survey' },
             { status: 500 }
         );
     }
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
                 get(name: string) {
                     return cookieStore.get(name)?.value;
                 },
-                set(name: string, value: string, options: any) {
+                set(name: string, value: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, value, options);
                     } catch (error) {
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
                         // This can be ignored if you have middleware refreshing user sessions.
                     }
                 },
-                remove(name: string, options: any) {
+                remove(name: string, options: CookieOptions) {
                     try {
                         cookieStore.set(name, '', { ...options, maxAge: 0 });
                     } catch (error) {
@@ -134,12 +134,7 @@ export async function POST(request: NextRequest) {
         }
 
         if (authError || !user || !sessionToken) {
-            console.error('Auth error in survey POST:', {
-                error: authError,
-                hasToken: !!accessToken,
-                hasSessionToken: !!sessionToken,
-                cookieCount: cookieStore.getAll().length,
-            });
+            console.error('Survey authorization failed');
             return NextResponse.json(
                 { error: 'Unauthorized - please log in to complete the survey' },
                 { status: 401 }
@@ -176,7 +171,6 @@ export async function POST(request: NextRequest) {
 
         if (checkError && checkError.code !== 'PGRST116') {
             // PGRST116 is "not found" which is fine, but other errors are not
-            console.error('Error checking for existing survey:', checkError);
             throw checkError;
         }
 
@@ -210,9 +204,6 @@ export async function POST(request: NextRequest) {
                 .single();
 
             if (error) {
-                console.error('Error updating survey:', error);
-                console.error('Survey data:', surveyData);
-                console.error('Using authenticated client:', !!sessionToken);
                 throw error;
             }
             survey = data as UserSurvey;
@@ -225,10 +216,6 @@ export async function POST(request: NextRequest) {
                 .single();
 
             if (error) {
-                console.error('Error inserting survey:', error);
-                console.error('Survey data:', surveyData);
-                console.error('User ID:', user.id);
-                console.error('Using authenticated client:', !!sessionToken);
                 throw error;
             }
             survey = data as UserSurvey;
@@ -240,7 +227,6 @@ export async function POST(request: NextRequest) {
         try {
             profile = await createOrUpdateUserProfile(user.id, survey, authenticatedSupabase);
         } catch (profileError) {
-            console.error('Error creating/updating profile:', profileError);
             // Don't fail the survey save if profile creation fails
             // The profile can be created later
         }
@@ -250,36 +236,8 @@ export async function POST(request: NextRequest) {
             profile,
             message: 'Survey saved successfully',
         });
-    } catch (error) {
-        console.error('Error saving survey:', error);
-        
-        // Extract more details from the error
-        let errorMessage = 'Failed to save survey';
-        let errorDetails: any = {};
-        
-        if (error instanceof Error) {
-            errorMessage = error.message;
-            errorDetails.message = error.message;
-            errorDetails.stack = error.stack;
-        }
-        
-        // If it's a Supabase error, extract details
-        if (error && typeof error === 'object' && 'code' in error) {
-            errorDetails.code = (error as any).code;
-            errorDetails.details = (error as any).details;
-            errorDetails.hint = (error as any).hint;
-            errorMessage = `${errorMessage} (${(error as any).code || 'unknown'})`;
-        }
-        
-        console.error('Error details:', errorDetails);
-        
-        return NextResponse.json(
-            { 
-                error: errorMessage,
-                details: errorDetails,
-            },
-            { status: 500 }
-        );
+    } catch {
+        console.error('Survey save failed');
+        return NextResponse.json({ error: 'Failed to save survey' }, { status: 500 });
     }
 }
-

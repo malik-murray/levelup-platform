@@ -57,9 +57,10 @@ export default function AlertsPage() {
                 // Column exists, check the value
                 setAlertsEnabled(data?.eth_swing_alerts_enabled === true);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const details = typeof error === "object" && error !== null ? error as {code?: string; message?: string} : {};
             console.error('Error checking alerts enabled:', error);
-            if (error?.code === '42703' || error?.message?.includes('column') || error?.message?.includes('does not exist')) {
+            if (details.code === '42703' || details.message?.includes('column') || details.message?.includes('does not exist')) {
                 setAlertsEnabled(null); // Migration not run
             } else {
                 setAlertsEnabled(false);

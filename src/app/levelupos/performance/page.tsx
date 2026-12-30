@@ -105,7 +105,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
           <div>Personal / unclear subscriptions<br/><strong>{display(overview.personal)}</strong></div>
           <div>Recurring monthly equivalent<br/><strong>{display(overview.recurring)}</strong></div>
           <div>OpenAI provider total (month)<br/><strong>{providerOpenAI?usd(Number(providerOpenAI.confirmed_usd)):'Unavailable'}</strong><p className="text-xs opacity-75">Accrued, not a payment</p></div>
-          <div>Today's API estimate<br/><strong>{display(todayUsage.estimate)}</strong></div>
+          <div>Today&apos;s API estimate<br/><strong>{display(todayUsage.estimate)}</strong></div>
           <div>Metered GPT estimate (month)<br/><strong>{monthPriced.length?usd(estimatedMonth):'Unavailable'}</strong></div>
           <div>Projected API estimate<br/><strong>{projection===null||monthUsage.error?'Unavailable':usd(projection)}</strong></div>
         </div>
