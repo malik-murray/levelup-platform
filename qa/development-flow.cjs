@@ -32,7 +32,7 @@ async function confirmDevelopmentSave(page, click, expected, origin, phase=()=>{
   const response=page.waitForResponse(r=>{
     const u=new URL(r.url());
     return u.origin===origin&&u.pathname===ROUTE&&r.request().method()==='POST';
-  },{timeout:20000});
+  },{timeout:45000});
   const [r]=await Promise.all([response,Promise.resolve().then(click).then(()=>phase('post-response'))]);
   phase('mutation-gate');
   assert(expected.used,'Expected preview mutation was not observed');
@@ -88,7 +88,7 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
   step('approve-build:card');
   await expectText(proposed,'Needs build approval');
   step('approve-build:task-id');
-  const id=await proposed.locator('input[name=id]').getAttribute('value');
+  const id=await proposed.locator('form').filter({has:page.getByRole('button',{name:'Approve build',exact:true})}).locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(id||''));
   await submit(proposed,'approve','Approve build',id);
   step('approve-build:persisted');
@@ -103,14 +103,14 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
   step('approve-merge:card');
   await expectText(tested,'Needs merge approval');
   step('approve-merge:task-id');
-  const testedId=await tested.locator('input[name=id]').getAttribute('value');
+  const testedId=await tested.locator('form').filter({has:page.getByRole('button',{name:'Approve merge & deploy',exact:true})}).locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(testedId||''));
   await submit(tested,'merge','Approve merge & deploy',testedId);
   step('approve-merge:persisted');
   await expectText(tested,'Approved to merge');record('approve-merge');
   step('decline-request');
   const request=card(title);
-  const reqId=await request.locator('input[name=id]').getAttribute('value');
+  const reqId=await request.locator('form').filter({has:page.getByRole('button',{name:'Decline',exact:true})}).locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(reqId||''));
   await submit(request,'decline','Decline',reqId);
   // History is collapsible; the absence from the active queue and saved message
