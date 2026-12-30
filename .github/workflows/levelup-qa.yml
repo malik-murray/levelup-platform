@@ -67,13 +67,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Report exact baseline commit
-        run: git rev-parse HEAD
+      - name: Select exact first parent of tested PR merge commit
+        run: |
+          git rev-parse --verify HEAD^2 >/dev/null
+          git checkout --detach HEAD^1
+          git rev-parse HEAD
       - name: Install locked application dependencies
         run: npm ci --ignore-scripts
       - name: Full baseline lint
