@@ -3,11 +3,10 @@
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import LockedAppPreview from '@/components/access/LockedAppPreview';
 import type { AppKey } from '@/lib/access/types';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function parseAppParam(value: string | null): Exclude<AppKey, 'dashboard' | 'habit' | 'settings'> | null {

@@ -1,5 +1,6 @@
 'use client';
 
+import EmailPreview from './EmailPreview';
 import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
 import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
@@ -154,6 +155,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
                 {k==='body'?<textarea className={field} rows={10} value={draft.body} onChange={e=>edit(id,{...draft,body:e.target.value})}/>:
                   <input className={field} value={draft[k]} onChange={e=>edit(id,{...draft,[k]:e.target.value})}/>}
               </label>)}
+              <EmailPreview body={draft.body} />
               <button className={button} onClick={()=>edit(id,compose(p,draft.destination))}>Rewrite draft</button>
             </div>
           </details>
@@ -168,7 +170,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
       </div>
       {allowed && confirm===signature && <div className="space-y-3 rounded-xl border border-amber-500 p-3 [overflow-wrap:anywhere]">
         <strong>Send {approved.length} individual emails from {sender}?</strong>
-        {approved.map(r=><details key={r.id}><summary className="cursor-pointer">{r.draft.destination} · {r.draft.subject}</summary><p className="whitespace-pre-wrap">{r.draft.body}</p></details>)}
+        {approved.map(r=><details key={r.id}><summary className="cursor-pointer">{r.draft.destination} · {r.draft.subject}</summary><EmailPreview body={r.draft.body} fallback /></details>)}
         <p>Keep this page open until processing finishes. Up to 20 attempts per rolling 24 hours.</p>
         <button className={primary} onClick={()=>run('send')}>Confirm &amp; send</button> <button className={button} onClick={()=>setConfirm('')}>Cancel</button>
       </div>}

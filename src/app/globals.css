@@ -486,3 +486,7 @@ body {
         animation: none !important;
     }
 }
+
+.font-outfit {
+  font-family: "Outfit Variable", Arial, sans-serif;
+}

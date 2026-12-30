@@ -18,6 +18,24 @@ const fallback = { subject: 'Make room for growth without extra admin', task: 'r
 const normalize = (s: string) => s.trim().toLowerCase();
 const optOut = 'If you prefer no further emails, just reply “no thanks.”';
 
+const proof = 'I’ve spent a decade building automation systems in the federal sector for teams of hundreds supporting programs that manage billions of dollars. One intake system I built increased throughput by 53%.';
+const offer = [
+  'I recently launched Level Up Solutions and am selecting three businesses for one custom automation each as I build my commercial portfolio.',
+  'No Charge and no ongoing commitment.',
+  'I’d simply ask for honest feedback and, if you’re satisfied with the results, a testimonial and a referral.',
+].join('\n\n');
+
+export function foundingEmail(body: string) {
+  if (!body.trim() || body.includes(offer)) return body;
+  const paragraphs = body.trim().split(/\n\s*\n/);
+  const ask = paragraphs.findIndex(p => /15[ -]minute/i.test(p));
+  const closing = paragraphs.findIndex(p => /^(best[ ,]|malik(?: murray)?$|thanks,|regards,|if you prefer|to opt out)/im.test(p));
+  const index = ask > 0 ? ask : closing > 0 ? closing : paragraphs.length;
+  paragraphs.splice(index, 0, offer);
+  if (!/no further emails|opt.out|unsubscribe|to opt out/i.test(body)) paragraphs.push(optOut);
+  return paragraphs.join('\n\n');
+}
+
 // The scheduler's company-specific copy is preferred. For legacy suggestions, use
 // a conservative, evidence-led local rewrite without a paid model call.
 export function outcomeEmailDraft(p: Prospect, destination: string, sender: string): Draft {
@@ -29,7 +47,7 @@ export function outcomeEmailDraft(p: Prospect, destination: string, sender: stri
   const hasProof = /53%/.test(original) && /hundreds/i.test(original) && /billions/i.test(original);
   if (hasProof && subject && /15[ -]minute/i.test(original) && !/20[ -]minute|\[[^\]]+\]|https?:\/\/|\bguarantee(?:d|s)?\b/i.test(original) &&
       !/^which .+\?$/i.test(subject)) {
-    const body = /no further emails|opt.out|unsubscribe/i.test(original) ? original : original + '\n\n' + optOut;
+    const body = foundingEmail(original);
     return {channel:'email', destination, subject, body};
   }
   const evidence = e?.job.detail || '';
@@ -46,8 +64,7 @@ export function outcomeEmailDraft(p: Prospect, destination: string, sender: stri
   const vision = 'Imagine if your team could spend less time ' + angle.task + ' — and more time ' + angle.gain + '.';
   return { channel:'email', destination, subject: angle.subject,
     body: [intro, signal, vision,
-      'At Level Up Solutions, we build custom automations that help businesses reduce repetitive work, support their staff and grow more efficiently.',
-      'I’ve designed and maintained systems for teams of hundreds working on programs that manage billions of dollars. One intake system I built increased throughput by 53%.',
+      proof, offer,
       'Would you be open to a brief, 15-minute conversation next week to explore what this could look like for ' + firm + '?',
       'Best,\nMalik Murray\nFounder | Level Up Solutions\n' + sender, optOut].join('\n\n') };
 }

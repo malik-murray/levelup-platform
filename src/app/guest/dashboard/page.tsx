@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Image from 'next/image';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import HabitDailyEntrySection from '@/app/dashboard/components/HabitDailyEntrySection';
 import DashboardNotesSection from '@/app/dashboard/components/DashboardNotesSection';
 import DashboardScoreBars, { type DashboardScores } from '@/app/dashboard/components/DashboardScoreBars';
@@ -11,7 +11,6 @@ import LockedAppPreview from '@/components/access/LockedAppPreview';
 import { useGuestSidebar } from '../GuestShellContext';
 import { neon } from '@/app/dashboard/neonTheme';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function DailyScoreGauge({ percent, grade }: { percent: number | null; grade: string | undefined }) {

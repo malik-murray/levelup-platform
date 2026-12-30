@@ -3,13 +3,12 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { playUiSound } from '@/lib/soundEffects';
 import type { ComingSoonAppKey } from '@/lib/comingSoonApps';
 import { COMING_SOON_APP_LABELS } from '@/lib/comingSoonApps';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 function IconMenu() {
