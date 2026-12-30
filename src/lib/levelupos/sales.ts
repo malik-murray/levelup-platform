@@ -5,7 +5,7 @@ export type Stage = typeof stages[number];
 export const channels = ['email', 'linkedin', 'phone', 'other'] as const;
 export type Channel = typeof channels[number];
 export type Draft = { channel: Channel; destination: string; subject: string; body: string };
-export type Suggestions = { email_subject: string; email_body: string; linkedin_body: string; discovery_question: string; objection: string; objection_response: string };
+export type Suggestions = { email_template_revision?: number; email_template_review_required?: boolean; email_subject: string; email_body: string; linkedin_body: string; discovery_question: string; objection: string; objection_response: string };
 export type Touch = Draft & { at: string; approved_at: string };
 export type Prospect = {
     id: string; firm_key: string; source_id: string; title: string; rank: number;

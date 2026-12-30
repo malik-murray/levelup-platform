@@ -63,8 +63,9 @@ export async function POST(request: NextRequest) {
         const auth = await getAuthenticatedUser(request);
         if (!auth) return json({ error: 'Sign in to import prospects.' }, 401);
         const rows = parseSalesImport(await body(request, 1000000));
+        const template = await auth.supabase.from('levelupos_sales_email_templates').select('revision').eq('user_id',auth.user.id).maybeSingle();
         for (const row of rows) {
-            const body = foundingEmail(row.suggestions.email_body);
+            const body = template.data ? row.suggestions.email_body : foundingEmail(row.suggestions.email_body);
             if (body.length > 5000) throw new SalesInputError('Shorten the email to fit the founding offer.');
             row.suggestions.email_body = body;
             if (row.draft.channel === 'email' && body) row.draft.body = body;
