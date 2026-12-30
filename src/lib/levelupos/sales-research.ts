@@ -33,8 +33,10 @@ export const SEARCH_REGIONS = [
 export type EvidenceLink = { url: string; detail: string };
 export const opportunitySignalKinds = ['hiring','manual_workflow','response_delay','expansion','owner_workload','growth'] as const;
 export type OpportunitySignalKind = typeof opportunitySignalKinds[number];
+export const opportunityDiscoveryKinds = ['employer_careers','ats','directory','trade_association','company_news','owner_interview','public_review','official_workflow','other'] as const;
 export type OpportunityEvidence = {
     version: 2;
+    discovery: {category: typeof opportunityDiscoveryKinds[number]; url:string};
     signals: (EvidenceLink & {kind: OpportunitySignalKind; observed_date: string})[];
     workflow: EvidenceLink;
     impact: EvidenceLink & {mechanism: string; metric: string};
@@ -287,6 +289,8 @@ function vetCandidateCore(value: unknown, batch: ResearchBatch, now: Date, expan
     let opportunity: OpportunityEvidence | undefined;
     if (expanded) {
         const input = obj(raw.opportunity);
+        const discovered = obj(input.discovery);
+        const discovery={category:choice(discovered.category,opportunityDiscoveryKinds),url:requireSource(discovered.url,batch.retrieved)};
         const flow = obj(input.workflow);
         const flowUrl = requireSource(flow.url,batch.opened);
         const flowDetail = text(flow.detail,300,20);
@@ -332,7 +336,7 @@ function vetCandidateCore(value: unknown, batch: ResearchBatch, now: Date, expan
             jobDetail = flowDetail;
             posted = signals[0].observed_date;
         }
-        opportunity={version:2,signals,workflow:{url:flowUrl,detail:flowDetail},impact,
+        opportunity={version:2,discovery,signals,workflow:{url:flowUrl,detail:flowDetail},impact,
             breakdown:{pain:distinct.has('manual_workflow') || distinct.has('response_delay') || distinct.has('owner_workload') ? 3 : 2,
                 impact:impact.metric ? 2 : 1,
                 urgency:Number(signals.some(x=>x.observed_date && Date.parse(easternClock(now).date)-Date.parse(x.observed_date)<=30*86400000))+
