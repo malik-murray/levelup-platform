@@ -1,16 +1,14 @@
 import Link from 'next/link';
+import {readWorkRegistry} from '@/lib/levelupos/work-registry-server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {leaseState,summarizeWork,workStatusLabels,type WorkItem,type WorkLease} from '@/lib/levelupos/work-registry';
 type Props={db:SupabaseClient;userId:string;compact?:boolean};
 const shell='min-w-0 rounded-2xl border border-slate-400/30 p-4 sm:p-5 space-y-3';
 export default async function WorkRegistryPanel({db,userId,compact=false}:Props){
- const [work,locks]=await Promise.all([
-  db.from('levelupos_work_registry').select('id,title,agent,status,priority,pr_number,next_action,depends_on,updated_at',{count:'exact'}).eq('user_id',userId).not('status','in','(completed,cancelled)').order('priority').order('updated_at',{ascending:false}).limit(50),
-  db.from('levelupos_work_leases').select('work_id,resource,expires_at,heartbeat_at',{count:'exact'}).eq('user_id',userId).order('expires_at').limit(100)
- ]);
+ const {work,locks,now}=await readWorkRegistry(db,userId);
  if(work.error||locks.error)return <section className={shell} aria-label="Work registry"><h2 className="text-lg font-semibold">Work registry</h2><p role="status" className="text-sm">Coordination data unavailable. Existing agent queues remain independent; do not assume resources are free.</p></section>;
  const items=(work.data??[]) as WorkItem[],leases=(locks.data??[]) as WorkLease[];
- const now=Date.now(),summary=summarizeWork(items,leases,now);
+ const summary=summarizeWork(items,leases,now);
  const partial=(work.count??items.length)>items.length||(locks.count??leases.length)>leases.length;
  return <section id="work-registry" aria-label="Work registry" className={shell}>
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Work registry</h2>{compact&&<Link href="/levelupos/development#work-registry" className="min-h-11 inline-flex items-center text-sm font-semibold underline underline-offset-4">Open coordination</Link>}</div>
