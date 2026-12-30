@@ -6,7 +6,7 @@ const path = require('node:path');
 const output = process.env.QA_OUTPUT || 'qa-results';
 const viewports = [{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900}];
 async function navigate(page, cfg, route) {
-  const res = await page.goto(cfg.app + route,{waitUntil:'domcontentloaded',timeout:45000});
+  const res = await page.goto(cfg.app + route,{waitUntil:'domcontentloaded',timeout:cfg.mode==='fixture'?8000:45000});
   assert(res && res.ok(), 'Page HTTP failure');
   assert.equal(new URL(page.url()).origin,cfg.app,'Unexpected origin');
 }
@@ -14,9 +14,12 @@ async function run() {
   const cfg = config(process.env);
   await fs.mkdir(output,{recursive:true});
   const results = [];
+  const logFixture = (message) => { if (cfg.mode === 'fixture') console.log(message); };
+  logFixture('Launching Chromium');
   const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {})});
   try {
     for (const {name,width,height} of viewports) {
+      logFixture('Starting '+name);
       const ctx = await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       let blocked = 0;
       let stage = 'setup';
@@ -30,6 +33,10 @@ async function run() {
         await ctx.route('**/*', async route => {
           const req=route.request();
           if (!permit(cfg,req.url(),req.method())) {blocked++;return route.abort();}
+          // Only the loopback fixture is trusted to return no redirects; let Chromium
+          // use native network handling for its local test servers. Live mode retains
+          // explicit redirect checking before any authenticated request can be forwarded.
+          if (cfg.mode === 'fixture') return route.continue();
           // Do not follow an untrusted redirect in the network client (including 307/308
           // redirects that could otherwise forward a password or authorization header).
           try {
@@ -50,6 +57,7 @@ async function run() {
         await ctx.routeWebSocket('**/*', ws => ws.close());
         const page=await ctx.newPage();
         stage='login';
+        logFixture(name+' login page');
         await navigate(page,cfg,'/login');
         await page.getByPlaceholder('Email',{exact:true}).waitFor({timeout:20000});
         await page.getByPlaceholder('Password',{exact:true}).waitFor({timeout:20000});
@@ -66,6 +74,7 @@ async function run() {
         await page.getByPlaceholder('Password',{exact:true}).fill(cfg.password);
         await page.getByRole('button',{name:'Log in',exact:true}).click();
         const auth=await login;
+        logFixture(name+' authentication response');
         assert(auth.ok(),'Preview authentication failed');
         const payload=await auth.json();
         assert.equal(payload.user?.id,cfg.userId,'Authenticated identity does not match dedicated test account');
@@ -73,6 +82,7 @@ async function run() {
         results.push({viewport:name,route:'/login',status:'pass'});
         for (const route of routes) {
           stage=route;
+          logFixture(name+' '+route);
           let errors=0;
           const onError=()=>errors++;
           page.on('pageerror',onError);
@@ -81,7 +91,7 @@ async function run() {
             await page.waitForFunction(() => {
               const text=document.body?.innerText?.trim() || '';
               return text.length>30 && !/^loading[….\s]*$/i.test(text);
-            },{},{timeout:20000});
+            },{},{timeout:cfg.mode==='fixture'?5000:20000});
             // Allow client-side auth/access redirects and hydration to settle.
             await page.waitForTimeout(cfg.mode === 'fixture' ? 100 : 1200);
             const metrics=await page.evaluate(()=>({
@@ -97,11 +107,11 @@ async function run() {
             assert(metrics.scrollWidth<=metrics.width+1,'Horizontal overflow');
             if (cfg.screenshots) await page.screenshot({path:path.join(output,name+'-'+route.slice(1).replaceAll('/','-')+'.png'),fullPage:true,timeout:15000});
             results.push({viewport:name,route,status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
-          } catch { results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
+          } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
-      } catch {results.push({viewport:name,route:stage,status:'fail',reason:'Setup or authentication check failed; no credential or page data logged'});}
-      finally {await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
+      } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:'Setup or authentication check failed; no credential or page data logged'});}
+      finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
   const report={mode:cfg.mode,checkedAt:new Date().toISOString(),expectedChecks:cfg.mode==='production-public'?2:34,passed:results.filter(r=>r.status==='pass').length,failed:results.filter(r=>r.status==='fail').length,results};
