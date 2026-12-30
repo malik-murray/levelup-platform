@@ -54,14 +54,19 @@ export default function Inbox({
   selected,
   submitAction,
   unavailable,
+  inCenter = false,
 }: {
   owner: string;
   questions: Question[];
   selected: AgentScope | null;
   submitAction: (data: FormData) => Promise<string>;
   unavailable: boolean;
+  inCenter?: boolean;
 }) {
   const router = useRouter();
+  const inboxPath = inCenter ? '/levelupos/chief-of-staff?view=inbox' : '/levelupos/ask';
+  const threadPath = (scope: AgentScope) => inboxPath + (inCenter ? '&agent=' : '?agent=') + encodeURIComponent(scope);
+  const reportPath = (scope: AgentScope) => inCenter && scope === 'sales' ? '/levelupos/chief-of-staff?view=sales' : paths[scope];
   const [status, setStatus] = useState<{ agent: AgentScope; result: string } | null>(null);
   const result = status?.agent === selected ? status.result : null;
   const error = result === 'sent' ? null : result;
@@ -190,7 +195,7 @@ export default function Inbox({
             {visible.map((t) => (
               <Link
                 key={t.scope}
-                href={'/levelupos/ask?agent=' + t.scope}
+                href={threadPath(t.scope)}
                 aria-current={selected === t.scope ? 'page' : undefined}
               >
                 <Avatar scope={t.scope} />
@@ -219,13 +224,13 @@ export default function Inbox({
         {selected && current ? (
           <section className="thread" aria-label={SCOPE_LABELS[selected]}>
             <header>
-              <Link className="back" href="/levelupos/ask" aria-label="Back to inbox">
+              <Link className="back" href={inboxPath} aria-label="Back to inbox">
                 ‹
               </Link>
               <Avatar scope={selected} />
               <div>
                 <h2>{SCOPE_LABELS[selected]}</h2>
-                <Link href={paths[selected]}>Open agent ↗</Link>
+                <Link href={reportPath(selected)}>Open agent ↗</Link>
               </div>
               <button onClick={() => mute(selected)} title="Toggle inbox badges for this agent">
                 {current.muted ? 'Unmute' : 'Mute'}
@@ -241,7 +246,7 @@ export default function Inbox({
                   </small>
                   <div>
                     <p>{e.body}</p>
-                    {e.report && <Link href={paths[selected]}>View report →</Link>}
+                    {e.report && <Link href={reportPath(selected)}>View report →</Link>}
                     {Array.isArray(e.sources) && e.sources.length > 0 && (
                       <details>
                         <summary>Sources</summary>
