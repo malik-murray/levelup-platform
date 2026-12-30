@@ -1,6 +1,6 @@
 // Pure validation and sales workflow rules. No network, account access or sending.
 import type { ResearchEvidence } from "./sales-research";
-import {requestEmailReview, reviewerPassed, type EmailReview} from "./sales-email-review";
+import {requestEmailReview, reviewerPassed, verifiedEmailDestination, type EmailReview} from "./sales-email-review";
 export const stages = ['new', 'contacted', 'replied', 'discovery', 'proposal', 'won', 'lost', 'skipped', 'opt_out'] as const;
 export type Stage = typeof stages[number];
 export const channels = ['email', 'linkedin', 'phone', 'other'] as const;
@@ -187,7 +187,7 @@ export function changesFor(lead: Prospect, action: Action, now: string): Partial
         }
         case 'queue_email_review': {
             try {
-                const review = requestEmailReview(lead, action.draft, knownContact(lead, 'email'), !!lead.research_evidence, now);
+                const review = requestEmailReview(lead, action.draft, verifiedEmailDestination(lead), !!lead.research_evidence, now);
                 return { ...update, suggestions: { ...lead.suggestions, email_review: review } };
             } catch (error) { throw new SalesInputError(error instanceof Error ? error.message : 'Unable to request email review.'); }
         }
@@ -195,7 +195,7 @@ export function changesFor(lead: Prospect, action: Action, now: string): Partial
             if (!canWork(lead)) throw new SalesInputError('Outreach is closed for this prospect.');
             return { ...update, draft: action.draft, approved_at: null };
         case 'approve':
-            if (lead.stage === 'new' && !lead.touches.length && !lead.approved_at && lead.draft.channel === 'email' && !reviewerPassed(lead.suggestions.email_review, lead.draft))
+            if (lead.stage === 'new' && !lead.touches.length && !lead.approved_at && lead.draft.channel === 'email' && !reviewerPassed(lead.suggestions?.email_review, lead.draft))
                 throw new SalesInputError('The Email Review Agent must pass this exact draft before human approval.');
             if (!canApprove(lead)) throw new SalesInputError('Complete the destination, channel, subject (email) and draft; resolve placeholders before approval.');
             return { ...update, approved_at: now };

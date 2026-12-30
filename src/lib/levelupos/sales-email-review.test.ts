@@ -1,4 +1,4 @@
-import { eligibleForEmailReview, inspectEmail, requestEmailReview, reviewerPassed, sameEmail } from './sales-email-review';
+import { completeEmailReview, eligibleForEmailReview, inspectEmail, requestEmailReview, reviewerPassed, sameEmail } from './sales-email-review';
 import type { Draft, Prospect } from './sales';
 
 const prospect: Pick<Prospect, 'stage' | 'approved_at' | 'touches' | 'replied_at'> = {
@@ -8,6 +8,7 @@ const draft: Draft = {
     channel: 'email', destination: 'hello@example.test', subject: 'Complete more estimates without adding overhead?',
     body: 'Hi,\n\nWould you be open to a short conversation?\n\nIf you prefer no further emails, reply no thanks.',
 };
+const rubric={accuracy:10,relevance:10,subject:10,clarity:9,mechanics:9,appeal:9,value:9,credibility:9,cta:10,compliance:10};
 const now = '2026-12-30T19:00:00Z';
 test('local pass cannot become semantic or human approval', () => {
     const review = requestEmailReview(prospect, draft, draft.destination, true, now);
@@ -35,7 +36,7 @@ test('wrong recipient, deceptive subject and placeholders are blockers', () => {
 });
 test('score and review must bind exact current draft and cannot survive edits', () => {
     const pending = requestEmailReview(prospect, draft, draft.destination, true, now);
-    const reviewed = {...pending, status: 'reviewed' as const, semantic: {reviewedAt: now, score: 94, rationale: 'Verified source and reviewed copy.', draft}};
+    const reviewed = {...pending, status: 'reviewed' as const, semantic: {reviewedAt: now, score: 94, rationale: 'Verified source and reviewed copy.', draft,rubric}};
     expect(reviewerPassed(reviewed, draft)).toBe(true);
     expect(reviewerPassed(reviewed, {...draft, subject: 'New subject'})).toBe(false);
     expect(sameEmail(draft, {...draft, destination: 'another@example.test'})).toBe(false);
@@ -43,4 +44,22 @@ test('score and review must bind exact current draft and cannot survive edits', 
 });
 test('missing opt-out prevents a ready review', () => {
     expect(requestEmailReview(prospect, {...draft, body:'Would you be open to a call?'}, draft.destination, true, now).status).toBe('needs_attention');
+});
+
+test('semantic worker can rewrite an exact pending draft without changing recipient or approving',()=>{
+    const pending=requestEmailReview(prospect,draft,draft.destination,true,now);
+    const proposed={...draft,subject:'What if you could complete more estimates?'};
+    const result=completeEmailReview(pending,proposed,draft.destination,true,rubric,'Grounded conditional benefit.',now);
+    expect(result.status).toBe('reviewed');
+    expect(result.original).toEqual(draft);
+    expect(reviewerPassed(result,proposed)).toBe(true);
+    expect(reviewerPassed(result,draft)).toBe(false);
+    expect(prospect.approved_at).toBeNull();
+    expect(()=>completeEmailReview(pending,{...proposed,destination:'other@example.test'},draft.destination,true,rubric,'Changed recipient.',now)).toThrow();
+});
+test('accuracy, compliance, unverified destination and placeholders block an automated pass',()=>{
+    const pending=requestEmailReview(prospect,draft,draft.destination,true,now);
+    expect(completeEmailReview(pending,draft,draft.destination,true,{...rubric,accuracy:9},'Needs verification.',now).status).toBe('needs_attention');
+    expect(completeEmailReview(pending,draft,'',true,rubric,'No source.',now).status).toBe('needs_attention');
+    expect(completeEmailReview(pending,{...draft,body:draft.body+' [name]'},draft.destination,true,rubric,'Placeholder.',now).status).toBe('needs_attention');
 });

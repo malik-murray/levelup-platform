@@ -8,8 +8,22 @@ export type EmailReview = {
     original: Draft;
     candidate: Draft;
     checks: ReviewCheck[];
-    semantic?: { reviewedAt: string; score: number; rationale: string; draft: Draft };
+    semantic?: { reviewedAt: string; score: number; rationale: string; draft: Draft; rubric?: ReviewRubric };
 };
+
+export const rubricKeys = ['accuracy','relevance','subject','clarity','mechanics','appeal','value','credibility','cta','compliance'] as const;
+export type ReviewRubric = Record<typeof rubricKeys[number],number>;
+export function validRubric(rubric: ReviewRubric | undefined) {
+    return !!rubric && rubricKeys.every(key=>Number.isInteger(rubric[key]) && rubric[key]>=0 && rubric[key]<=10) && rubric.accuracy===10 && rubric.compliance===10;
+}
+export function rubricScore(rubric: ReviewRubric) { return rubricKeys.reduce((sum,key)=>sum+rubric[key],0); }
+
+export function verifiedEmailDestination(p: Pick<Prospect,'research_evidence'>): string {
+    const e=p.research_evidence;
+    if(e?.contact?.channel==='email' && e.contact.url?.startsWith('https://')) return e.contact.destination;
+    if(e?.alternatives?.email?.source?.startsWith('https://')) return e.alternatives.email.destination;
+    return '';
+}
 
 export function eligibleForEmailReview(p: Pick<Prospect, 'stage' | 'approved_at' | 'touches' | 'replied_at'>) {
     return p.stage === 'new' && !p.approved_at && !p.replied_at && p.touches.length === 0;
@@ -48,7 +62,7 @@ export function inspectEmail(draft: Draft, verifiedDestination: string, hasEvide
         add('cta', 'review', 'Check for one clear, low-pressure next step.');
     if (!/no further emails|opt.out|unsubscribe|to opt out/i.test(draft.body))
         add('opt-out', 'block', 'Include a clear opt-out instruction.');
-    if (!hasEvidence) add('evidence', 'review', 'Confirm company-specific claims before passing semantic review.');
+    if (!hasEvidence) add('evidence', 'block', 'Confirm company-specific claims before passing semantic review.');
     if (/https?:\/\//i.test(draft.body)) add('links', 'review', 'Verify any included links; local checks do not fetch them.');
     if (!/\b(?:more|less|save|protect|reduce|grow|avoid|increase|reclaim|without|fewer|turn|keep|win)\b/i.test(draft.subject))
         add('outcome', 'review', 'Assess whether the subject communicates a desirable business outcome.');
@@ -64,13 +78,25 @@ export function requestEmailReview(p: Pick<Prospect, 'stage' | 'approved_at' | '
         requestedAt: now, original: {...draft}, candidate, checks };
 }
 
+// Trusted worker result: never approve, send, change a recipient or silently accept a stale result.
+export function completeEmailReview(review: EmailReview, proposed: Draft, verifiedDestination: string, hasEvidence: boolean,
+    rubric: ReviewRubric, rationale: string, now: string): EmailReview {
+    if (review.schema!==1 || !['pending','needs_attention'].includes(review.status) || proposed.destination!==review.original.destination || !rationale.trim())
+        throw new Error('Invalid or stale semantic result.');
+    const candidate=normalizeEmail(proposed);
+    const checks=inspectEmail(candidate,verifiedDestination,hasEvidence);
+    const score=validRubric(rubric)?rubricScore(rubric):0;
+    const passed=score>=90 && !checks.some(c=>c.severity==='block');
+    return {...review,candidate,checks,status:passed?'reviewed':'needs_attention',semantic:{reviewedAt:now,score,rationale:rationale.trim().slice(0,1500),draft:candidate,rubric}};
+}
+
 // A paid-model-free local check cannot grant a semantic pass. The separate
 // reviewer must bind review evidence to the exact current draft.
 export function reviewerPassed(review: EmailReview | undefined, draft: Draft) {
     return !!review && review.schema === 1 && review.status === 'reviewed' &&
-        Array.isArray(review.checks) && !review.checks.some(c => c.severity === 'block') &&
+        Array.isArray(review.checks) && !review.checks.some(c => !c || c.severity === 'block') &&
         !!review.semantic && Number.isFinite(review.semantic.score) &&
-        review.semantic.score >= 90 && review.semantic.score <= 100 &&
+        review.semantic.score >= 90 && review.semantic.score <= 100 && validRubric(review.semantic.rubric) && rubricScore(review.semantic.rubric!)===review.semantic.score &&
         typeof review.semantic.rationale === 'string' && !!review.semantic.rationale.trim() && sameEmail(review.semantic.draft, draft) &&
         sameEmail(review.candidate, draft);
 }
