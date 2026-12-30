@@ -1,0 +1,466 @@
+{
+  "/dashboard": {
+    "section": "Command center & dashboard",
+    "purpose": "Daily scores, plan, agent previews and tools."
+  },
+  "/levelupos": {
+    "section": "Command center & dashboard",
+    "purpose": "Agent command center; Manager/Workout workflow and run history."
+  },
+  "/levelupos/chief-of-staff": {
+    "section": "Command center & dashboard",
+    "purpose": "Ranked daily plan, priorities, deadlines, tasks, agents, answers."
+  },
+  "/levelupos/ask": {
+    "section": "Command center & dashboard",
+    "purpose": "Six agent conversations, reports and queued questions."
+  },
+  "/levelupos/business": {
+    "section": "Command center & dashboard",
+    "purpose": "Overview, Stats, Clients, Projects, Finances and Goals tabs."
+  },
+  "/levelupos/sales": {
+    "section": "Command center & dashboard",
+    "purpose": "Plan, Pipeline, Playbook, Stats and Research tabs."
+  },
+  "/levelupos/calendar": {
+    "section": "Command center & dashboard",
+    "purpose": "Unified calendar, local events, connections and reminders."
+  },
+  "/levelupos/context": {
+    "section": "Command center & dashboard",
+    "purpose": "Manage scope-specific goals, notes and proposed context."
+  },
+  "/levelupos/contracts": {
+    "section": "Command center & dashboard",
+    "purpose": "Contract notices, source review, filters, save/dismiss."
+  },
+  "/levelupos/funding": {
+    "section": "Command center & dashboard",
+    "purpose": "Grant/funding categories, verification, save/dismiss."
+  },
+  "/levelupos/opportunities": {
+    "section": "Command center & dashboard",
+    "purpose": "Import opportunities, review selections and create draft starters."
+  },
+  "/levelupos/performance": {
+    "section": "Command center & dashboard",
+    "purpose": "Combined cost and usage dashboard, provider/subscription reconciliation, alerts and agent progress."
+  },
+  "/levelupos/preview": {
+    "section": "Command center & dashboard",
+    "purpose": "Development-only read-only command-center fixtures."
+  },
+  "/todo": {
+    "section": "Habits, goals & trends",
+    "purpose": "Daily to-do list, task organization and completion."
+  },
+  "/goals": {
+    "section": "Habits, goals & trends",
+    "purpose": "Goal cards, milestones, linked habits and tasks."
+  },
+  "/habit": {
+    "section": "Habits, goals & trends",
+    "purpose": "Habit management, categories, groups and routine setup."
+  },
+  "/habit/today": {
+    "section": "Habits, goals & trends",
+    "purpose": "Daily habit completion and progress."
+  },
+  "/habit/new": {
+    "section": "Habits, goals & trends",
+    "purpose": "Create a habit."
+  },
+  "/habit/[id]/edit": {
+    "section": "Habits, goals & trends",
+    "purpose": "Edit an existing habit."
+  },
+  "/habit/type": {
+    "section": "Habits, goals & trends",
+    "purpose": "Choose habit measurement/type."
+  },
+  "/habit/categories": {
+    "section": "Habits, goals & trends",
+    "purpose": "Manage or select habit categories."
+  },
+  "/habit/color": {
+    "section": "Habits, goals & trends",
+    "purpose": "Choose habit color."
+  },
+  "/habit/icon": {
+    "section": "Habits, goals & trends",
+    "purpose": "Choose habit icon."
+  },
+  "/habit/goal": {
+    "section": "Habits, goals & trends",
+    "purpose": "Configure habit goal."
+  },
+  "/habit/repeat": {
+    "section": "Habits, goals & trends",
+    "purpose": "Configure repetition / schedule."
+  },
+  "/habit/groups": {
+    "section": "Habits, goals & trends",
+    "purpose": "Manage habit groups."
+  },
+  "/habit/groups/templates": {
+    "section": "Habits, goals & trends",
+    "purpose": "Select group templates."
+  },
+  "/habit/weekly-plan": {
+    "section": "Habits, goals & trends",
+    "purpose": "Weekly habit and task plan."
+  },
+  "/habit/weekly-plan/[id]/edit": {
+    "section": "Habits, goals & trends",
+    "purpose": "Edit weekly habit plan item."
+  },
+  "/habit/weekly-plan/todo/[id]/edit": {
+    "section": "Habits, goals & trends",
+    "purpose": "Edit a weekly-plan to-do."
+  },
+  "/trends": {
+    "section": "Habits, goals & trends",
+    "purpose": "Overall trends, score and habit analysis."
+  },
+  "/trends/breakdown": {
+    "section": "Habits, goals & trends",
+    "purpose": "Detailed performance breakdown."
+  },
+  "/trends/completed": {
+    "section": "Habits, goals & trends",
+    "purpose": "Completed items / history."
+  },
+  "/trends/streaks": {
+    "section": "Habits, goals & trends",
+    "purpose": "Habit streak analysis."
+  },
+  "/score-analysis": {
+    "section": "Habits, goals & trends",
+    "purpose": "Detailed score analysis."
+  },
+  "/finance": {
+    "section": "Personal finance",
+    "purpose": "Finance dashboard and financial overview."
+  },
+  "/finance/accounts": {
+    "section": "Personal finance",
+    "purpose": "Manage accounts and balances."
+  },
+  "/finance/transactions": {
+    "section": "Personal finance",
+    "purpose": "View and organize transaction ledger."
+  },
+  "/finance/review": {
+    "section": "Personal finance",
+    "purpose": "Review pending transactions and confirm details."
+  },
+  "/finance/categorize/[id]": {
+    "section": "Personal finance",
+    "purpose": "Categorize a particular transaction."
+  },
+  "/finance/budget": {
+    "section": "Personal finance",
+    "purpose": "Budget by category and progress."
+  },
+  "/finance/budget/category/[categoryId]": {
+    "section": "Personal finance",
+    "purpose": "Category-level budget detail."
+  },
+  "/finance/reports": {
+    "section": "Personal finance",
+    "purpose": "Financial reports and analysis."
+  },
+  "/finance/agent": {
+    "section": "Personal finance",
+    "purpose": "Dated personal finance agent reports."
+  },
+  "/finance/chat": {
+    "section": "Personal finance",
+    "purpose": "Finance question interface."
+  },
+  "/finance/settings/integrations": {
+    "section": "Personal finance",
+    "purpose": "Manage finance integrations, including Plaid."
+  },
+  "/finance/concierge": {
+    "section": "Personal finance",
+    "purpose": "Financial concierge hub."
+  },
+  "/finance/concierge/budget": {
+    "section": "Personal finance",
+    "purpose": "Generate/review concierge budget."
+  },
+  "/finance/concierge/insights": {
+    "section": "Personal finance",
+    "purpose": "Concierge insights and recommendations."
+  },
+  "/finance/concierge/subscriptions": {
+    "section": "Personal finance",
+    "purpose": "Review recurring items and subscriptions."
+  },
+  "/finance/concierge/survey": {
+    "section": "Personal finance",
+    "purpose": "Financial profile and preferences survey."
+  },
+  "/finance/concierge/upload": {
+    "section": "Personal finance",
+    "purpose": "Upload statements for processing."
+  },
+  "/fitness": {
+    "section": "Fitness & health tracking",
+    "purpose": "Fitness home, profile/onboarding and progress overview."
+  },
+  "/fitness/body-map": {
+    "section": "Fitness & health tracking",
+    "purpose": "Interactive body map."
+  },
+  "/fitness/muscles/[slug]": {
+    "section": "Fitness & health tracking",
+    "purpose": "Specific muscle reference."
+  },
+  "/fitness/exercises": {
+    "section": "Fitness & health tracking",
+    "purpose": "Exercise catalog and filters."
+  },
+  "/fitness/exercises/[slug]": {
+    "section": "Fitness & health tracking",
+    "purpose": "Exercise detail and reference."
+  },
+  "/fitness/exercises/saved": {
+    "section": "Fitness & health tracking",
+    "purpose": "Saved exercises."
+  },
+  "/fitness/workout-generator": {
+    "section": "Fitness & health tracking",
+    "purpose": "Generate workout using profile / preferences."
+  },
+  "/fitness/workouts": {
+    "section": "Fitness & health tracking",
+    "purpose": "Quick workout logging."
+  },
+  "/fitness/plans": {
+    "section": "Fitness & health tracking",
+    "purpose": "Workout plan list."
+  },
+  "/fitness/plans/[id]": {
+    "section": "Fitness & health tracking",
+    "purpose": "One workout plan and scheduled exercises."
+  },
+  "/fitness/sessions": {
+    "section": "Fitness & health tracking",
+    "purpose": "Workout session history."
+  },
+  "/fitness/sessions/[id]": {
+    "section": "Fitness & health tracking",
+    "purpose": "Session details and exercise set logging."
+  },
+  "/fitness/progress": {
+    "section": "Fitness & health tracking",
+    "purpose": "Progress tracking."
+  },
+  "/fitness/metrics": {
+    "section": "Fitness & health tracking",
+    "purpose": "Fitness and body metrics."
+  },
+  "/fitness/nutrition": {
+    "section": "Fitness & health tracking",
+    "purpose": "Nutrition overview."
+  },
+  "/fitness/calories": {
+    "section": "Fitness & health tracking",
+    "purpose": "Calorie tracking."
+  },
+  "/fitness/macros": {
+    "section": "Fitness & health tracking",
+    "purpose": "Macronutrient tracking."
+  },
+  "/fitness/meals": {
+    "section": "Fitness & health tracking",
+    "purpose": "Meal tracking."
+  },
+  "/fitness/more": {
+    "section": "Fitness & health tracking",
+    "purpose": "Additional fitness features."
+  },
+  "/fitness/settings": {
+    "section": "Fitness & health tracking",
+    "purpose": "Fitness settings."
+  },
+  "/fitness/settings/profile": {
+    "section": "Fitness & health tracking",
+    "purpose": "Fitness profile settings."
+  },
+  "/fitness/settings/integrations": {
+    "section": "Fitness & health tracking",
+    "purpose": "Fitness/health integration settings."
+  },
+  "/career": {
+    "section": "Career, markets & other tools",
+    "purpose": "Career watch and opportunity overview."
+  },
+  "/career/applications": {
+    "section": "Career, markets & other tools",
+    "purpose": "Confirmed application tracker and history."
+  },
+  "/resume": {
+    "section": "Career, markets & other tools",
+    "purpose": "Resume generation and management workspace."
+  },
+  "/resume/content": {
+    "section": "Career, markets & other tools",
+    "purpose": "Manage resume content."
+  },
+  "/resume/archive": {
+    "section": "Career, markets & other tools",
+    "purpose": "Archive of generated resumes."
+  },
+  "/resume/onboarding": {
+    "section": "Career, markets & other tools",
+    "purpose": "Resume profile setup."
+  },
+  "/resume/settings": {
+    "section": "Career, markets & other tools",
+    "purpose": "Resume preferences and settings."
+  },
+  "/resume/other-apps": {
+    "section": "Career, markets & other tools",
+    "purpose": "Links to other apps."
+  },
+  "/markets": {
+    "section": "Career, markets & other tools",
+    "purpose": "Market/watchlist overview."
+  },
+  "/markets/[symbol]": {
+    "section": "Career, markets & other tools",
+    "purpose": "Individual asset quote and detail."
+  },
+  "/markets/portfolio": {
+    "section": "Career, markets & other tools",
+    "purpose": "Portfolio tracking."
+  },
+  "/markets/alerts": {
+    "section": "Career, markets & other tools",
+    "purpose": "Market alert management."
+  },
+  "/markets/settings": {
+    "section": "Career, markets & other tools",
+    "purpose": "Market preferences."
+  },
+  "/markets/agent": {
+    "section": "Career, markets & other tools",
+    "purpose": "Stock and crypto agent report."
+  },
+  "/newsfeed": {
+    "section": "Career, markets & other tools",
+    "purpose": "Personalized news feed."
+  },
+  "/newsfeed/settings": {
+    "section": "Career, markets & other tools",
+    "purpose": "News sources, topics and preferences."
+  },
+  "/home-search": {
+    "section": "Career, markets & other tools",
+    "purpose": "Saved/ingested home search listings."
+  },
+  "/sports-betting": {
+    "section": "Career, markets & other tools",
+    "purpose": "Sports bet tracking workspace."
+  },
+  "/emotions": {
+    "section": "Career, markets & other tools",
+    "purpose": "Emotion tracker / assessment entry."
+  },
+  "/emotions/test": {
+    "section": "Career, markets & other tools",
+    "purpose": "Emotional assessment."
+  },
+  "/emotions/test/results": {
+    "section": "Career, markets & other tools",
+    "purpose": "Assessment results."
+  },
+  "/reflection": {
+    "section": "Career, markets & other tools",
+    "purpose": "Reflection and journal workspace."
+  },
+  "/": {
+    "section": "Access, settings & preview",
+    "purpose": "Root / home entry."
+  },
+  "/landing": {
+    "section": "Access, settings & preview",
+    "purpose": "Public landing page."
+  },
+  "/login": {
+    "section": "Access, settings & preview",
+    "purpose": "Sign-in screen."
+  },
+  "/auth/update-password": {
+    "section": "Access, settings & preview",
+    "purpose": "Password recovery/update."
+  },
+  "/settings": {
+    "section": "Access, settings & preview",
+    "purpose": "General app settings."
+  },
+  "/coming-soon": {
+    "section": "Access, settings & preview",
+    "purpose": "Unavailable/upcoming feature screen."
+  },
+  "/upgrade": {
+    "section": "Access, settings & preview",
+    "purpose": "Upgrade / entitlement screen."
+  },
+  "/onboarding/preview": {
+    "section": "Access, settings & preview",
+    "purpose": "Onboarding preview."
+  },
+  "/guest": {
+    "section": "Access, settings & preview",
+    "purpose": "Guest entry."
+  },
+  "/guest/dashboard": {
+    "section": "Access, settings & preview",
+    "purpose": "Guest dashboard."
+  },
+  "/guest/habit": {
+    "section": "Access, settings & preview",
+    "purpose": "Guest habit management."
+  },
+  "/guest/habit/new": {
+    "section": "Access, settings & preview",
+    "purpose": "Create guest habit."
+  },
+  "/guest/habit/[id]/edit": {
+    "section": "Access, settings & preview",
+    "purpose": "Edit guest habit."
+  },
+  "/preview": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview entry."
+  },
+  "/preview/dashboard": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview dashboard."
+  },
+  "/preview/finance": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview finance workspace."
+  },
+  "/preview/fitness": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview fitness workspace."
+  },
+  "/preview/habit": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview habits."
+  },
+  "/preview/habit/today": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview habit daily view."
+  },
+  "/preview/habit/weekly-plan": {
+    "section": "Access, settings & preview",
+    "purpose": "Preview weekly plan."
+  }
+}

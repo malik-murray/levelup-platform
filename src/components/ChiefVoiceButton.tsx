@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import DesignAgent from './DesignAgent';
+import AgentCompanion from './AgentCompanion';
+import AgentCharacter from './AgentCharacter';
 import {usePathname} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {CHIEF_OPEN,ChiefRequestError,sendChief,getChiefMemory,updateChiefMemory} from '@/lib/levelupos/chief-client';
@@ -16,7 +18,7 @@ const controls='min-h-11 rounded-xl border border-amber-500/40 px-3 py-2 text-sm
 function Mic({className='h-5 w-5'}:{className?:string}){return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>;}
 type Phase='idle'|'listening'|'thinking'|'speaking'|'waiting';
 const stoppedWords=/^(?:stop|pause|end)(?: (?:voice|the conversation|conversation|listening|session|voice session))?$|^(?:goodbye|bye chief|that's all|that’s all)$/i;
-function Conversation(){
+function Conversation({path}:{path:string}){
  const dialog=useRef<HTMLDialogElement|null>(null),input=useRef<HTMLTextAreaElement|null>(null),rec=useRef<Rec|null>(null),mounted=useRef(true);
  const [message,setMessage]=useState(''),[turns,setTurns]=useState<Turn[]>([]),[error,setError]=useState(''),[phase,setPhase]=useState<Phase>('idle'),[active,setActive]=useState(false),[busy,setBusy]=useState(false),[readAloud,setReadAloud]=useState(true);
  const session=useRef(false),readRef=useRef(true),lock=useRef(false),epoch=useRef(0),dialogEpoch=useRef(0),silence=useRef(0),context=useRef<ConversationContext|undefined>(undefined);
@@ -117,11 +119,11 @@ function Conversation(){
  function close(){++dialogEpoch.current;++memoryRevision.current;stopVoice();applyContext({});setRestored(false);setMessage('');setTurns([]);setMemoryOpen(false);setConfirmMemory(null);dialog.current?.close();}
  const voiceStatus=busy?'Chief is thinking…':phase==='listening'?'Listening…':phase==='thinking'?'Chief is thinking…':phase==='speaking'?'Chief is speaking…':phase==='waiting'?'Getting ready to listen…':'Voice or text · No paid AI API';
  return <>
-  <button type="button" aria-label="Talk to Chief of Staff" title="Start a hands-free conversation with Chief" onClick={()=>show(true)} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60] flex min-h-14 items-center gap-2 rounded-full border border-amber-300/80 bg-[#ffbc35] px-4 font-bold text-slate-950 shadow-[0_8px_30px_rgba(0,0,0,.4)] hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-white"><Mic className="h-6 w-6"/><span>Chief</span></button>
+  <AgentCompanion key={path} path={path} onChief={()=>show(true)}/>
   <dialog ref={dialog} aria-labelledby="chief-voice-title" onCancel={event=>{event.preventDefault();close();}} onClose={()=>{stopVoice();context.current=undefined;}} className="fixed inset-0 m-auto max-h-[min(94dvh,760px)] w-[min(96vw,540px)] max-w-none overflow-hidden rounded-3xl border border-amber-500/50 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/80 dark:bg-[#0d1421] dark:text-white">
    <div className="flex max-h-[min(94dvh,760px)] min-h-0 flex-col">
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-500/20 p-4">
-     <div className="flex items-center gap-3"><span className={'rounded-2xl bg-amber-400 p-3 text-slate-950 '+(phase==='listening'?'ring-4 ring-amber-500/30':'')}><Mic/></span><div><h2 id="chief-voice-title" className="text-lg font-bold">Chief of Staff</h2><p role="status" className="text-xs text-slate-500 dark:text-slate-300">{voiceStatus}</p></div></div>
+     <div className="flex items-center gap-3"><span className={phase==='listening'?'rounded-2xl ring-4 ring-amber-500/30':''}><AgentCharacter id="chief" size={54}/></span><div><h2 id="chief-voice-title" className="text-lg font-bold">Chief of Staff</h2><p role="status" className="text-xs text-slate-500 dark:text-slate-300">{voiceStatus}</p></div></div>
      <button type="button" aria-label="Close Chief of Staff" className={controls} onClick={close}>✕</button>
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
@@ -171,5 +173,6 @@ export default function ChiefVoiceButton(){
   return()=>{active=false;controller.abort();window.removeEventListener('focus',focus);};
  },[pathname]);
  if(!owner||pathname?.startsWith('/guest')||pathname?.startsWith('/preview')||pathname==='/login')return null;
- return <><Conversation key={owner}/><DesignAgent key={'design-'+owner} owner={owner} path={pathname ?? ''}/></>;
+ return <><Conversation key={owner} path={pathname ?? ''}/><DesignAgent key={'design-'+owner} owner={owner} path={pathname ?? ''}/></>;
 }
+

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import AgentCharacter from '@/components/AgentCharacter';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -24,13 +25,7 @@ const paths = {
   funding: '/levelupos/funding',
   markets: '/markets/agent',
 };
-function Avatar({ scope }: { scope: AgentScope }) {
-  return (
-    <span className={'avatar ' + scope} aria-hidden>
-      {{ sales: 'SB', career: 'CA', finance: 'PF', contracting: 'GC', funding: 'GF', markets: 'SC' }[scope]}
-    </span>
-  );
-}
+function Avatar({ scope }: { scope: AgentScope }) { return <AgentCharacter id={scope} size={42}/>; }
 function Send() {
   const { pending } = useFormStatus();
   return (
@@ -306,3 +301,4 @@ export default function Inbox({
     </main>
   );
 }
+

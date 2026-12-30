@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import AgentCharacter from '@/components/AgentCharacter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Job = {
@@ -89,7 +90,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
                 ['02 · Workout Agent', 'Builds your plan from the brief and your requirements.'],
                 ['03 · Run history', 'Keeps the result and reports failures for review.'],
             ].map(([title, description]) => <div key={title} className="rounded-2xl border border-amber-500/40 p-5">
-                <h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{description}</p>
+                <h2 className="flex items-center gap-2 font-semibold">{title.includes('Manager Agent')?<AgentCharacter id="manager" size={46}/>:title.includes('Workout Agent')?<AgentCharacter id="workout" size={46}/>:null}{title}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{description}</p>
             </div>)}
         </section>
 </details>
@@ -121,6 +122,7 @@ export default function CommandCenter({ preview = false }: { preview?: boolean }
         </article>)}</div>
     </main>;
 }
+
 
 
 
