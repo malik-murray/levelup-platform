@@ -1,8 +1,10 @@
 import CostControls from './CostControls';
+import { reconcileServices, summarizeUsage, appRecurring, combineRecurring } from '@/lib/levelupos/cost-overview';
 import { serviceSpend, parseCostSnapshot } from '@/lib/levelupos/costs';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
+import { costOwner } from '@/lib/levelupos/cost-server';
+import { getAuthenticatedUser, getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { easternClock } from '@/lib/levelupos/sales-research';
 import { SCOPE_LABELS } from '@/lib/levelupos/agent-context';
@@ -26,11 +28,11 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const { user, supabase: db } = auth;
   if ((await resolveAccessTierForUser(user, db)) !== 'full') redirect('/upgrade?app=levelupos');
   const days = Number((await searchParams).days);
-  const period = [1, 7, 30].includes(days) ? days : 7;
+  const period = [1, 7, 30, 90, 365].includes(days) ? days : 7;
   const today = easternClock(new Date()).date;
   const start = new Date(Date.parse(today) - (period - 1) * 86400000).toISOString().slice(0, 10);
   const month = today.slice(0,7)+'-01';
-  const [events, history, settings, costEvents, invoiceRows, transactions, categories, monthUsage, financeSnapshot, accounts, connections] = await Promise.all([
+  const [events, history, settings, costEvents, invoiceRows, transactions, categories, monthUsage, financeSnapshot, accounts, connections, recurring] = await Promise.all([
     db
       .from('levelupos_agent_usage')
       .select('agent,event_key,day,model,input_tokens,output_tokens,estimated_usd,search_calls', {
@@ -57,6 +59,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     db.from('levelupos_cost_finance_snapshots').select('report_date,coverage,services').eq('user_id',user.id).gte('report_date',month).lte('report_date',today).order('report_date',{ascending:false}).limit(1).maybeSingle(),
     db.from('accounts').select('id,name,type,plaid_item_id').eq('user_id',user.id),
     db.from('plaid_items').select('id,institution_id').eq('user_id',user.id),
+    db.from('recurring_items').select('merchant_name,category_id,frequency,expected_amount,next_expected_date').eq('user_id',user.id).eq('active',true).eq('confirmed_by_user',true),
   ]);
   const all = (events.data ?? []).map((r) => ({
     ...r,
@@ -65,18 +68,28 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const rows = all.filter((r) => !r.model.startsWith('External '));
   const priced = rows.filter((r) => r.estimated_usd !== null);
   const snapshot = financeSnapshot.data ? parseCostSnapshot(financeSnapshot.data.services) : null;
-  const confirmed = snapshot?.filter(r=>r.posted_usd!==null) ?? [];
-  const techTotal = confirmed.filter(r=>r.group==='technology').reduce((n,r)=>n+(r.posted_usd??0),0);
-  const otherTotal = confirmed.filter(r=>r.group!=='technology').reduce((n,r)=>n+(r.posted_usd??0),0);
-  const monthlyEstimated = snapshot?.filter(r=>r.monthly_equivalent_usd!==null) ?? [];
-  const recurringTotal = monthlyEstimated.reduce((n,r)=>n+(r.monthly_equivalent_usd??0),0);
   const spending=serviceSpend(transactions.data??[],categories.data??[],accounts.data??[],connections.data??[]);
+  const overview=reconcileServices(spending,combineRecurring(snapshot,appRecurring(recurring.data??[],categories.data??[],snapshot)),invoiceRows.data??[]);
+  const todayUsage=summarizeUsage(all.filter(r=>r.day===today));
+  const display=(n:number|null)=>n===null?'Unverified':usd(n);
   const monthPriced=(monthUsage.data??[]).filter(r=>!r.model.startsWith('External ')&&r.estimated_usd!==null);
   const estimatedMonth=monthPriced.reduce((n,r)=>n+Number(r.estimated_usd),0);
   const daysElapsed=Number(today.slice(-2));
   const monthDays=new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7)),0)).getUTCDate();
   const projection=daysElapsed>=7&&monthPriced.length>0?estimatedMonth/daysElapsed*monthDays:null;
   const partial=!!(transactions.error||categories.error||(transactions.count??0)>(transactions.data?.length??0));
+  // These are shared operational counters, not per-user token usage or actual bills.
+  let platform:{marketCalls:number;marketLast:string|null;newsRuns:number;newsLast:string|null;articles:number;partial:boolean}|null=null;
+  if(costOwner()===user.id)try{
+    const admin=getServiceRoleSupabase();
+    const [markets,news]=await Promise.all([
+      admin.from('market_api_usage').select('provider,usage_date,call_count',{count:'exact'}).gte('usage_date',start).lte('usage_date',today).order('usage_date',{ascending:false}).limit(1000),
+      admin.from('newsfeed_ingestion_runs').select('started_at,total_inserted',{count:'exact'}).gte('started_at',start+'T00:00:00Z').order('started_at',{ascending:false}).limit(1000)
+    ]);
+    if(!markets.error&&!news.error)platform={marketCalls:(markets.data??[]).reduce((n,r)=>n+Number(r.call_count),0),marketLast:markets.data?.[0]?.usage_date??null,
+      newsRuns:news.count??(news.data??[]).length,newsLast:news.data?.[0]?.started_at??null,articles:(news.data??[]).reduce((n,r)=>n+Number(r.total_inserted??0),0),
+      partial:(markets.count??0)>(markets.data?.length??0)||(news.count??0)>(news.data?.length??0)};
+  }catch{}
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 pb-28 pt-8">
       <Link href="/dashboard" className="text-sm underline">
@@ -84,38 +97,42 @@ export default async function Performance({ searchParams }: { searchParams: Prom
       </Link>
       <h1 className="text-3xl font-bold">Cost &amp; Usage</h1>
       <section className="space-y-3 rounded-2xl border border-slate-500/30 p-5">
-        <p className="text-sm opacity-75">Month to date · {month.slice(0,7)} · {snapshot?'connected Finances snapshot':'estimated posted app transactions'}</p>
-        <p className="text-3xl font-bold tabular-nums">{snapshot?(confirmed.length?usd(techTotal+otherTotal):'Unverified'):transactions.error||categories.error?'Unavailable':usd(spending.net)}</p>
+        <p className="text-sm opacity-75">Month to date · {month.slice(0,7)} · matched posted services</p>
+        <p className="text-3xl font-bold tabular-nums">{display(overview.posted)}</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>Technology &amp; services<br/><strong>{snapshot?usd(techTotal):usd(spending.technology)}</strong></div>
-          <div>Other subscriptions<br/><strong>{snapshot?usd(otherTotal):usd(spending.subscriptions)}</strong></div>
-          {snapshot&&<div>Recurring monthly equivalent<br/><strong>{monthlyEstimated.length?usd(recurringTotal):'Unverified'}</strong></div>}
-          <div>Metered GPT estimate<br/><strong>{monthPriced.length?usd(estimatedMonth):'Unavailable'}</strong></div>
+          <div>Technology &amp; services<br/><strong>{display(overview.technology)}</strong></div>
+          <div>Personal / unclear subscriptions<br/><strong>{display(overview.personal)}</strong></div>
+          <div>Recurring monthly equivalent<br/><strong>{display(overview.recurring)}</strong></div>
+          <div>Today's API estimate<br/><strong>{display(todayUsage.estimate)}</strong></div>
+          <div>Metered GPT estimate (month)<br/><strong>{monthPriced.length?usd(estimatedMonth):'Unavailable'}</strong></div>
           <div>Projected API estimate<br/><strong>{projection===null||monthUsage.error?'Unavailable':usd(projection)}</strong></div>
         </div>
-        <p className="text-xs opacity-75">Posted spending is based on matched merchants and subscription categories in the app&apos;s financial records. It is not an all-provider bill. GPT estimates and provider invoice totals are shown separately to avoid double-counting. Projections assume the month-to-date average continues; incomplete usage can understate them.</p>
-        {snapshot&&<p className="text-xs opacity-75">Snapshot {financeSnapshot.data?.report_date}: {financeSnapshot.data?.coverage}. App matched transactions are not added to this snapshot.</p>}
+        <p className="text-xs opacity-75">{overview.matched} matched services · {overview.invoiceCount} reconciled invoices · {overview.unknown} providers with neither a matched charge nor invoice. One posted amount per service, not a sum of bank data, invoices and API estimates. Missing data is not free usage.</p>
+        {snapshot&&<p className="text-xs opacity-75">Finances snapshot {financeSnapshot.data?.report_date}: {financeSnapshot.data?.coverage}. App ledger fills unmatched services; overlapping records are not added.</p>}
         {spending.likelyDuplicateCount>0&&<p className="text-sm text-amber-600">Likely duplicate linked-account entries excluded from app estimate: {spending.likelyDuplicateCount} ({usd(spending.likelyDuplicateNet)}). Review bank connections to confirm; no transactions were removed.</p>}
-        {!snapshot&&(accounts.error||connections.error)&&<p className="text-sm">Linked-account duplicate check unavailable.</p>}
-        {!snapshot&&partial&&<p role="alert" className="text-sm text-amber-600">Bank data is partial or unavailable.</p>}
+        {(accounts.error||connections.error)&&<p className="text-sm">Linked-account duplicate check unavailable.</p>}
+        {partial&&<p role="alert" className="text-sm text-amber-600">Bank data is partial or unavailable.</p>}
         {(monthUsage.count??0)>(monthUsage.data?.length??0)&&<p className="text-sm">API estimate is partial.</p>}
       </section>
-      {snapshot&&<section className="divide-y divide-slate-500/20">
-       <h2 className="text-lg font-bold py-2">Connected subscription details</h2>
-       {snapshot.map(r=><div key={r.name} className="flex justify-between gap-3 py-3"><div><strong>{r.name}</strong><p className="text-xs">{r.purpose} · {r.group}</p>{r.next_payment&&<p className="text-xs">Next expected {r.next_payment}</p>}</div><div className="text-right text-sm"><p>{r.posted_usd===null?'Unverified':usd(r.posted_usd)} posted</p><p className="opacity-75">{r.monthly_equivalent_usd===null?'Unknown recurring cost':usd(r.monthly_equivalent_usd)+'/mo estimate'}</p></div></div>)}
-      </section>}
       <section className="divide-y divide-slate-500/20">
-        <h2 className="text-lg font-bold py-2">{snapshot?'App ledger cross-check (not additive)':'What you’re paying for'}</h2>
-        {spending.rows.map(r=>{
-          const invoice=invoiceRows.data?.find(i=>i.provider===r.key);
-          return <div key={r.key} className="flex justify-between gap-3 py-3">
-            <div><strong>{r.name}</strong><p className="text-xs opacity-75">{r.purpose}</p>
-              {r.latestDate&&<p className="text-xs">Last matched charge {r.latestDate} · {usd(r.latestAmount??0)}</p>}
-              {invoice&&<p className="text-xs">Manually reconciled invoice: {usd(Number(invoice.confirmed_usd))}</p>}
-            </div><span className="text-right tabular-nums">{r.charges||r.refunds?usd(r.net):'Unverified'}</span>
-          </div>;
-        })}
-        {invoiceRows.data?.filter(i=>!spending.rows.some(r=>r.key===i.provider)).map(i=><p key={i.provider} className="py-2 text-sm">{i.provider} · reconciled invoice {usd(Number(i.confirmed_usd))}; payment not verified</p>)}
+        <h2 className="text-lg font-bold py-2">Services &amp; billing coverage</h2>
+        {overview.rows.map(r=><div key={r.key} className="flex justify-between gap-3 py-3">
+          <div className="min-w-0"><strong>{r.name}</strong><p className="text-xs opacity-75">{r.purpose} · {r.source}</p>
+          {r.latest&&<p className="text-xs">Last matched app charge {r.latest}</p>}
+          {r.next&&<p className="text-xs">Next expected {r.next}</p>}
+          {r.invoice!==null&&<p className="text-xs">Reconciled provider invoice {usd(r.invoice)} (not added)</p>}
+          {r.invoice===null&&r.group==='technology'&&<p className="text-xs opacity-75">Direct provider bill unverified</p>}</div>
+          <div className="text-right tabular-nums shrink-0"><p>{display(r.posted)}</p>{r.monthly!==null&&<p className="text-xs opacity-75">{usd(r.monthly)}/mo estimate</p>}</div>
+        </div>)}
+      </section>
+      <section className="rounded-2xl border border-slate-500/30 p-4 space-y-3">
+        <h2 className="text-lg font-bold">Shared app activity · {period} days</h2>
+        {platform?<div className="grid grid-cols-2 gap-3 text-sm">
+          <div><strong>Stock &amp; crypto data</strong><p>{platform.marketCalls} recorded provider requests</p><p className="text-xs opacity-75">Last UTC day: {platform.marketLast??'No records'}</p></div>
+          <div><strong>News ingestion</strong><p>{platform.newsRuns} runs · {platform.articles} articles added</p><p className="text-xs opacity-75">Last: {platform.newsLast?new Date(platform.newsLast).toISOString().slice(0,10):'No records'}</p></div>
+        </div>:<p className="text-sm">Shared activity unavailable for this account or environment.</p>}
+        <p className="text-xs opacity-75">Platform counters are not individual AI calls or verified charges.{platform?.partial?' Counts are partial.':''} Market and news activity dates use UTC.</p>
+        <Link href="/finance/concierge/subscriptions" className="text-sm underline">Review detected finance subscriptions</Link>
       </section>
       <CostControls owner={user.id} month={month} settings={settings.data?{...settings.data,alert_above_usd:Number(settings.data.alert_above_usd)}:null}/>
       <section className="rounded-2xl border border-slate-500/30 p-4 space-y-3">
@@ -123,11 +140,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         {costEvents.error?<p>Cost feed unavailable.</p>:!costEvents.data?.length?<p className="text-sm">No cost reports or alerts recorded yet.</p>:costEvents.data.map(e=><article key={e.event_id} className="border-b border-slate-500/20 pb-2">
           <p className="font-semibold">{e.kind==='daily'?'9 PM daily report':e.kind==='unexpected'?'API spending alert':e.kind==='payment'?'New provider payment':e.kind==='unmetered'?'Unpriced provider usage':'Usage sync unavailable'} · {e.day}</p>
           <p className="text-xs opacity-75">{e.agent?e.agent+' · ':''}{e.kind==='payment'?String(e.details.merchant??'Provider')+' · '+usd(Number(e.details.posted_usd)):e.kind==='daily'?(e.details.estimated_usd===null?'No priced calls':usd(Number(e.details.estimated_usd)))+' estimated · '+e.details.unpriced_calls+' unpriced calls':e.kind==='unexpected'?usd(Number(e.details.day_estimated_usd))+' day estimate':e.kind==='unmetered'?'Cost not available for this call':'Railway data may be incomplete'}</p>
+            {e.kind==='daily'&&e.details.summary_version===2&&<p className="text-xs opacity-75">Month posted: {display(typeof e.details.posted_month_usd==='number'?e.details.posted_month_usd:null)} · Monthly recurring: {display(typeof e.details.recurring_month_usd==='number'?e.details.recurring_month_usd:null)} · {e.details.unverified_providers} unverified providers{e.details.partial?' · partial data':''}</p>}
         </article>)}
       </section>
       <h2 className="text-lg font-bold">AI tokens by agent</h2>
-      <nav className="flex gap-2">
-        {[1, 7, 30].map((d) => (
+      <nav className="flex flex-wrap gap-2">
+        {[1, 7, 30, 90, 365].map((d) => (
           <Link
             key={d}
             aria-current={period === d ? 'page' : undefined}
@@ -158,6 +176,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
       <div className="divide-y divide-slate-500/20">
         {Object.entries(agents).map(([key, label]) => {
           const external = all.filter((r) => r.agent === key && r.model.startsWith('External ')).length;
+          const coverage = summarizeUsage(all.filter(r=>r.agent===key));
           const calls = rows.filter((r) => r.agent === key),
             known = calls.filter((r) => r.input_tokens !== null && r.output_tokens !== null),
             costs = calls.filter((r) => r.estimated_usd !== null);
@@ -182,10 +201,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
                         ? 'Rule-based planning · no model call'
                         : 'Usage unavailable'}
                   {known.length < calls.length || costs.length < calls.length ? ' · partial' : ''}
+                  {coverage.lastDay&&' · Last recorded '+coverage.lastDay}
                 </span>
               </summary>
               <div className="mt-3 space-y-2 rounded-xl bg-slate-500/10 p-4 text-sm">
-                {external > 0 && <p>{external} external deliveries excluded from API totals</p>}
+                <p>{coverage.calls} recorded provider calls · {coverage.priced} priced · {coverage.unpriced} unpriced · {coverage.external} external deliveries</p>
+                {external > 0 && <p>External deliveries have no token breakdown; subscription costs are separate.</p>}
                 {calls.length > 0 && (
                   <p>
                     {[...new Set(calls.map((c) => c.model))].join(', ')} ·{' '}

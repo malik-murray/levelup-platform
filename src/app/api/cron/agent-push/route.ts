@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
             scope: string;
             subscription: Parameters<typeof notifyDevice>[0];
           }) => {
-            const result = await notifyDevice(job.subscription, job.scope);
+            const result = await notifyDevice(job.subscription, job.scope, job.event_id);
             if (result.ok) {
               accepted++;
               await db

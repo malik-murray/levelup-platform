@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
 import { agentBackend } from './client';
 import { recordResponse, workoutEvents, type Agent } from './usage-server';
+import { serviceSpend, parseCostSnapshot } from './costs';
+import { reconcileServices, appRecurring, combineRecurring } from './cost-overview';
 
 export const costDay = (date = new Date()) =>
   new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/New_York'}).format(date);
@@ -73,6 +75,32 @@ export async function syncRailwayUsage(db: SupabaseClient, owner: string) {
   }
   return {events:events.length, active:Array.isArray(result.jobs)&&result.jobs.some((j:{status:string})=>j.status==='queued'||j.status==='running')};
 }
+// Enrich the existing private report, without any extra provider requests or new credentials.
+export async function enrichDailyCostReport(db:SupabaseClient,owner:string,day:string) {
+  const month=day.slice(0,7)+'-01',id='cost:daily:'+day;
+  const event=await db.from('levelupos_cost_events').select('details').eq('user_id',owner).eq('event_id',id).maybeSingle();
+  if(event.error)throw new Error('Cost report read failed');
+  if(!event.data||event.data.details?.summary_version===2&&event.data.details?.finance_snapshot_date===day)return;
+  const [tx,cat,accounts,connections,invoice,snapshot,recurring]=await Promise.all([
+    db.from('transactions').select('id,account_id,date,name,person,amount,category_id,is_transfer,transfer_group_id,pending,removed_at,iso_currency_code,plaid_transaction_id',{count:'exact'}).eq('user_id',owner).gte('date',month).lte('date',day).order('date',{ascending:false}).limit(1000),
+    db.from('categories').select('id,name,type').eq('user_id',owner),
+    db.from('accounts').select('id,name,type,plaid_item_id').eq('user_id',owner),
+    db.from('plaid_items').select('id,institution_id').eq('user_id',owner),
+    db.from('levelupos_provider_costs').select('provider,confirmed_usd,source_note').eq('user_id',owner).eq('month',month),
+    db.from('levelupos_cost_finance_snapshots').select('report_date,services').eq('user_id',owner).gte('report_date',month).lte('report_date',day).order('report_date',{ascending:false}).limit(1).maybeSingle(),
+    db.from('recurring_items').select('merchant_name,category_id,frequency,expected_amount,next_expected_date').eq('user_id',owner).eq('active',true).eq('confirmed_by_user',true),
+  ]);
+  const partial=!!(tx.error||cat.error||accounts.error||connections.error||invoice.error||snapshot.error||recurring.error||(tx.count??0)>(tx.data?.length??0));
+  const snap=snapshot.data?parseCostSnapshot(snapshot.data.services):null;
+  const observed=reconcileServices(serviceSpend(tx.data??[],cat.data??[],accounts.data??[],connections.data??[]),
+    combineRecurring(snap,appRecurring(recurring.data??[],cat.data??[],snap)),invoice.data??[]);
+  const details={...event.data.details,summary_version:2,posted_month_usd:observed.posted,
+    technology_month_usd:observed.technology,personal_month_usd:observed.personal,recurring_month_usd:observed.recurring,
+    matched_services:observed.matched,unverified_providers:observed.unknown,reconciled_invoices:observed.invoiceCount,
+    finance_snapshot_date:snapshot.data?.report_date??null,partial};
+  const result=await db.from('levelupos_cost_events').update({details}).eq('user_id',owner).eq('event_id',id);
+  if(result.error)throw new Error('Cost report enrichment failed');
+}
 export async function runCostMonitor(db: SupabaseClient, now = new Date()) {
   const owner = costOwner();
   const day = costDay(now);
@@ -117,8 +145,12 @@ export async function runCostMonitor(db: SupabaseClient, now = new Date()) {
   if (chargeCheck.error) throw new Error('Posted service charge check failed');
   if (hour >= 21) {
     // Short circuit if the day's report already exists; SQL guards duplicate/concurrent runs.
-    const {error} = await db.rpc('levelupos_cost_daily');
+    const {error,data} = await db.rpc('levelupos_cost_daily');
     if (error) throw new Error('Daily cost report failed');
+    const minute=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',minute:'2-digit'}).format(now));
+    if(owner && typeof data==='number' && (data>0||minute%15===0)) {
+      try { await enrichDailyCostReport(db,owner,day); } catch {console.warn('Cost report coverage unavailable');}
+    }
   }
   return {syncFailed};
 }
