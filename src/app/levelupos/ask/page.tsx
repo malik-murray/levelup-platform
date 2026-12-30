@@ -28,7 +28,7 @@ async function submitQuestion(form: FormData) {
   if (error) return 'save';
   return 'sent';
 }
-export default async function AskPage({ searchParams }: { searchParams: Promise<{ agent?: string }> }) {
+export default async function AskPage({ searchParams }: { searchParams: Promise<{ agent?: string; center?: string }> }) {
   const auth = await getAuthenticatedUser();
   if (!auth) redirect('/login');
   if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full') redirect('/upgrade');
@@ -46,6 +46,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       key={auth.user.id}
       owner={auth.user.id}
       selected={scope}
+      inCenter={params.center === '1'}
       questions={questions}
       unavailable={!!error}
       submitAction={submitQuestion}
