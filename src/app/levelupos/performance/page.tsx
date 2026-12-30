@@ -30,7 +30,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const today = easternClock(new Date()).date;
   const start = new Date(Date.parse(today) - (period - 1) * 86400000).toISOString().slice(0, 10);
   const month = today.slice(0,7)+'-01';
-  const [events, history, settings, costEvents, invoiceRows, transactions, categories, monthUsage, financeSnapshot] = await Promise.all([
+  const [events, history, settings, costEvents, invoiceRows, transactions, categories, monthUsage, financeSnapshot, accounts, connections] = await Promise.all([
     db
       .from('levelupos_agent_usage')
       .select('agent,event_key,day,model,input_tokens,output_tokens,estimated_usd,search_calls', {
@@ -51,10 +51,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
     db.from('levelupos_cost_settings').select('daily_report,alerts,alert_above_usd,block_paid').eq('user_id',user.id).maybeSingle(),
     db.from('levelupos_cost_events').select('event_id,day,kind,agent,details,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(12),
     db.from('levelupos_provider_costs').select('provider,confirmed_usd,source_note').eq('user_id',user.id).eq('month',month),
-    db.from('transactions').select('id,date,name,person,amount,category_id,is_transfer,transfer_group_id,pending,removed_at,iso_currency_code,plaid_transaction_id',{count:'exact'}).eq('user_id',user.id).gte('date',month).lte('date',today).order('date',{ascending:false}).limit(1000),
+    db.from('transactions').select('id,account_id,date,name,person,amount,category_id,is_transfer,transfer_group_id,pending,removed_at,iso_currency_code,plaid_transaction_id',{count:'exact'}).eq('user_id',user.id).gte('date',month).lte('date',today).order('date',{ascending:false}).limit(1000),
     db.from('categories').select('id,name,type').eq('user_id',user.id),
     db.from('levelupos_agent_usage').select('estimated_usd,model,day',{count:'exact'}).eq('user_id',user.id).gte('day',month).lte('day',today).limit(1000),
     db.from('levelupos_cost_finance_snapshots').select('report_date,coverage,services').eq('user_id',user.id).gte('report_date',month).lte('report_date',today).order('report_date',{ascending:false}).limit(1).maybeSingle(),
+    db.from('accounts').select('id,name,type,plaid_item_id').eq('user_id',user.id),
+    db.from('plaid_items').select('id,institution_id').eq('user_id',user.id),
   ]);
   const all = (events.data ?? []).map((r) => ({
     ...r,
@@ -68,7 +70,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const otherTotal = confirmed.filter(r=>r.group!=='technology').reduce((n,r)=>n+(r.posted_usd??0),0);
   const monthlyEstimated = snapshot?.filter(r=>r.monthly_equivalent_usd!==null) ?? [];
   const recurringTotal = monthlyEstimated.reduce((n,r)=>n+(r.monthly_equivalent_usd??0),0);
-  const spending=serviceSpend(transactions.data??[],categories.data??[]);
+  const spending=serviceSpend(transactions.data??[],categories.data??[],accounts.data??[],connections.data??[]);
   const monthPriced=(monthUsage.data??[]).filter(r=>!r.model.startsWith('External ')&&r.estimated_usd!==null);
   const estimatedMonth=monthPriced.reduce((n,r)=>n+Number(r.estimated_usd),0);
   const daysElapsed=Number(today.slice(-2));
@@ -82,7 +84,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
       </Link>
       <h1 className="text-3xl font-bold">Cost &amp; Usage</h1>
       <section className="space-y-3 rounded-2xl border border-slate-500/30 p-5">
-        <p className="text-sm opacity-75">Month to date · {month.slice(0,7)} · {snapshot?'connected Finances snapshot':'posted app transactions'}</p>
+        <p className="text-sm opacity-75">Month to date · {month.slice(0,7)} · {snapshot?'connected Finances snapshot':'estimated posted app transactions'}</p>
         <p className="text-3xl font-bold tabular-nums">{snapshot?(confirmed.length?usd(techTotal+otherTotal):'Unverified'):transactions.error||categories.error?'Unavailable':usd(spending.net)}</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>Technology &amp; services<br/><strong>{snapshot?usd(techTotal):usd(spending.technology)}</strong></div>
@@ -93,6 +95,8 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         </div>
         <p className="text-xs opacity-75">Posted spending is based on matched merchants and subscription categories in the app's financial records. It is not an all-provider bill. GPT estimates and provider invoice totals are shown separately to avoid double-counting. Projections assume the month-to-date average continues; incomplete usage can understate them.</p>
         {snapshot&&<p className="text-xs opacity-75">Snapshot {financeSnapshot.data?.report_date}: {financeSnapshot.data?.coverage}. App matched transactions are not added to this snapshot.</p>}
+        {spending.likelyDuplicateCount>0&&<p className="text-sm text-amber-600">Likely duplicate linked-account entries excluded from app estimate: {spending.likelyDuplicateCount} ({usd(spending.likelyDuplicateNet)}). Review bank connections to confirm; no transactions were removed.</p>}
+        {!snapshot&&(accounts.error||connections.error)&&<p className="text-sm">Linked-account duplicate check unavailable.</p>}
         {!snapshot&&partial&&<p role="alert" className="text-sm text-amber-600">Bank data is partial or unavailable.</p>}
         {(monthUsage.count??0)>(monthUsage.data?.length??0)&&<p className="text-sm">API estimate is partial.</p>}
       </section>

@@ -37,3 +37,14 @@ test('snapshot rejects duplicates and untrusted invalid billing values',()=>{
  expect(parseCostSnapshot([{...valid,posted_usd:'20'}])).toBeNull();
  expect(parseCostSnapshot([{...valid,monthly_equivalent_usd:-1}])).toBeNull();
 });
+
+test('likely duplicate re-linked accounts require multiple exact matches and preserve same-account multiplicity',()=>{
+ const accounts=[{id:'a',name:'Checking 1234',type:'checking',plaid_item_id:'one'},{id:'b',name:'Checking 1234',type:'checking',plaid_item_id:'two'}];
+ const connections=[{id:'one',institution_id:'bank'},{id:'two',institution_id:'bank'}];
+ const matched=['Vercel','n8n','Leonardo'].flatMap((name,i)=>['a','b'].map(acc=>row(acc+i,name,-(i+1),{account_id:acc,plaid_transaction_id:acc+i})));
+ const sameAccount=row('a-repeat','Vercel',-1,{account_id:'a',plaid_transaction_id:'a-repeat'});
+ const r=serviceSpend([...matched,sameAccount],[],accounts,connections);
+ expect(r.net).toBe(7);expect(r.likelyDuplicateCount).toBe(3);expect(r.likelyDuplicateNet).toBe(6);
+ expect(serviceSpend(matched.slice(0,4),[],accounts,connections).net).toBe(6);
+ expect(serviceSpend(matched,[],accounts,[connections[0],{id:'two',institution_id:'other-bank'}]).net).toBe(12);
+});
