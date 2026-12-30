@@ -14,3 +14,4 @@
 
 ## Acceptance
 Verify authenticated mobile (390x844) and desktop (1440x900) on an isolated synthetic candidate; verify known/paused/overdue/stale/no-report states, dates, links, keyboard controls and no unexpected network writes. Expand coverage to finance detail states only with safe synthetic IDs and without performing financial mutations. Run existing regressions before merge.
+- Default Chief plan surfaces two running/next-due agent cards above priorities, with an All agents control for the full detailed list. Keep actual last report timestamps, paused/overdue states, and direct app links; the compact dashboard preserves the collapsible run list. Target interactive controls at least 44px tall.
