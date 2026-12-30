@@ -34,6 +34,8 @@ export function inspect(screen:string) {
   const controls='button,a[href],input:not([type=hidden]),select,textarea,[role=button]';
   const rows=Array.from(document.querySelectorAll<HTMLElement>(controls+',h1,h2,h3,p,section,main,article,div,ul'))
     .filter(el=>!el.closest('[data-design-review],[hidden],[inert],[aria-hidden=true]'))
+    // Closed details can retain stale rectangles even when their controls are invisible.
+    .filter(el=>!el.closest('details:not([open]) > :not(summary)'))
     .map(el=>({el,box:el.getBoundingClientRect()}))
     .filter(({el,box})=>box.width>0 && box.height>0 && getComputedStyle(el).visibility==='visible');
   const actions=rows.filter(({el})=>el.matches(controls));
