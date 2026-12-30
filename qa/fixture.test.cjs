@@ -17,6 +17,7 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
   const db=await listen((req,res)=>{
     res.setHeader('Access-Control-Allow-Origin','*');
     res.setHeader('Access-Control-Allow-Headers','content-type');
+    res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
     if(req.method==='OPTIONS')return res.end();
     if(req.url==='/auth/v1/token?grant_type=password' && req.method==='POST'){
       logins++;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({user:{id}}));
@@ -33,11 +34,15 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'levelup-qa-'));
   try {
     const env={...process.env,CI:'false',QA_MODE:'fixture',QA_PREVIEW_ORIGIN:app.origin,QA_PRODUCTION_ORIGIN:'https://prod.example.test',QA_PREVIEW_SUPABASE_ORIGIN:db.origin,QA_PRODUCTION_SUPABASE_ORIGIN:'https://prod-db.example.test',QA_TEST_EMAIL:'qa@example.test',QA_TEST_PASSWORD:'synthetic-password',QA_TEST_USER_ID:id,QA_SYNTHETIC_DATA:'true',QA_VERCEL_SECRET:'',QA_SCREENSHOTS:'false',QA_OUTPUT:dir};
-    const child=spawn(process.execPath,[path.join(__dirname,'browser.cjs')],{env,stdio:'ignore'});
+    const child=spawn(process.execPath,[path.join(__dirname,'browser.cjs')],{env,stdio:['ignore','pipe','pipe'],timeout:120000,killSignal:'SIGKILL'});
+    let diagnostic='';
+    child.stdout.on('data',x=>{diagnostic+=x.toString();});
+    child.stderr.on('data',x=>{diagnostic+=x.toString();});
     const exit=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',resolve);});
+    assert.equal(exit,0,diagnostic.slice(-12000));
     const report=JSON.parse(await fs.readFile(path.join(dir,'summary.json'),'utf8'));
     assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,34);
     assert.equal(logins,2);assert.equal(writes,0);
     assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=32));
-  } finally {await fs.rm(dir,{recursive:true,force:true});app.server.close();db.server.close();}
+  } finally {await fs.rm(dir,{recursive:true,force:true});app.server.closeAllConnections();db.server.closeAllConnections();app.server.close();db.server.close();}
 });

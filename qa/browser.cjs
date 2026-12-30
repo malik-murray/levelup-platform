@@ -83,7 +83,7 @@ async function run() {
               return text.length>30 && !/^loading[….\s]*$/i.test(text);
             },{},{timeout:20000});
             // Allow client-side auth/access redirects and hydration to settle.
-            await page.waitForTimeout(1200);
+            await page.waitForTimeout(cfg.mode === 'fixture' ? 100 : 1200);
             const metrics=await page.evaluate(()=>({
               path:location.pathname,
               scrollWidth:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
