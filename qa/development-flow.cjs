@@ -27,18 +27,30 @@ function savedRedirect(origin, headers) {
   } catch {}
   return null;
 }
-async function confirmDevelopmentSave(page, click, expected, origin) {
+async function confirmDevelopmentSave(page, click, expected, origin, phase=()=>{}) {
+  phase('button-click');
   const response=page.waitForResponse(r=>{
     const u=new URL(r.url());
     return u.origin===origin&&u.pathname===ROUTE&&r.request().method()==='POST';
   },{timeout:20000});
-  const [r]=await Promise.all([response,click()]);
+  const [r]=await Promise.all([response,Promise.resolve().then(click).then(()=>phase('post-response'))]);
+  phase('mutation-gate');
   assert(expected.used,'Expected preview mutation was not observed');
+  phase('post-status');
   assert(r.ok()||r.status()===303,'Development action did not succeed');
+  phase('success-redirect');
   const saved=savedRedirect(origin,r.headers());
+  if(!saved){
+    // Only allowlisted result codes, never raw response URLs, bodies or errors.
+    for(const value of [r.headers().location,r.headers()['x-action-redirect']?.replace(/;(push|replace)$/,'')]){
+      try{const u=new URL(value,origin),code=u.searchParams.get('result');if(u.origin===origin&&u.pathname===ROUTE&&['stale','invalid','error','unavailable'].includes(code))phase('server-result-'+code);}catch{}
+    }
+  }
   assert(saved,'Exact server success redirect missing');
+  phase('saved-get');
   const get=await page.goto(saved,{waitUntil:'domcontentloaded',timeout:20000});
   assert(get?.ok(),'Saved state reload failed');
+  phase('saved-notice');
   await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
 }
 async function exerciseDevelopment(page, viewport, arm, options={}) {
@@ -53,7 +65,7 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
     const expected=arm({action,token});
     try {
       const click=()=>root.getByRole('button',{name:button,exact:true}).click();
-      if(options.origin) await confirmDevelopmentSave(page,click,expected,options.origin);
+      if(options.origin) await confirmDevelopmentSave(page,click,expected,options.origin,phase=>step(action+':'+phase));
       else {
         await click();
         await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
@@ -73,10 +85,13 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
   await expectText(card(title),'Needs inspection');record('request');
   step('approve-build');
   const proposed=card(prefix+suffix+' proposed');
+  step('approve-build:card');
   await expectText(proposed,'Needs build approval');
+  step('approve-build:task-id');
   const id=await proposed.locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(id||''));
   await submit(proposed,'approve','Approve build',id);
+  step('approve-build:persisted');
   await expectText(proposed,'Approved to build');record('approve-build');
   step('missing-evidence-blocked');
   const missing=card(prefix+suffix+' missing-evidence');
@@ -85,10 +100,13 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
   record('missing-evidence-blocked');
   step('approve-merge');
   const tested=card(prefix+suffix+' tested');
+  step('approve-merge:card');
   await expectText(tested,'Needs merge approval');
+  step('approve-merge:task-id');
   const testedId=await tested.locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(testedId||''));
   await submit(tested,'merge','Approve merge & deploy',testedId);
+  step('approve-merge:persisted');
   await expectText(tested,'Approved to merge');record('approve-merge');
   step('decline-request');
   const request=card(title);
