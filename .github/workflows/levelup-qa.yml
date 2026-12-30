@@ -33,6 +33,7 @@ jobs:
         with:
           node-version: 22
       - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs qa/development-flow.test.cjs qa/appwide-ux.test.cjs
+      - run: node --experimental-strip-types --test scripts/test-development-agent.mjs
       - name: Install isolated Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
@@ -40,7 +41,7 @@ jobs:
       - name: Exercise a synthetic app, never real accounts
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
   application:
-    name: Full application lint and regression tests
+    name: Application lint and regression tests
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -51,12 +52,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - if: always()
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full application lint
+        run: npm run lint
+      - name: Full application regression suite
+        if: always()
         run: npm test -- --runInBand
   application-baseline:
-    name: Exact tested main parent lint and regression baseline
+    name: Main baseline lint and regression tests (comparison evidence)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -69,13 +73,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
+      - name: Select exact first parent of tested PR merge commit
+        run: |
           git rev-parse --verify HEAD^2 >/dev/null
           git checkout --detach HEAD^1
           git rev-parse HEAD
-      - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - if: always()
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full baseline lint
+        run: npm run lint
+      - name: Full baseline regression suite
+        if: always()
         run: npm test -- --runInBand
   preview:
     name: Authenticated preview navigation

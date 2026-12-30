@@ -66,7 +66,7 @@ function ReminderTimeRow({
 }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const onCommitRef = useRef(onCommit);
-    onCommitRef.current = onCommit;
+    useEffect(() => { onCommitRef.current = onCommit; }, [onCommit]);
 
     useEffect(() => {
         const input = inputRef.current;

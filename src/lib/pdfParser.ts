@@ -121,7 +121,10 @@ export async function parsePdfTransactions(
 ): Promise<ParsedTransaction[]> {
     try {
         // Extract text from PDF
-        const data = await pdfParse(pdfBuffer);
+        // The bundled PDF.js reader distinguishes Node Buffer from Uint8Array.
+        // A plain byte array prevents incorrect cross-reference reads on valid PDFs.
+        const parseBytes = pdfParse as unknown as (bytes: Uint8Array) => ReturnType<typeof pdfParse>;
+        const data = await parseBytes(Uint8Array.from(pdfBuffer));
         const text = data.text;
 
         if (!text || text.trim().length === 0) {
@@ -136,7 +139,6 @@ export async function parsePdfTransactions(
         // Split into lines
         const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
         console.log(`PDF Parser: Total lines extracted: ${lines.length}`);
-        console.log(`PDF Parser: First 10 lines:`, lines.slice(0, 10));
 
         // Regex patterns
         const transactionHeaderRegex = /Date\s+Transaction\s+Detail\s+Amount\(\$?\)\s+Balance\(\$?\)/i;
@@ -232,7 +234,6 @@ export async function parsePdfTransactions(
         }
 
         console.log(`PDF Parser: Found header at line ${headerIndex}, Items Paid at line ${itemsPaidIndex}`);
-        console.log(`PDF Parser: Header line content: "${lines[headerIndex]}"`);
 
         // Initialize transactions array
         const transactions: ParsedTransaction[] = [];
@@ -291,9 +292,6 @@ export async function parsePdfTransactions(
             const dateMatch = line.match(/^(\d{2}-\d{2})\s+(.+)$/);
             if (dateMatch) {
                 // Log first few transaction-like lines for debugging
-                if (transactions.length < 3) {
-                    console.log(`PDF Parser: Found date pattern at line ${i}: "${line.substring(0, 100)}"`);
-                }
                 const dateStr = dateMatch[1];
                 const restOfLine = dateMatch[2];
                 
@@ -519,79 +517,16 @@ export async function parsePdfTransactions(
             }
         }
 
-        // Fallback: Try parsing Items Paid section (even if we found some transactions, Items Paid might have more)
-        if (itemsPaidIndex < lines.length) {
-            console.log(`PDF Parser: Trying Items Paid section (found ${transactions.length} transactions so far)...`);
-            
-            // Items Paid format: MM-DD TYPE AMOUNT (e.g., "07-29 ACH 213.00")
-            // More lenient: just look for MM-DD followed by text and amount
-            const itemsPaidRegex = /^(\d{2}-\d{2})\s+(.+?)\s+(-?\d{1,3}(?:,\d{3})*(?:\.\d{2})?)$/i;
-            
-            for (let i = itemsPaidIndex + 1; i < Math.min(itemsPaidIndex + 200, lines.length); i++) {
-                const line = lines[i];
-                const normalized = normalizeWhitespace(line);
-                
-                // Stop if we hit a new section
-                if (
-                    normalized.toLowerCase().includes('savings') ||
-                    normalized.toLowerCase().includes('disclosure') ||
-                    normalized.toLowerCase().includes('statement period') ||
-                    transactionHeaderRegex.test(normalized)
-                ) {
-                    break;
-                }
-                
-                const match = line.match(itemsPaidRegex);
-                if (match) {
-                    const dateStr = match[1];
-                    const type = match[2].trim();
-                    const amountStr = match[3];
-                    
-                    // Skip if type looks like it's not a transaction type
-                    if (type.toLowerCase().includes('date') || type.toLowerCase().includes('item') || type.toLowerCase().includes('amount')) {
-                        continue;
-                    }
-                    
-                    // Validate date
-                    const [month, day] = dateStr.split('-').map(n => parseInt(n, 10));
-                    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-                        const amount = parseAmount(amountStr);
-                        if (amount !== null && Math.abs(amount) > 0.01) { // Ignore tiny amounts
-                            const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                            
-                            // Clean up description
-                            let description = type;
-                            // Remove common prefixes
-                            description = description
-                                .replace(/^(ACH|POS|DEBIT|CREDIT|DEPOSIT|WITHDRAWAL|TRANSFER|ZELLE)\s+/i, '')
-                                .trim();
-                            
-                            if (description.length < 2) {
-                                description = type; // Fallback to original
-                            }
-                            
-                            transactions.push({
-                                rawLine: line,
-                                date: isoDate,
-                                description: description.slice(0, 255),
-                                amount,
-                            });
-                        }
-                    }
-                }
-            }
-            
-            console.log(`PDF Parser: Found ${transactions.length} transactions from Items Paid section`);
-        }
+        // Items Paid is a statement summary, not a second transaction feed.
+        // Never import it: doing so can duplicate actual transactions or assign
+        // amounts to an unidentifiable ACH/POS summary line.
 
         if (transactions.length === 0) {
             // Better error reporting
-            const firstPageLines = lines.slice(0, 50).join('\n');
             throw new Error(
                 `No transactions could be extracted from the PDF. The format may not be supported.\n\n` +
                 `Found ${detailLines.length} detail lines and ${amounts.length} amounts.\n` +
-                `Looking for header pattern: "Date Transaction Detail Amount($) Balance($)"\n` +
-                `First 50 lines of PDF:\n${firstPageLines}`
+                `Looking for header pattern: "Date Transaction Detail Amount($) Balance($)"`
             );
         }
 

@@ -76,8 +76,8 @@ export function deriveBudgetStrategy(
 export function generateGuardrails(
     profileType: UserProfileType,
     survey: UserSurvey
-): Record<string, any> {
-    const guardrails: Record<string, any> = {};
+): Record<string, boolean | number> {
+    const guardrails: Record<string, boolean | number> = {};
 
     switch (profileType) {
         case 'debt_payoff':
@@ -149,7 +149,7 @@ export function generateGuardrails(
 export async function createOrUpdateUserProfile(
     userId: string,
     survey: UserSurvey,
-    authenticatedSupabase?: SupabaseClient<any, 'public', any>
+    authenticatedSupabase?: SupabaseClient
 ): Promise<UserProfile> {
     // Use provided authenticated client or create a new one (for backward compatibility)
     const supabase = authenticatedSupabase || createClient(supabaseUrl, supabaseAnonKey);

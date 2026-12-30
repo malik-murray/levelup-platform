@@ -145,8 +145,8 @@ export default function BudgetCategoryDetailPage() {
             const sticky = resolveStickyBudgetAmounts(budgetRes.data ?? []);
             setAssigned(Math.abs(sticky.get(categoryId) ?? 0));
 
-            const rows: TxRow[] = (txRes.data ?? []).map((tx: any) => {
-                const accounts = tx.accounts;
+            const rows: TxRow[] = (txRes.data ?? []).map((tx) => {
+                const accounts = tx.accounts as unknown as {name: string} | {name: string}[] | null;
                 const accountName = Array.isArray(accounts)
                     ? accounts[0]?.name ?? null
                     : accounts?.name ?? null;

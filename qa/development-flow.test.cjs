@@ -40,3 +40,21 @@ test('approval diagnostic phases expose only allowlisted server result codes',as
     assert(!phases.join(' ').includes('private-data'));
   }
 });
+
+
+test('decline confirmation may read fresh guarded page but never resubmits mutation',async()=>{
+  const calls=[];const url=cfg.app+'/levelupos/development?result=saved';
+  const fresh={goto:async u=>{calls.push(u);return {ok:()=>true}},url:()=>url,getByText:()=>({waitFor:async()=>{calls.push('visible Saved.')}}),close:async()=>{}};
+  const page={waitForResponse:async()=>({ok:()=>true,status:()=>303,headers:()=>({location:'/levelupos/development?result=saved'})}),waitForURL:async()=>{throw Error('navigation race')},context:()=>({newPage:async()=>fresh})};
+  const result=await confirmDevelopmentSave(page,async()=>{calls.push('one POST')},{used:true,action:'decline'},cfg.app);
+  assert.equal(result,fresh);assert.deepEqual(calls,['one POST',url,'visible Saved.']);
+});
+
+
+test('decline requires a visible notice from the exact fresh success page',async()=>{
+  let closed=false,clicks=0; const url=cfg.app+'/levelupos/development?result=saved';
+  const fresh={goto:async()=>({ok:()=>true}),url:()=>url,getByText:()=>({waitFor:async()=>{throw Error('notice missing')}}),close:async()=>{closed=true}};
+  const page={waitForResponse:async()=>({ok:()=>true,status:()=>303,headers:()=>({location:url})}),context:()=>({newPage:async()=>fresh})};
+  await assert.rejects(confirmDevelopmentSave(page,async()=>{clicks++},{used:true,action:'decline'},cfg.app),/notice missing/);
+  assert.equal(clicks,1);assert(closed);
+});

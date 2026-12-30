@@ -501,7 +501,7 @@ export async function saveExercise(
 
     if (error) {
         // Ignore unique violation (already saved)
-        if ((error as any).code === '23505') {
+        if ((error as {code?: string}).code === '23505') {
             return;
         }
         console.error('saveExercise:', error);

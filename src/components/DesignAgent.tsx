@@ -30,8 +30,6 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
         if(Array.isArray(saved)) {const seen=new Set<string>();entries=saved.filter(r=>r && typeof r.screen==='string' && Number.isFinite(r.width) && Array.isArray(r.findings) && r.findings.every((f:{rule:Rule})=>f && Object.hasOwn(rules,f.rule))).filter(r=>{const k=id(r);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,historyLimit);}
     } catch { setNotice('Storage unavailable. Results may disappear when you leave.'); }
     };
-    readSaved();
-    setHistory(entries);
     const reset=()=>{entries=[];};
     window.addEventListener("design-clear",reset);
     const scan=()=>{
@@ -65,8 +63,9 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
     window.addEventListener('resize',schedule);
     window.addEventListener('hashchange',schedule);
     document.addEventListener('visibilitychange',schedule);
-    schedule();
+    const initial=window.requestAnimationFrame(()=>{readSaved();setHistory(entries);schedule();});
     return ()=>{
+      window.cancelAnimationFrame(initial);
       observer.disconnect();
       window.removeEventListener("design-clear",reset);
       window.clearTimeout(timer);

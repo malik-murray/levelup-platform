@@ -48,7 +48,7 @@ export async function POST(request:NextRequest){
   const memory:MemorySnapshot=conversation?await readMemory(db,userId):{available:false,enabled:false,turns:[],notes:[]};
   const previous=memory.available&&memory.enabled?memory.turns.find(t=>t.id===input.requestId):undefined;
   if(previous){if(previous.message!==raw)return json({error:'Request ID already used.'},409);return json({reply:previous.reply,brief:null,context:previous.context,memoryEnabled:true,memorySaved:true});}
-  let currentContext:ConversationContext=input.context!==undefined?normalizeContext(input.context):memory.enabled?normalizeContext(memory.turns[0]?.context):{};
+  const currentContext:ConversationContext=input.context!==undefined?normalizeContext(input.context):memory.enabled?normalizeContext(memory.turns[0]?.context):{};
   const finish=async(reply:string,brief:Awaited<ReturnType<typeof readChief>>|null,context:ConversationContext={},keep=true)=>{
    let saved=false;
    if(conversation&&keep&&memory.enabled)saved=await saveTurn(db,userId,input.requestId as string,raw,reply,context).catch(()=>false);

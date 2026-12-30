@@ -580,7 +580,7 @@ export default function PortfolioPage() {
                         </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Today's Return</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Today&apos;s Return</div>
                         <div
                             className={`text-xl font-bold mt-1 ${
                                 portfolioMetrics.totalTodayReturn >= 0
@@ -608,8 +608,8 @@ export default function PortfolioPage() {
             {/* Positions List */}
             {positions.length === 0 ? (
                 <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-slate-500 dark:text-slate-400">
-                    <p>You don't have any positions yet.</p>
-                    <p className="text-sm mt-1">Click "Add Position" above to get started.</p>
+                    <p>You don&apos;t have any positions yet.</p>
+                    <p className="text-sm mt-1">Click &quot;Add Position&quot; above to get started.</p>
                 </div>
             ) : (
                 <div className="space-y-3">
@@ -677,7 +677,7 @@ export default function PortfolioPage() {
                                             </div>
                                             
                                             <div>
-                                                <div className="text-xs text-slate-500 dark:text-slate-400">Today's Return</div>
+                                                <div className="text-xs text-slate-500 dark:text-slate-400">Today&apos;s Return</div>
                                                 <div
                                                     className={`font-medium mt-0.5 ${
                                                         todayReturnPercent !== null

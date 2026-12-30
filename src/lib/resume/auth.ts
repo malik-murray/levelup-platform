@@ -1,6 +1,6 @@
 // Helper function to create authenticated Supabase client in API routes
 import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { NextRequest } from 'next/server';
 
 export async function getAuthenticatedSupabase(request?: NextRequest) {
@@ -38,7 +38,7 @@ export async function getAuthenticatedSupabase(request?: NextRequest) {
         get(name: string) {
           return getCookie(name);
         },
-        set(name: string, value: string, options: any) {
+        set(name: string, value: string, options: CookieOptions) {
           try {
             cookieStore.set(name, value, options);
           } catch (error) {
@@ -47,7 +47,7 @@ export async function getAuthenticatedSupabase(request?: NextRequest) {
             // In API routes, cookies are set via response headers, not directly
           }
         },
-        remove(name: string, options: any) {
+        remove(name: string, options: CookieOptions) {
           try {
             cookieStore.set(name, '', { ...options, maxAge: 0 });
           } catch (error) {

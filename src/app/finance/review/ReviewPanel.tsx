@@ -52,6 +52,6 @@ export default function ReviewPanel(){
   </li>)}</ul>}
   {data?.truncated&&<p className="text-sm opacity-75">Showing 100 items. Review these to load the next batch.</p>}
   {draft&&!current&&<p className="text-sm text-amber-500">This draft is no longer in the inbox. Refresh to check the ledger.</p>}
-  <p className="text-xs opacity-70">Bank updates arrive on Plaid's schedule; push is best-effort. USD and unspecified-currency ledger totals exclude pending charges and marked transfers.</p>
+  <p className="text-xs opacity-70">Bank updates arrive on Plaid&apos;s schedule; push is best-effort. USD and unspecified-currency ledger totals exclude pending charges and marked transfers.</p>
  </div>;
 }

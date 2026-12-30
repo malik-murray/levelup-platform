@@ -29,11 +29,11 @@ export function validDevice(sub: WebPushSubscriptionJson) {
     return false;
   }
 }
-export async function notifyDevice(sub: WebPushSubscriptionJson, scope?: string) {
+export async function notifyDevice(sub: WebPushSubscriptionJson, scope?: string, eventId?:string) {
   if (!validDevice(sub) || (scope && scope !== 'cost' && !validScope(scope))) return { ok: false as const, statusCode: 410 };
   if (scope === 'cost') {
     return sendWebPushNotification(sub, {
-      title:'LevelUp · Cost & Usage', body:'New cost report or API spending alert. Open to review.',
+      title:'LevelUp · Cost & Usage', body:eventId?.startsWith('cost:daily:')?'Your 9 PM cost report is ready. Open to review.':eventId?.startsWith('cost:payment:')?'New service payment recorded. Open to review.':eventId?.startsWith('cost:unexpected:')?'Unexpected API spending detected. Open to review.':'New cost report or API spending alert. Open to review.',
       data:{kind:'agent',scope:'cost',url:'/levelupos/performance?days=1'},
     });
   }
