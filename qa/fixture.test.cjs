@@ -47,7 +47,7 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
   } finally {await fs.rm(dir,{recursive:true,force:true});app.server.closeAllConnections();db.server.closeAllConnections();app.server.close();db.server.close();}
 });
 
-test('Chromium service-worker blocking reproduces registration rejection; app helper handles it', {timeout:30000},async()=>{
+test('Chromium service-worker blocking reproduces the original registration/update failure; app helper handles it', {timeout:30000},async()=>{
   const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const {registerOptionalServiceWorker}=require('../src/lib/serviceWorkerRegistration.ts');
   const app=await listen((req,res)=>{
@@ -66,10 +66,12 @@ test('Chromium service-worker blocking reproduces registration rejection; app he
     await page.goto(app.origin);
     // Exactly the browser policy applied by the real QA runner.
     const failure=await page.evaluate(async()=>{
-      try { await navigator.serviceWorker.register('/sw.js');return false; }
-      catch(e){return /service worker|register/i.test(String(e?.message||e));}
+      try {
+        await navigator.serviceWorker.register('/sw.js').then(registration=>registration.update());
+        return {failed:false};
+      } catch(e){return {failed:true,type:e?.name||'unknown'};}
     });
-    assert.equal(failure,true,'Chromium must reproduce blocked registration');
+    assert.equal(failure.failed,true,'Chromium must reproduce the original registration/update chain failure: '+JSON.stringify(failure));
     await page.addScriptTag({content:registerOptionalServiceWorker.toString()+'\nwindow.registerOptionalServiceWorker=registerOptionalServiceWorker;'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.name));

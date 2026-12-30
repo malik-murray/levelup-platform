@@ -18,3 +18,7 @@ test('registration rejection does not surface as an unhandled browser error', as
 test('registration update rejection remains non-fatal', async()=>{
   await assert.doesNotReject(()=>registerOptionalServiceWorker({register: async()=>({update: async()=>{throw Error('Worker update denied');}})}));
 });
+
+test('a policy-blocked browser may return no registration, which remains non-fatal', async()=>{
+  await assert.doesNotReject(()=>registerOptionalServiceWorker({register: async()=>undefined}));
+});
