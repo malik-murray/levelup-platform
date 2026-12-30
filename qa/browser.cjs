@@ -22,6 +22,7 @@ async function run() {
       logFixture('Starting '+name);
       const ctx = await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       let blocked = 0;
+      let authenticatedUserId;
       let stage = 'setup';
       try {
         // Use the Vercel-supported cookie flow, without putting the secret in a URL.
@@ -36,7 +37,9 @@ async function run() {
           // Only the loopback fixture is trusted to return no redirects; let Chromium
           // use native network handling for its local test servers. Live mode retains
           // explicit redirect checking before any authenticated request can be forwarded.
-          if (cfg.mode === 'fixture') return route.continue();
+          const requestUrl = new URL(req.url());
+          const passwordGrant = cfg.mode !== 'production-public' && requestUrl.origin === cfg.db && requestUrl.pathname === '/auth/v1/token' && requestUrl.searchParams.get('grant_type') === 'password' && req.method() === 'POST';
+          if (cfg.mode === 'fixture' && !passwordGrant) return route.continue();
           // Do not follow an untrusted redirect in the network client (including 307/308
           // redirects that could otherwise forward a password or authorization header).
           try {
@@ -48,6 +51,12 @@ async function run() {
                 await response.dispose();
                 return route.abort();
               }
+            }
+            // Capture the identity before fulfilling the response: client navigation can
+            // destroy the page response body before Playwright reads it.
+            if (passwordGrant && response.ok()) {
+              const payload = await response.json();
+              authenticatedUserId = payload.user?.id;
             }
             await route.fulfill({response});
             await response.dispose();
@@ -76,8 +85,7 @@ async function run() {
         const auth=await login;
         logFixture(name+' authentication response');
         assert(auth.ok(),'Preview authentication failed');
-        const payload=await auth.json();
-        assert.equal(payload.user?.id,cfg.userId,'Authenticated identity does not match dedicated test account');
+        assert.equal(authenticatedUserId,cfg.userId,'Authenticated identity does not match dedicated test account');
         await page.waitForURL(u=>u.origin===cfg.app && u.pathname==='/dashboard',{timeout:30000});
         results.push({viewport:name,route:'/login',status:'pass'});
         for (const route of routes) {
