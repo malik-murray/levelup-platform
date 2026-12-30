@@ -1,0 +1,102 @@
+name: Dedicated workstream QA
+on:
+  workflow_dispatch:
+    inputs:
+      workstream:
+        description: Reserved, isolated environment (no arbitrary URL)
+        type: choice
+        options: [qa-registry, qa-sales-review, qa-sales-refill, qa-ux, qa-finance, qa-fitness]
+        required: true
+      expected_sha:
+        description: Exact reviewed preview commit
+        type: string
+        required: true
+      registry_state:
+        description: Registry synthetic fixture state; none for other workstreams
+        type: choice
+        options: [none, empty, populated-stale]
+        default: none
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: dedicated-workstream-qa-${{ inputs.workstream }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate fixed target and SHA before accessing any environment
+        env:
+          TARGET: ${{ inputs.workstream }}
+          SHA: ${{ inputs.expected_sha }}
+          STATE: ${{ inputs.registry_state }}
+        run: |
+          set -eu
+          case "$TARGET" in
+            qa-registry) [[ "$STATE" == empty || "$STATE" == populated-stale ]] ;;
+            qa-sales-review|qa-sales-refill|qa-ux|qa-finance|qa-fitness) [[ "$STATE" == none ]] ;;
+            *) exit 1 ;;
+          esac
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+  preview:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    needs: validate
+    environment: ${{ inputs.workstream }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Legacy authenticated navigation
+        env:
+          QA_OUTPUT: qa-results-legacy
+          QA_MODE: preview
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
+          QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
+          QA_PREVIEW_SUPABASE_ORIGIN: ${{ vars.QA_PREVIEW_SUPABASE_ORIGIN }}
+          QA_PRODUCTION_SUPABASE_ORIGIN: ${{ vars.QA_PRODUCTION_SUPABASE_ORIGIN }}
+          QA_TEST_EMAIL: ${{ secrets.QA_TEST_EMAIL }}
+          QA_TEST_PASSWORD: ${{ secrets.QA_TEST_PASSWORD }}
+          QA_TEST_USER_ID: ${{ secrets.QA_TEST_USER_ID }}
+          QA_VERCEL_SECRET: ${{ secrets.QA_VERCEL_SECRET }}
+          QA_SYNTHETIC_DATA: ${{ vars.QA_SYNTHETIC_DATA }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
+      - name: Full authenticated UX and opt-in registry state
+        if: always() && !cancelled()
+        env:
+          QA_FULL_UX: 'true'
+          QA_REGISTRY_STATE: ${{ inputs.registry_state != 'none' && inputs.registry_state || '' }}
+          QA_OUTPUT: qa-results-full
+          QA_MODE: preview
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
+          QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
+          QA_PREVIEW_SUPABASE_ORIGIN: ${{ vars.QA_PREVIEW_SUPABASE_ORIGIN }}
+          QA_PRODUCTION_SUPABASE_ORIGIN: ${{ vars.QA_PRODUCTION_SUPABASE_ORIGIN }}
+          QA_TEST_EMAIL: ${{ secrets.QA_TEST_EMAIL }}
+          QA_TEST_PASSWORD: ${{ secrets.QA_TEST_PASSWORD }}
+          QA_TEST_USER_ID: ${{ secrets.QA_TEST_USER_ID }}
+          QA_VERCEL_SECRET: ${{ secrets.QA_VERCEL_SECRET }}
+          QA_SYNTHETIC_DATA: ${{ vars.QA_SYNTHETIC_DATA }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
+      - name: Upload sanitized summaries only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dedicated-qa-summary
+          path: |
+            qa-results-legacy/summary.json
+            qa-results-full/summary.json
+          if-no-files-found: error
+          retention-days: 7
