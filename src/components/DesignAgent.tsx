@@ -2,13 +2,13 @@
 
 import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {inspect, rules, screens, type Report, type Rule} from './designAudit';
+import {inspect, rules, appScreen, screenRoute, historyLimit, viewBucket, type Report, type Rule} from './designAudit';
 
 type Entry = Report & {previous?:number};
 const button='min-h-11 rounded-xl border border-white/20 px-3 text-sm font-semibold hover:bg-white/10';
-const id=(r:Report)=>r.screen+' · '+r.width+'×'+r.height;
+const id=(r:Report)=>r.screen+' · '+viewBucket(r.width);
 function currentScreen(path:string) {
-  if(path!=='/dashboard') return screens[path];
+  if(path!=='/dashboard') return appScreen(path);
   const tab=document.querySelector('[data-design-tab][aria-pressed=true]')?.getAttribute('data-design-tab');
   return 'Dashboard · '+(['Agents','Plan','Tools'].includes(tab||'')?tab:'Plan');
 }
@@ -21,24 +21,25 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
   const [notice,setNotice]=useState('');
   const [brief,setBrief]=useState('');
   useEffect(()=>{
-    if(!Object.hasOwn(screens,path)) return;
+    if(!appScreen(path)) return;
     let timer=0, clearMark=()=>{};
     let entries:Entry[]=[];
       const readSaved=()=>{
       try {
         const saved=JSON.parse(localStorage.getItem(key)||'[]');
-        if(Array.isArray(saved)) entries=saved.filter(r=>r && typeof r.screen==='string' && Array.isArray(r.findings) && r.findings.every((f:{rule:Rule})=>f && Object.hasOwn(rules,f.rule))).slice(0,24);
+        if(Array.isArray(saved)) {const seen=new Set<string>();entries=saved.filter(r=>r && typeof r.screen==='string' && Number.isFinite(r.width) && Array.isArray(r.findings) && r.findings.every((f:{rule:Rule})=>f && Object.hasOwn(rules,f.rule))).filter(r=>{const k=id(r);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,historyLimit);}
     } catch { setNotice('Storage unavailable. Results may disappear when you leave.'); }
     };
     const reset=()=>{entries=[];};
     window.addEventListener("design-clear",reset);
     const scan=()=>{
       if(document.hidden || document.querySelector('[data-design-review][open]')) return;
-      const {report,targets}=inspect(currentScreen(path));
+      const screen=currentScreen(path);if(!screen)return;
+      const {report,targets}=inspect(screen);
       readSaved();
       const old=entries.find(r=>id(r)===id(report));
       const changed=old && JSON.stringify(old.findings)!==JSON.stringify(report.findings);
-      entries=[{...report,previous:changed?old.findings.length:old?.previous},...entries.filter(r=>id(r)!==id(report))].slice(0,24);
+      entries=[{...report,previous:changed?old.findings.length:old?.previous},...entries.filter(r=>id(r)!==id(report))].slice(0,historyLimit);
       setHistory(entries);
       try { localStorage.setItem(key,JSON.stringify(entries)); } catch { setNotice('This scan could not be saved.'); }
       const rule=new URLSearchParams(location.hash.slice(1)).get('design') as Rule;
@@ -77,20 +78,20 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
 
   if(!slot || path!=='/dashboard') return null;
   const entry=history.find(r=>id(r)===selected) || history.find(r=>r.findings.length) || history[0];
-  const route=Object.keys(screens).find(p=>screens[p]===entry?.screen);
+  const route=entry?screenRoute(entry.screen):undefined;
   return createPortal(<details data-design-review className="mb-4 rounded-2xl border border-white/10 bg-[#0d1421] text-slate-100"
     onToggle={()=>{setBrief('');}}>
     <summary className="cursor-pointer px-4 py-3 font-semibold text-[#ffe066]">Design &amp; UX
       <span className="ml-2 text-xs font-normal text-slate-300">{history.length} saved views</span>
     </summary>
     <div className="grid min-w-0 gap-3 px-4 pb-4 text-sm">
-      <p className="text-slate-300">Visit a screen and let it settle to scan it. The last 24 views stay in this browser. These checks flag possible issues for review.</p>
+      <p className="text-slate-300">Visit any supported app page, including Finance, to scan it. The most recent view per screen and screen-size class stays in this browser. These checks flag possible issues for review.</p>
       <a className="text-xs font-medium underline underline-offset-4" href="https://github.com/malik-murray/levelup-platform/actions/workflows/levelup-qa.yml" target="_blank" rel="noopener noreferrer">Automated mobile &amp; desktop QA reports</a>
       {notice && <p role="status">{notice}</p>}
       {entry ? <>
         <select aria-label="Reviewed view" className="min-h-11 w-full min-w-0 rounded-xl border border-white/20 bg-slate-900 px-2"
           value={id(entry)} onChange={e=>{select(e.target.value);setBrief('');}}>
-          {history.map(r=><option key={id(r)} value={id(r)}>{id(r)} · {r.findings.length} flags</option>)}
+          {history.map(r=><option key={id(r)} value={id(r)}>{id(r)} · {r.width}×{r.height} · {r.findings.length} flags</option>)}
         </select>
         <p className="text-xs text-slate-300">{new Date(entry.at).toLocaleString()} · {entry.pages} screens tall · {entry.findings.length} flags
           {entry.previous!==undefined && ' (previously '+entry.previous+')'}</p>

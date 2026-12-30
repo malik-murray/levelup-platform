@@ -34,3 +34,15 @@ test('production only accepts anonymous login results, not authenticated claims'
  assert(makeReport('production-public',null,login,[]).complete);
  assert(!makeReport('production-public',null,results,audits).complete);
 });
+
+test('full UX verifies the exact habit alias and audits the canonical page once per viewport',()=>{
+ const {fullRoutes,fullDesignRoutes,routeAliases}=require('./route-inventory.cjs');
+ assert.equal(routeAliases['/habit/today'],'/habit');
+ const rr=['mobile','desktop'].flatMap(viewport=>['/login',...fullRoutes].map(route=>({viewport,route,status:'pass',...(routeAliases[route]?{renderedRoute:routeAliases[route]}:{})})));
+ const aa=['mobile','desktop'].flatMap(viewport=>fullDesignRoutes.map(route=>summarizeAudit(viewport,route,{pages:1,findings:[]},true)));
+ const report=makeReport('preview',sha,rr,aa,true);
+ assert(report.complete);assert.equal(report.design.auditedViews,2*fullDesignRoutes.length);assert.equal(report.coverage.expectedAliasDestinations['/habit/today'],'/habit');
+ assert(!makeReport('preview',sha,rr.map(r=>r.route==='/habit/today'?{...r,renderedRoute:'/dashboard'}:r),aa,true).complete);
+ assert(!makeReport('preview',sha,rr.map(r=>r.route==='/habit/today'?{...r,renderedRoute:undefined}:r),aa,true).complete);
+ assert.throws(()=>summarizeAudit('mobile','/habit/today',{pages:1,findings:[]},true));
+});
