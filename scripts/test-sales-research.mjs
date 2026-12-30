@@ -157,3 +157,73 @@ test('every sector uses company-specific outcome-first outreach with evidence an
         assert.match(prompt, /Do not send anything/);
     }
 });
+
+const {vetOpportunityCandidate,prioritizeOpportunities} = await import('../src/lib/levelupos/sales-research.ts');
+const manualUrl=root+'/workflow';
+const growthUrl=root+'/news';
+const expandedBatch=()=> {
+    const b=batch();
+    for(const url of [manualUrl,growthUrl,teamUrl,contactUrl]){b.retrieved.add(url);b.opened.add(url);}
+    return b;
+};
+const opportunityBase={
+    ...base,job:null,
+    software:{name:'Clio',url:manualUrl,detail:'Official workflow page names Clio.'},
+    opportunity:{
+        discovery:{category:'official_workflow',url:manualUrl},
+        signals:[
+            {kind:'manual_workflow',url:manualUrl,detail:'Staff manually enter consultation information into a spreadsheet.',observed_date:''},
+            {kind:'expansion',url:growthUrl,detail:'Firm announced a second office this month.',observed_date:'2026-12-15'}
+        ],
+        workflow:{url:manualUrl,detail:'Staff manually enter consultation information into a spreadsheet.'},
+        impact:{url:manualUrl,detail:'Official workflow describes 20 consultations per day.',mechanism:'Save staff time coordinating consultation scheduling.',metric:'20 consultations per day'}
+    }
+};
+const vet2=(raw=opportunityBase,b=expandedBatch())=>vetOpportunityCandidate(raw,b,now);
+test('v2 validates non-hiring signals without inventing a job and scores 10 with corroboration',()=>{
+    const e=vet2().evidence;
+    assert.equal(e.opportunity.version,2);
+    assert.equal(e.opportunity.discovery.category,'official_workflow');
+    assert.equal(e.job.application,'');
+    assert.equal(e.job.title,'manual workflow');
+    assert.equal(e.score,10);
+    assert.deepEqual(e.opportunity.breakdown,{pain:3,impact:2,urgency:2,size:1,contact:1,feasibility:1});
+    assert.throws(()=>vet(opportunityBase));
+});
+test('v2 refuses unverified signals, duplicate sources and unsupported urgency',()=>{
+    const input=opportunityBase.opportunity;
+    assert.throws(()=>vet2({...opportunityBase,opportunity:{...input,discovery:{category:'directory',url:'https://unseen.example.com/list'}}}));
+    const b=expandedBatch();b.opened.delete(growthUrl);
+    assert.throws(()=>vet2(opportunityBase,b));
+    for (const signals of [
+        [input.signals[0],{...input.signals[1],url:manualUrl}],
+        [input.signals[0],{...input.signals[1],observed_date:''}],
+        [input.signals[0],{...input.signals[1],observed_date:'2026-08-01'}],
+        [input.signals[0],{...input.signals[1],observed_date:'2027-01-01'}],
+        [input.signals[0],{...input.signals[1],kind:'hiring'}]
+    ]) assert.throws(()=>vet2({...opportunityBase,opportunity:{...input,signals}}));
+});
+test('v2 preserves size, official workflow, public email and source gates',()=>{
+    assert.throws(()=>vet2({...opportunityBase,team:{...base.team,count:800}}));
+    assert.throws(()=>vet2({...opportunityBase,contact:{...base.contact,channel:'phone',destination:'703-555-0100'}}));
+    assert.throws(()=>vet2({...opportunityBase,contact:{...base.contact,destination:'recruitment@example.com'}}));
+    const b=expandedBatch();b.opened.delete(contactUrl);
+    assert.throws(()=>vet2(opportunityBase,b));
+    assert.throws(()=>vet2({...opportunityBase,opportunity:{...opportunityBase.opportunity,workflow:{url:manualUrl,detail:'Firm has a pleasant modern office interior.'}}}));
+});
+test('v2 general mail, single undated signal, no metric or software earn fewer points',()=>{
+    const e=vet2({...opportunityBase,contact:{...base.contact,direct_buyer:false},software:{name:'',url:'',detail:''},
+      opportunity:{...opportunityBase.opportunity,signals:[opportunityBase.opportunity.signals[0]],impact:{...opportunityBase.opportunity.impact,metric:''}}}).evidence;
+    assert.equal(e.score,5);
+    assert.equal(e.opportunity.breakdown.urgency,0);
+});
+test('v2 supports verified hiring as a signal and keeps job source',()=>{
+    const e=vet2({...base,opportunity:{...opportunityBase.opportunity,signals:[{kind:'hiring',url:jobUrl,detail:base.job.workflow,observed_date:base.job.posted_date}]}}).evidence;
+    assert.equal(e.job.title,base.job.title);
+    assert.equal(e.opportunity.signals[0].kind,'hiring');
+    assert.throws(()=>vet2({...base,job:{...base.job,accepting_applications:false},opportunity:opportunityBase.opportunity}));
+});
+test('v2 direct buyers rank first within threshold before regional tie-breaks',()=>{
+    const a=vet2(), b={...a,title:'General office',region:0,evidence:{...a.evidence,contact:{...a.evidence.contact,direct_buyer:false}}};
+    assert.equal(prioritizeOpportunities([b,{...a,region:2}])[0].title,a.title);
+});

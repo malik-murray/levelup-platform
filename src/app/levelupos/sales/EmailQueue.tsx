@@ -148,7 +148,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           <label className="flex min-h-11 items-center gap-3 font-semibold">
             <input className="size-5 shrink-0" type="checkbox" disabled={!!reason} checked={selected.includes(id)}
               onChange={e=>{setSelected(e.target.checked?[...selected,id]:selected.filter(x=>x!==id));setConfirm('');}}/>
-            {p.title} {p.research_evidence && <span className="text-xs font-normal">{p.research_evidence.score}/10 · {p.research_evidence.job?.title}</span>}
+            {p.title} {p.research_evidence && <span className="text-xs font-normal">{p.research_evidence.score}/10 · {p.research_evidence.opportunity ? 'Opportunity v2' : 'Hiring v1'} · {p.research_evidence.job?.title}</span>}
           </label>
           <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
             <div className="space-y-2">

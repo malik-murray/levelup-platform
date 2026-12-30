@@ -59,7 +59,7 @@ export function outcomeEmailDraft(p: Prospect, destination: string, sender: stri
   const contact = e?.contact;
   const intro = contact?.direct_buyer && normalize(contact.destination) === normalize(destination) &&
     /^[A-Z][a-z'-]+ [A-Z]/.test(contact.buyer) ? 'Hi ' + contact.buyer.split(' ')[0] + ',' : 'Hi,';
-  const signal = role ? 'I came across ' + firm + '’s ' + role + ' opening and saw an opportunity to help your team reclaim valuable time.' :
+  const signal = e?.opportunity ? 'I came across ' + firm + '’s public information about how your team works and wanted to explore an opportunity to reclaim valuable time.' : role ? 'I came across ' + firm + '’s ' + role + ' opening and saw an opportunity to help your team reclaim valuable time.' :
     'I wanted to explore whether Level Up Solutions could help ' + firm + ' reclaim valuable time.';
   const vision = 'Imagine if your team could spend less time ' + angle.task + ' — and more time ' + angle.gain + '.';
   return { channel:'email', destination, subject: angle.subject,
