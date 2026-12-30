@@ -59,6 +59,28 @@ jobs:
       - name: Full application regression suite
         if: always()
         run: npm test -- --runInBand
+  application-baseline:
+    name: Main baseline lint and regression tests (comparison evidence)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Report exact baseline commit
+        run: git rev-parse HEAD
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full baseline lint
+        run: npm run lint
+      - name: Full baseline regression suite
+        if: always()
+        run: npm test -- --runInBand
   preview:
     name: Authenticated preview navigation
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'development-preview')
