@@ -44,7 +44,7 @@ test('review draft approval follows the full message and moves to Approved witho
   const draft={channel:'email' as const,destination:'review@example.test',subject:'One subject',body:'Review this complete message first.'};
   const p={id:'review',version:1,title:'Review Firm',stage:'new',touches:[],approved_at:null,rank:1,draft,suggestions:{}} as unknown as Prospect;
   const approved={...p,id:'approved',title:'Approved Firm',approved_at:'2026-12-30T15:00:00Z',draft:{...draft,destination:'approved@example.test'}};
-  const sent={...p,id:'sent',title:'Sent Firm',stage:'contacted',touches:[{...draft,destination:'sent@example.test',at:'2026-12-30T15:00:00Z',approved_at:'2026-12-30T14:00:00Z'}]} as Prospect;
+  const sent={...p,id:'sent',title:'Sent Firm',stage:'contacted',draft:{...draft,destination:'sent@example.test',subject:'',body:''},touches:[{...draft,destination:'sent@example.test',at:'2026-12-30T15:00:00Z',approved_at:'2026-12-30T14:00:00Z'}]} as Prospect;
   let leads=[p,approved,sent];
   const mock=jest.fn(async (_url:string,init:RequestInit)=>{
     const body=JSON.parse(String(init.body));
