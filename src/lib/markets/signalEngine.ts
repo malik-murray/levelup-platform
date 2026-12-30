@@ -384,7 +384,8 @@ export class SignalEngine {
         
         // Volatility is THE major risk factor (especially for risk-only mode)
         if (layerOutputs.volumeVolatility) {
-            const volatility = layerOutputs.volumeVolatility.metadata?.volatility || 0;
+            const rawVolatility = layerOutputs.volumeVolatility.metadata?.volatility;
+            const volatility = typeof rawVolatility === 'number' && Number.isFinite(rawVolatility) ? rawVolatility : 0;
             const flags = layerOutputs.volumeVolatility.flags;
             
             // Convert volatility to 0-100 risk score
@@ -487,7 +488,8 @@ export class SignalEngine {
         
         // User Position - large losses = risk
         if (layerOutputs.userPosition) {
-            const pnlPercent = layerOutputs.userPosition.metadata?.pnlPercent || 0;
+            const rawPnl = layerOutputs.userPosition.metadata?.pnlPercent;
+            const pnlPercent = typeof rawPnl === 'number' && Number.isFinite(rawPnl) ? rawPnl : 0;
             const flags = layerOutputs.userPosition.flags;
             let positionRisk = 50;
             

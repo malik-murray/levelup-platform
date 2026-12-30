@@ -56,7 +56,12 @@ test('private daily report reconciles a matched payment with a snapshot, not add
  const update=jest.fn();const eqs:unknown[][]=[];
  const db={from:(table:string)=>{
   const result={data:byTable[table],error:null,count:table==='transactions'?1:null};
-  const chain:any={then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(result).then(resolve),
+  type Chain = {
+   then:(resolve:(value:unknown)=>unknown)=>Promise<unknown>;
+   select:()=>Chain;eq:(...args:unknown[])=>Chain;gte:()=>Chain;lte:()=>Chain;order:()=>Chain;limit:()=>Chain;
+   maybeSingle:()=>Promise<typeof result>;update:(value:unknown)=>Chain;
+  };
+  const chain:Chain={then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(result).then(resolve),
    select:()=>chain,eq:(...args:unknown[])=>{eqs.push(args);return chain},gte:()=>chain,lte:()=>chain,order:()=>chain,limit:()=>chain,
    maybeSingle:async()=>result,update:(value:unknown)=>{update(value);return chain}};
   return chain;
