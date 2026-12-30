@@ -117,7 +117,7 @@ export function FitnessReminderSettings({ rowShell, NeonToggle }: Props) {
             {prefs.notifyWorkoutReminderEnabled ? (
                 <div className={`${rowShell()} flex-col items-stretch gap-2`}>
                     <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Reminder time</p>
-                    <input
+                    <input aria-label="Workout reminder time"
                         ref={timeInputRef}
                         type="time"
                         defaultValue={prefs.workoutReminderTime}

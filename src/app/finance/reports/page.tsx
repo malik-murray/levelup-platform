@@ -1742,6 +1742,7 @@ export default function ReportsPage() {
                             )}
                             <label className="text-[10px] text-slate-500">Sort</label>
                             <select
+                                aria-label="Sort"
                                 className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
                                 value={txListSort}
                                 onChange={e =>

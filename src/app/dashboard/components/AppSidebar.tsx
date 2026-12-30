@@ -175,7 +175,7 @@ export default function AppSidebar({ isOpen, onClose }: { isOpen: boolean; onClo
     const theme = 'flex-col bg-white text-slate-900 dark:bg-[#090f1b] dark:text-slate-100';
     return (
         <>
-            <aside className={`hidden min-h-0 max-h-dvh shrink-0 self-stretch border-r lg:flex ${theme} ${divider} ${compact ? 'w-16' : 'w-56'}`}>
+            <aside className={`sticky top-0 hidden h-dvh min-h-0 shrink-0 self-start border-r lg:flex ${theme} ${divider} ${compact ? 'w-16' : 'w-56'}`}>
                 {menu(false)}
             </aside>
             <dialog ref={drawer} aria-label="Menu" onCancel={onClose} onClose={() => { if (isOpen) onClose(); }}

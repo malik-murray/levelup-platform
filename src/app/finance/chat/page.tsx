@@ -160,6 +160,7 @@ export default function FinanceChatPage() {
 
             <form onSubmit={onSubmit} className="mt-4 flex gap-2">
                 <input
+                    aria-label="Ask a finance question"
                     value={input}
                     onChange={event => setInput(event.target.value)}
                     placeholder="e.g. How much do I spend at grocery stores each month?"

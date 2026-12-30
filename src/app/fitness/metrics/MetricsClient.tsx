@@ -191,6 +191,7 @@ export default function MetricsClient({ initialDate, initialShowForm = false }: 
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Date</label>
                             <input
+                                aria-label="Date"
                                 type="date"
                                 value={date}
                                 onChange={e => setDate(e.target.value)}
@@ -202,6 +203,7 @@ export default function MetricsClient({ initialDate, initialShowForm = false }: 
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Weight (kg, optional)</label>
                                 <input
+                                    aria-label="Weight (kg, optional)"
                                     type="number"
                                     value={weightKg}
                                     onChange={e => setWeightKg(e.target.value)}
@@ -214,6 +216,7 @@ export default function MetricsClient({ initialDate, initialShowForm = false }: 
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Steps (optional)</label>
                                 <input
+                                    aria-label="Steps (optional)"
                                     type="number"
                                     value={steps}
                                     onChange={e => setSteps(e.target.value)}
@@ -227,6 +230,7 @@ export default function MetricsClient({ initialDate, initialShowForm = false }: 
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Water (ml, optional)</label>
                                 <input
+                                    aria-label="Water (ml, optional)"
                                     type="number"
                                     value={waterMl}
                                     onChange={e => setWaterMl(e.target.value)}
@@ -238,6 +242,7 @@ export default function MetricsClient({ initialDate, initialShowForm = false }: 
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Sleep (hours, optional)</label>
                                 <input
+                                    aria-label="Sleep (hours, optional)"
                                     type="number"
                                     value={sleepHours}
                                     onChange={e => setSleepHours(e.target.value)}
