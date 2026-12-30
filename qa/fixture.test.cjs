@@ -5,14 +5,16 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
-const {expandedRoutes:routes,designRoutes}=require('./safety.cjs');
+const {expandedRoutes:legacyRoutes,designRoutes:legacyDesignRoutes}=require('./safety.cjs');
+const {fullRoutes}=require('./route-inventory.cjs');
 const id='00000000-0000-4000-8000-000000000001';
 async function listen(handler) {
   const server=http.createServer(handler);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   return {server,origin:'http://127.0.0.1:'+server.address().port};
 }
-test('real browser fixture covers every route and prevents outgoing mutations', {timeout:150000}, async()=>{
+for(const fullUx of [false,true])test('real browser fixture covers '+(fullUx?'all authenticated static':'legacy')+' routes and prevents outgoing mutations', {timeout:200000}, async()=>{
+  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullRoutes:legacyDesignRoutes;
   let writes=0, logins=0;
   const db=await listen((req,res)=>{
     res.setHeader('Access-Control-Allow-Origin','*');
@@ -29,19 +31,20 @@ test('real browser fixture covers every route and prevents outgoing mutations', 
     res.setHeader('Content-Type','text/html');
     if(req.url==='/login')return res.end('<html><body><h1>Log in</h1><form><input type="email" placeholder="Email"><input type="password" placeholder="Password"><button>Log in</button></form><script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("'+db.origin+'/auth/v1/token?grant_type=password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e.target.elements[0].value,password:e.target.elements[1].value})});if(r.ok)location.href="/dashboard"}</script></body></html>');
     if(!routes.includes(req.url)){res.statusCode=404;return res.end('Not found');}
-    res.end('<html><body><h1>Level Up synthetic authenticated page '+req.url+'</h1><button style="width:24px;height:24px"></button><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
+    res.end('<html><body><h1>Level Up synthetic authenticated test page</h1><button style="width:24px;height:24px"></button><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
   });
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'levelup-qa-'));
   try {
-    const env={...process.env,CI:'false',QA_MODE:'fixture',QA_PREVIEW_ORIGIN:app.origin,QA_PRODUCTION_ORIGIN:'https://prod.example.test',QA_PREVIEW_SUPABASE_ORIGIN:db.origin,QA_PRODUCTION_SUPABASE_ORIGIN:'https://prod-db.example.test',QA_TEST_EMAIL:'qa@example.test',QA_TEST_PASSWORD:'synthetic-password',QA_TEST_USER_ID:id,QA_SYNTHETIC_DATA:'true',QA_VERCEL_SECRET:'',QA_SCREENSHOTS:'false',QA_OUTPUT:dir};
-    const child=spawn(process.execPath,[path.join(__dirname,'browser.cjs')],{env,stdio:['ignore','pipe','pipe'],timeout:120000,killSignal:'SIGKILL'});
+    const env={...process.env,CI:'false',QA_MODE:'fixture',QA_FULL_UX:String(fullUx),QA_PREVIEW_ORIGIN:app.origin,QA_PRODUCTION_ORIGIN:'https://prod.example.test',QA_PREVIEW_SUPABASE_ORIGIN:db.origin,QA_PRODUCTION_SUPABASE_ORIGIN:'https://prod-db.example.test',QA_TEST_EMAIL:'qa@example.test',QA_TEST_PASSWORD:'synthetic-password',QA_TEST_USER_ID:id,QA_SYNTHETIC_DATA:'true',QA_VERCEL_SECRET:'',QA_SCREENSHOTS:'false',QA_OUTPUT:dir};
+    const child=spawn(process.execPath,[path.join(__dirname,'browser.cjs')],{env,stdio:['ignore','pipe','pipe'],timeout:175000,killSignal:'SIGKILL'});
     let diagnostic='';
     child.stdout.on('data',x=>{diagnostic+=x.toString();});
     child.stderr.on('data',x=>{diagnostic+=x.toString();});
     const exit=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',resolve);});
-    assert.equal(exit,0,diagnostic.slice(-12000));
-    const report=JSON.parse(await fs.readFile(path.join(dir,'summary.json'),'utf8'));
+    const report=JSON.parse(await fs.readFile(path.join(dir,'summary.json'),'utf8').catch(()=>'{"results":[]}'));
+    assert.equal(exit,0,JSON.stringify({passed:report.passed,failed:report.failed,expected:report.expectedChecks,audited:report.design?.auditedViews,expectedViews:report.design?.expectedViews,failures:report.results.filter(r=>r.status==='fail')})+'\n'+diagnostic.split('\n').filter(x=>/Fixture (page|setup) error/.test(x)).slice(0,12).join('\n'));
     assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,2*(routes.length+1));assert.equal(report.design.auditedViews,2*designRoutes.length);assert(report.complete);assert(report.design.views.every(r=>r.flags.some(f=>f.rule==='unnamed')));
+    console.log('Fixture verified '+report.passed+' navigation / '+report.design.auditedViews+' design views ('+(fullUx?'all authenticated static':'legacy')+')');
     assert.equal(logins,2);assert.equal(writes,0);
     assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=2*routes.length));
   } finally {await fs.rm(dir,{recursive:true,force:true});app.server.closeAllConnections();db.server.closeAllConnections();app.server.close();db.server.close();}
