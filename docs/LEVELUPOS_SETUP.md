@@ -167,3 +167,11 @@ connection. On Railway select root `services/agentos`, explicitly select config
 `DATABASE_URL` reference, generate HTTPS, and keep one always-on replica.
 See https://docs.railway.com/databases/postgresql and
 https://railway.com/guides/docker-compose.
+
+## Cost & Usage monitoring
+
+- The existing minute agent-push cron imports the configured owner's Railway usage only while an app-submitted job is active (bounded to ten minutes), or once during evening reconciliation (the current API returns usage for the latest 20 jobs; outages beyond this window require reconciliation), examines new posted app-ledger software charges, and writes a once-daily 9 PM Eastern report. Set `LEVELUPOS_COST_OWNER_ID` to the intended authenticated account UUID; if absent the existing configured Gmail or sales owner is used. Enable/test web push on each device, and verify the cron is active in the deployed environment. No model call runs for monitoring.
+- Apply the cost usage migration before deploying this code; new paid calls fail closed if their cost controls cannot be checked. The optional pause stops new controlled paid operations but cannot cancel already-submitted Railway jobs or external activity.
+- All direct app model calls use owner-scoped metering, with unknown rates/usage explicitly unpriced. Shared news model calls require a configured owner and fall back locally otherwise. Manager and Workout have distinct agent keys. External ChatGPT deliveries are not provider cost estimates.
+- Provider bank payments and manually entered invoice totals are comparable, **not additive**. A private, aggregate-only Finances snapshot (no raw transactions or bank IDs) can be populated by the daily ChatGPT report to cover connected subscriptions; never add its posted spending to the app ledger. Provider console billing is not directly connected, so missing invoices are not zero. A report's token estimates may be included in later invoices.
+- To run isolated SQL checks, install the pinned PGlite compatibility engine in a scratch directory and set `PGLITE_MODULE` to its dist/index.js, then run `node scripts/check-cost-usage.mjs`. Run the normal Jest, type-generation/typecheck and Next build with non-production credentials.

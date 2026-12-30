@@ -1,3 +1,4 @@
+import { assertPaidAllowed, PaidAIBlocked } from '@/lib/levelupos/cost-server';
 import { localQueue } from '@/lib/levelupos/workout-worker';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { NextRequest, NextResponse } from 'next/server';
@@ -104,9 +105,11 @@ export async function POST(request: NextRequest) {
         { error: 'Enter a request of 10–2,000 characters and a valid request ID.' },
         { status: 400 },
       );
+    if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full')
+      return NextResponse.json({error:'Full access required.'},{status:403});
+    try { await assertPaidAllowed(getServiceRoleSupabase(),auth.user.id); }
+    catch (e) { return NextResponse.json({error:e instanceof PaidAIBlocked ? e.message : 'Cost controls unavailable.'},{status:e instanceof PaidAIBlocked ? 429 : 503}); }
     if (localQueue()) {
-      if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full')
-        return NextResponse.json({ error: 'Full access required.' }, { status: 403 });
       const run = await getServiceRoleSupabase().rpc('levelupos_submit_workout', {
         owner_id: auth.user.id,
         nonce: parsed.data.request_id,
@@ -122,6 +125,12 @@ export async function POST(request: NextRequest) {
       method: 'POST',
       body: JSON.stringify({ ...parsed.data, user_id: auth.user.id }),
     });
+    try {
+      const {error}=await getServiceRoleSupabase().from('levelupos_cost_railway_watch').upsert({
+        user_id:auth.user.id,watch_until:new Date(Date.now()+600000).toISOString()
+      },{onConflict:'user_id'});
+      if(error)console.warn('Railway cost watch unavailable');
+    } catch { console.warn('Railway cost watch unavailable'); }
     return NextResponse.json(result, { status: 202, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return failure(error);

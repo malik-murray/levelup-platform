@@ -1,3 +1,4 @@
+import { meteredChat, PaidAIBlocked } from '@/lib/levelupos/cost-server';
 import OpenAI from 'openai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -280,6 +281,7 @@ export async function fetchTransactionsForRange(
 }
 
 export async function parseFinanceQueryPlan(
+    owner: string,
     question: string,
     context: FinanceChatContext
 ): Promise<FinanceQueryPlan> {
@@ -320,7 +322,7 @@ Rules:
 - Use aggregation "monthly_average" for average monthly spend questions.
 - Use direction "expense" for spending questions and "income" for earnings questions.`;
 
-    const completion = await openai.chat.completions.create({
+    const completion = await meteredChat(owner, 'finance', openai, {
         model: 'gpt-4o-mini',
         temperature: 0.2,
         max_tokens: 500,
@@ -344,6 +346,7 @@ Rules:
 }
 
 export async function generateFinanceAnswer(
+    owner: string,
     question: string,
     history: FinanceChatMessage[],
     plan: FinanceQueryPlan,
@@ -385,7 +388,7 @@ export async function generateFinanceAnswer(
         content: message.content,
     }));
 
-    const completion = await openai.chat.completions.create({
+    const completion = await meteredChat(owner, 'finance', openai, {
         model: 'gpt-4o-mini',
         temperature: 0.4,
         max_tokens: 500,
@@ -419,6 +422,7 @@ function openAIEnabled(): boolean {
 }
 
 async function resolveQueryPlan(
+    owner: string,
     question: string,
     context: FinanceChatContext
 ): Promise<{ plan: FinanceQueryPlan; usedLocalFallback: boolean }> {
@@ -427,15 +431,16 @@ async function resolveQueryPlan(
     }
 
     try {
-        return { plan: await parseFinanceQueryPlan(question, context), usedLocalFallback: false };
+        return { plan: await parseFinanceQueryPlan(owner, question, context), usedLocalFallback: false };
     } catch (error) {
-        if (!isOpenAIUnavailableError(error)) throw error;
+        if (!(error instanceof PaidAIBlocked) && !isOpenAIUnavailableError(error)) throw error;
         console.warn('Finance chat: OpenAI unavailable for query plan, using local fallback.', error);
         return { plan: parseFinanceQueryPlanLocally(question, context), usedLocalFallback: true };
     }
 }
 
 async function resolveAnswer(
+    owner: string,
     question: string,
     history: FinanceChatMessage[],
     plan: FinanceQueryPlan,
@@ -448,9 +453,9 @@ async function resolveAnswer(
     }
 
     try {
-        return await generateFinanceAnswer(question, history, plan, stats, matched);
+        return await generateFinanceAnswer(owner, question, history, plan, stats, matched);
     } catch (error) {
-        if (!isOpenAIUnavailableError(error)) throw error;
+        if (!(error instanceof PaidAIBlocked) && !isOpenAIUnavailableError(error)) throw error;
         console.warn('Finance chat: OpenAI unavailable for answer, using local fallback.', error);
         return generateFinanceAnswerLocally(question, plan, stats);
     }
@@ -468,11 +473,12 @@ export async function answerFinanceQuestion(
     }
 
     const context = await loadFinanceChatContext(supabase, userId);
-    const { plan, usedLocalFallback: planUsedFallback } = await resolveQueryPlan(trimmed, context);
+    const { plan, usedLocalFallback: planUsedFallback } = await resolveQueryPlan(userId, trimmed, context);
     const transactions = await fetchTransactionsForRange(supabase, userId, plan.months_back);
     const matched = filterTransactions(transactions, plan);
     const stats = computeSpendingStats(matched, plan.months_back, plan.direction);
     const reply = await resolveAnswer(
+        userId,
         trimmed,
         history,
         plan,

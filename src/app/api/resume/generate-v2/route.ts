@@ -1,3 +1,4 @@
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser, getAuthenticatedSupabase } from '@/lib/resume/auth';
 import OpenAI from 'openai';
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
 
     // Generate resume
     const openai = getOpenAIClient();
-    const resumeResponse = await openai.chat.completions.create({
+    const resumeResponse = await meteredChat(userId, 'career', openai, {
       model: 'gpt-4o',
       messages: [
         {
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Generate cover letter
-    const coverLetterResponse = await openai.chat.completions.create({
+    const coverLetterResponse = await meteredChat(userId, 'career', openai, {
       model: 'gpt-4o',
       messages: [
         {
