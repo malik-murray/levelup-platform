@@ -1,3 +1,4 @@
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
@@ -82,7 +83,7 @@ Rules:
 - Keep coaching notes concise and actionable`;
 
         const completion = await withTimeout(
-            openai.chat.completions.create({
+            meteredChat(user.id, 'fitness', openai, {
                 model: 'gpt-4o-mini',
                 messages: [
                     { role: 'system', content: 'You are a certified personal trainer. Return valid JSON only.' },

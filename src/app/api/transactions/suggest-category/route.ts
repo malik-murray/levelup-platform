@@ -1,3 +1,4 @@
+import { meteredChat } from '@/lib/levelupos/cost-server';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
@@ -169,7 +170,7 @@ Respond with ONLY a JSON object in this exact format:
 
 If the transaction is clearly a transfer or doesn't match any category well, set categoryId and categoryName to null and confidence to a low value (< 0.5).`;
 
-        const completion = await openai.chat.completions.create({
+        const completion = await meteredChat(user.id, 'finance', openai, {
             model: 'gpt-4o',
             messages: [
                 {

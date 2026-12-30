@@ -3,7 +3,9 @@ import { GET, POST } from './route';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { agentBackend } from '@/lib/levelupos/client';
 
-jest.mock('@/lib/auth/getAuthenticatedUser', () => ({ getAuthenticatedUser: jest.fn() }));
+jest.mock('@/lib/auth/getAuthenticatedUser', () => ({ getAuthenticatedUser: jest.fn(), getServiceRoleSupabase: jest.fn() }));
+jest.mock('@/lib/access/getUserAccess', () => ({resolveAccessTierForUser: async()=> 'full'}));
+jest.mock('@/lib/levelupos/cost-server', () => ({ assertPaidAllowed: jest.fn(async()=>undefined), PaidAIBlocked: class extends Error {} }));
 jest.mock('@/lib/levelupos/client', () => ({
     ...jest.requireActual('@/lib/levelupos/client'), agentBackend: jest.fn(),
 }));
@@ -12,7 +14,7 @@ const backend = jest.mocked(agentBackend);
 const request = (body: unknown) => new NextRequest('http://localhost/api/levelupos/jobs', {
     method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
 });
-beforeEach(() => { jest.resetAllMocks(); });
+beforeEach(() => { jest.clearAllMocks(); });
 
 test('unauthenticated callers cannot submit or read runs', async () => {
     auth.mockResolvedValue(null);

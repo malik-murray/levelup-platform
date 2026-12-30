@@ -1,3 +1,5 @@
+import { meteredChat } from '@/lib/levelupos/cost-server';
+import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
@@ -16,6 +18,8 @@ function getOpenAIClient(): OpenAI {
  * a tailored resume and cover letter that makes the applicant a top candidate
  */
 export async function POST(request: NextRequest) {
+    const auth = await getAuthenticatedUser(request);
+    if (!auth) return NextResponse.json({error:'Unauthorized'}, {status:401});
     try {
         let body;
         try {
@@ -56,10 +60,10 @@ export async function POST(request: NextRequest) {
         const jdKeywords = extractKeywords(jobDescription);
 
         // Generate tailored resume using ChatGPT
-        const tailoredResume = await generateTailoredResume(resumeText, jobDescription, profile);
+        const tailoredResume = await generateTailoredResume(auth.user.id, resumeText, jobDescription, profile);
 
         // Generate tailored cover letter using ChatGPT
-        const coverLetter = await generateTailoredCoverLetter(resumeText, jobDescription, profile);
+        const coverLetter = await generateTailoredCoverLetter(auth.user.id, resumeText, jobDescription, profile);
 
         return NextResponse.json({
             success: true,
@@ -101,6 +105,7 @@ export async function POST(request: NextRequest) {
  * Analyzes the job description and rewrites the resume to highlight relevant experiences
  */
 async function generateTailoredResume(
+    owner: string,
     resumeText: string,
     jobDescription: string,
     profile?: { name?: string; headline?: string; email?: string; phone?: string; location?: string }
@@ -149,7 +154,7 @@ Return ONLY the tailored resume text, formatted clearly with sections and bullet
 
     try {
         const openai = getOpenAIClient();
-        const response = await openai.chat.completions.create({
+        const response = await meteredChat(owner, 'career', openai, {
             model: 'gpt-4o',
             messages: [
                 {
@@ -189,6 +194,7 @@ Return ONLY the tailored resume text, formatted clearly with sections and bullet
  * Creates a compelling cover letter that connects the candidate's experience to the job requirements
  */
 async function generateTailoredCoverLetter(
+    owner: string,
     resumeText: string,
     jobDescription: string,
     profile?: { name?: string; headline?: string; email?: string; phone?: string; location?: string }
@@ -247,7 +253,7 @@ Return ONLY the complete cover letter text, formatted properly with paragraphs, 
 
     try {
         const openai = getOpenAIClient();
-        const response = await openai.chat.completions.create({
+        const response = await meteredChat(owner, 'career', openai, {
             model: 'gpt-4o',
             messages: [
                 {

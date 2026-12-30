@@ -21,6 +21,7 @@ test.each([true, false])(
     const db = {
       rpc: async () => ({ data: [{ user_id: 'owner', id: 'job', request: 'example request' }] }),
       from: () => ({
+        select: () => ({eq:()=>({maybeSingle:async()=>({data:{block_paid:false},error:null})})}),
         upsert: async (row: Record<string, unknown>) => {
           events.push(row);
           return { error: null };
@@ -44,6 +45,7 @@ test.each([true, false])(
       );
     expect(await processWorkout(db)).toBe(ok ? 'completed' : 'failed');
     expect(fetcher).toHaveBeenCalledTimes(ok ? 2 : 1);
+    expect(events.map((x) => x.agent)).toEqual(ok ? ['manager','workout'] : ['manager']);
     expect(events.map((x) => x.event_key)).toEqual(ok ? ['manager:job', 'workout:job'] : ['manager:job']);
     expect(JSON.stringify(events)).not.toContain('example');
     if (ok) expect(fetcher.mock.calls[1][1]?.body).toContain('example brief');
