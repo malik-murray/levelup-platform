@@ -4,8 +4,6 @@ import os
 from pathlib import Path
 import sys
 from uuid import uuid4
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +11,8 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ["OS_SECURITY_KEY"] = "test-secret-" + "a" * 40
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
-os.environ["OPENAI_API_KEY"] = "test-not-a-real-key"
+os.environ.pop("OPENAI_API_KEY", None)
+os.environ.pop("LEVELUPOS_DB_SCHEMA", None)
 backend = importlib.import_module("app")
 HEADERS = {"Authorization": f"Bearer {backend.KEY}"}
 
@@ -23,6 +22,9 @@ def client(tmp_path, monkeypatch):
     engine = backend.create_engine(f"sqlite:///{tmp_path / 'jobs.db'}")
     monkeypatch.setattr(backend, "engine", engine)
     backend.metadata.create_all(engine)
+    async def idle_worker():
+        await asyncio.sleep(3600)
+    monkeypatch.setattr(backend, "worker", idle_worker)
     with TestClient(backend.app) as client:
         yield client
     engine.dispose()
@@ -67,9 +69,16 @@ def test_one_active_run_per_user(client):
     assert client.post("/levelupos/jobs", json=submission(user), headers=HEADERS).status_code == 409
 
 
-def test_missing_model_key_does_not_accept_paid_work(client, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY")
-    assert client.post("/levelupos/jobs", json=submission(), headers=HEADERS).status_code == 503
+def test_missing_model_key_still_allows_local_work(client, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert client.get("/levelupos/health", headers=HEADERS).json() == {"ready": True, "execution_mode": "local", "paid_ai": False}
+    assert client.post("/levelupos/jobs", json=submission(), headers=HEADERS).status_code == 202
+    assert client.post("/agents/levelupos-workout/runs", json=submission(), headers=HEADERS).status_code == 404
+
+
+def test_pause_and_limits(client, monkeypatch):
+    monkeypatch.setenv("LEVELUPOS_GLOBAL_DAILY_LIMIT","0")
+    assert client.post("/levelupos/jobs", json=submission(), headers=HEADERS).status_code == 429
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -85,7 +94,7 @@ def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch, 
     async def fake_workout(prompt, user_id, job_id):
         assert user_id == row["user_id"] and job_id == row["id"]
         if fails:
-            raise backend.AgentExecutionError("Manager Agent failed. Check OpenAI credits.")
+            raise backend.AgentExecutionError("Manager Agent failed. Review request.")
         return "Warm up. Walk for ten minutes. Cool down."
 
     monkeypatch.setattr(backend, "execute_workout", fake_workout)
@@ -104,7 +113,7 @@ def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch, 
         assert saved["status"] == ("failed" if fails else "completed")
         if fails:
             assert saved["output"] is None
-            assert "Check OpenAI credits" in saved["error"]
+            assert "Review request" in saved["error"]
         else:
             assert saved["output"].startswith("Warm up")
 
@@ -112,19 +121,18 @@ def test_worker_persists_output_without_live_model_calls(tmp_path, monkeypatch, 
     engine.dispose()
 
 
-def test_manager_brief_and_original_request_reach_workout_agent(monkeypatch):
-    manager = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="Respect the 20-minute budget", status=backend.RunStatus.completed)))
-    workout = SimpleNamespace(arun=AsyncMock(return_value=SimpleNamespace(content="A complete workout", status=backend.RunStatus.completed)))
-    monkeypatch.setattr(backend, "manager", manager)
-    monkeypatch.setattr(backend, "workout", workout)
-    output = asyncio.run(backend.execute_workout("Only bodyweight, 20 minutes", "user-1", "job-1"))
-    assert output == "A complete workout"
-    manager.arun.assert_awaited_once_with("Only bodyweight, 20 minutes", user_id="user-1", session_id="job-1:manager")
-    call = workout.arun.call_args
-    assert backend.json.loads(call.args[0]) == {
-        "original_request": "Only bodyweight, 20 minutes", "manager_brief": "Respect the 20-minute budget",
-    }
-    assert call.kwargs == {"user_id": "user-1", "session_id": "job-1:workout"}
+def test_manager_brief_and_duration():
+    assert backend.manager_brief("Create a twenty-minute bodyweight workout.") == (20,"bodyweight",False)
+    assert backend.manager_brief("Create a 15 minute walking workout.") == (15,"walk",False)
+    plan = backend.local_plan((15,"walk",False))
+    assert "Warm-up (3 min)" in plan and "Main (9 min)" in plan and "Cool-down (3 min)" in plan
+    assert "no external AI" in plan
+
+
+@pytest.mark.parametrize("prompt", ["Create a workout after knee surgery.", "Make a 120 minute workout.", "Write a business email.", "Create a heavy barbell workout."])
+def test_unsupported_requests_fail_closed(prompt):
+    with pytest.raises(backend.AgentExecutionError):
+        backend.manager_brief(prompt)
 
 
 def test_restart_marks_interrupted_jobs_failed_and_preserves_queued(tmp_path, monkeypatch):
@@ -153,35 +161,17 @@ def test_restart_marks_interrupted_jobs_failed_and_preserves_queued(tmp_path, mo
     engine.dispose()
 
 
-@pytest.mark.parametrize("stage", ["manager", "workout"])
-def test_provider_error_text_never_becomes_a_completed_plan(monkeypatch, stage):
-    success = SimpleNamespace(content="A valid response", status=backend.RunStatus.completed)
-    failure = SimpleNamespace(content="Sensitive provider error", status=backend.RunStatus.error)
-    manager = SimpleNamespace(arun=AsyncMock(return_value=failure if stage == "manager" else success))
-    workout = SimpleNamespace(arun=AsyncMock(return_value=failure if stage == "workout" else success))
-    monkeypatch.setattr(backend, "manager", manager)
-    monkeypatch.setattr(backend, "workout", workout)
-    with pytest.raises(backend.AgentExecutionError, match="Check OpenAI credits") as caught:
-        asyncio.run(backend.execute_workout("A short workout", "user", "job"))
-    assert "Sensitive" not in str(caught.value)
-    if stage == "manager":
-        workout.arun.assert_not_awaited()
-
-
-
 def test_usage_ownership_and_two_phases(client):
     user = str(uuid4())
     job = str(uuid4())
-    result = SimpleNamespace(metrics=SimpleNamespace(input_tokens=700, output_tokens=60,
-                                                     cache_read_tokens=12))
     with backend.engine.begin() as db:
         db.execute(backend.jobs.insert().values(
             id=job, user_id=user, request_id=str(uuid4()), status="completed",
             request="test workout", created_at=backend.now(), updated_at=backend.now()))
-    for phase in ["manager", "workout"]:
-        backend.record_metrics(result, user, job, phase)
+    output = asyncio.run(backend.execute_workout("Create a 10 minute walking workout", user, job))
+    assert "10 minutes" in output
     own = client.get(f"/levelupos/jobs?user_id={user}", headers=HEADERS).json()
     assert len(own["usage"]) == 2
-    assert all(e["input_tokens"] == 700 and "request" not in e for e in own["usage"])
+    assert all(e["input_tokens"] == 0 and e["output_tokens"] == 0 and e["model"] == backend.MODEL and "request" not in e for e in own["usage"])
     other = client.get(f"/levelupos/jobs?user_id={uuid4()}", headers=HEADERS).json()
     assert other["usage"] == []

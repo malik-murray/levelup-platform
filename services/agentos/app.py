@@ -1,7 +1,7 @@
 """LevelUpOS: authenticated AgentOS runtime with a bounded, persisted work queue.
 
 Deploy exactly ONE replica and ONE uvicorn worker. Pending jobs survive restarts;
-interrupted jobs fail visibly rather than silently repeating model charges.
+interrupted jobs fail visibly rather than silently repeating work.
 """
 import asyncio
 import contextlib
@@ -9,14 +9,11 @@ import json
 import logging
 import os
 import secrets
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from agno.agent import Agent
-from agno.models.openai import OpenAIChat
-from agno.os import AgentOS
-from agno.run.base import RunStatus
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,8 +28,11 @@ if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL is required (persistent PostgreSQL in production)")
 if DATABASE_URL.startswith(("postgres://", "postgresql://")):
     DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL.split("://", 1)[1]
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-metadata = MetaData()
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, **({"pool_size": 2, "max_overflow": 0} if DATABASE_URL.startswith("postgresql") else {}))
+SCHEMA = os.environ.get("LEVELUPOS_DB_SCHEMA") or None
+if engine.dialect.name == "postgresql" and (not SCHEMA or not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", SCHEMA) or SCHEMA == "public"):
+    raise RuntimeError("Set LEVELUPOS_DB_SCHEMA to a dedicated private schema")
+metadata = MetaData(schema=SCHEMA)
 jobs = Table(
     "levelupos_jobs", metadata,
     Column("id", String, primary_key=True),
@@ -52,27 +52,8 @@ usage_events = Table(
     Column("created_at", Float, nullable=False),
     Column("metrics", Text, nullable=False),
 )
-MODEL = os.environ.get("LEVELUPOS_MODEL", "gpt-4o-mini")
-manager = Agent(
-    id="levelupos-manager", name="LevelUpOS Manager",
-    model=OpenAIChat(id=MODEL, max_completion_tokens=500, timeout=60, max_retries=0),
-    instructions=[
-        "Create a concise workout brief for the Workout Agent from the user's request.",
-        "Keep the user's duration, equipment, goals and limitations explicit. Do not invent them.",
-        "Only plan exercise. Do not claim to contact anyone, change data, or schedule anything.",
-    ], telemetry=False,
-)
-workout = Agent(
-    id="levelupos-workout", name="Workout Agent",
-    model=OpenAIChat(id=MODEL, max_completion_tokens=1800, timeout=90, max_retries=0),
-    instructions=[
-        "Create a practical workout using the original user request and manager brief.",
-        "Include warm-up, exercises, sets/reps or duration, rest, and cool-down within the time budget.",
-        "Honor stated limitations and equipment. Do not diagnose or prescribe rehabilitation.",
-        "When limitations are unclear, use conservative options and state your assumptions.",
-        "Return a readable concise plan. You have no external action tools; never claim actions were taken.",
-    ], telemetry=False,
-)
+MODEL = "local-rule-planner-v1"
+POLL_SECONDS = 5
 
 
 def now():
@@ -97,45 +78,62 @@ class AgentExecutionError(RuntimeError):
     """A safe, actionable failure message; never include raw provider errors."""
 
 
-def completed_content(result, agent_name):
-    # Agno can return RunStatus.error with the provider error in .content instead
-    # of raising. Never treat that text as a brief or a generated workout.
-    if result.status != RunStatus.completed:
-        raise AgentExecutionError(
-            f"{agent_name} failed. Check OpenAI credits, model access, and backend logs before retrying."
-        )
-    if not isinstance(result.content, str) or not result.content.strip():
-        raise AgentExecutionError(f"{agent_name} returned no plan. Review before retrying.")
-    return result.content
+def manager_brief(prompt):
+    """A conservative deterministic parser; no model, network or external tools."""
+    lower = prompt.lower()
+    if re.search(r"\b(injur\w*|rehab\w*|pain|surgery|pregnan\w*|fractur\w*|dislocat\w*|medical|dizz\w*|hurt|limitation\w*|avoid|can't|cannot|no jumping|no squats|no push\W?ups)\b", lower):
+        raise AgentExecutionError("This request mentions a limitation or medical concern. The local planner cannot safely personalize around it; clarify permitted movements with a qualified professional before requesting a general workout.")
+    match = re.search(r"\b(\d{1,3})\s*[- ]?\s*(?:minutes?|mins?|min)\b", lower)
+    words = {"five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45, "sixty": 60}
+    words_match = re.search(r"\b(" + "|".join(sorted(words, key=len, reverse=True)) + r")\s*[- ]?\s*minutes?\b", lower)
+    requested = int(match.group(1)) if match else words[words_match.group(1)] if words_match else 20
+    if requested < 5 or requested > 60:
+        raise AgentExecutionError("The local planner supports workouts from 5 to 60 minutes. Please request that range.")
+    if not re.search(r"\b(workout|exercise|fitness|training|cardio|strength|walk\w*|bodyweight|mobility|warm.?up|stretch\w*)\b", lower):
+        raise AgentExecutionError("The local planner supports general exercise requests only.")
+    if re.search(r"\b(barbell|deadlift|bench press|marathon|sprint|hiit|heavy|advanced|dumbbell|kettlebell|gym machine|treadmill|cycle|cycling|swim|rowing|bike|resistance band)\b", lower):
+        raise AgentExecutionError("The local planner currently supports low-impact walking, general mobility and equipment-free beginner workouts only. Please request one of those options.")
+    kind = "mobility" if re.search(r"\b(mobility|stretch\w*)\b", lower) else "walk" if re.search(r"\b(walk\w*|cardio)\b", lower) else "bodyweight"
+    return requested, kind, match is None and words_match is None
 
 
-def record_metrics(result, user_id, job_id, phase):
-    # Never log a prompt, response or credential in the usage ledger.
-    try:
-        metrics = getattr(result, "metrics", None)
-        counts = {}
-        for field in ("input_tokens", "output_tokens", "cache_read_tokens"):
-            value = getattr(metrics, field, None)
-            counts[field] = value if type(value) is int and value >= 0 else None
-        with engine.begin() as db:
-            db.execute(usage_events.insert().values(
-                event_key=f"{phase}:{job_id}", user_id=str(user_id), job_id=str(job_id),
-                created_at=now(), metrics=json.dumps(dict(model=MODEL, **counts))))
-    except Exception:
-        logger.warning("Usage capture unavailable for %s", phase)
+def local_plan(brief):
+    duration, kind, defaulted = brief
+    warm = min(5, max(1, duration // 5))
+    cool = warm
+    main = duration - warm - cool
+    lines = [
+        f"Local beginner {kind} workout — {duration} minutes",
+        "Assumptions: adult, no equipment required, no known exercise restrictions; comfortable effort.",
+    ]
+    if defaulted:
+        lines.append("No duration was specified; using 20 minutes.")
+    lines.append(f"Warm-up ({warm} min): easy marching or walking, gentle arm movements.")
+    if kind == "walk":
+        lines.append(f"Main ({main} min): comfortable walking; ease your pace or pause as needed. Keep enough breath to speak.")
+    elif kind == "mobility":
+        lines.append(f"Main ({main} min): repeat gentle shoulder circles, ankle circles and comfortable standing or seated reaches. Change movements every minute and rest as needed. Avoid forcing range.")
+    else:
+        lines.append(f"Main ({main} min): repeat 1 minute each of comfortable marching, shallow sit-to-stands from a stable chair, wall push-ups and rest. Stop when the allotted time ends; skip any uncomfortable movement.")
+    lines.extend([f"Cool-down ({cool} min): slow walking or gentle seated movement and relaxed breathing.",
+                  "Keep the effort easy to moderate. Stop if you feel pain, dizziness or unusual shortness of breath. This is a general exercise template, not individualized training or rehabilitation.",
+                  "Generated locally; no external AI or token charges."])
+    return "\n".join(lines)
+
+
+def record_local_event(user_id, job_id, phase):
+    with engine.begin() as db:
+        db.execute(usage_events.insert().values(
+            event_key=f"{phase}:{job_id}", user_id=str(user_id), job_id=str(job_id),
+            created_at=now(), metrics=json.dumps(dict(model=MODEL, input_tokens=0, output_tokens=0, cache_read_tokens=0))))
 
 
 async def execute_workout(prompt, user_id, job_id):
-    # Fresh sessions prevent history from leaking between users or growing token costs.
-    brief = await manager.arun(prompt, user_id=user_id, session_id=f"{job_id}:manager")
-    record_metrics(brief, user_id, job_id, "manager")
-    brief_text = completed_content(brief, "Manager Agent")
-    result = await workout.arun(
-        json.dumps({"original_request": prompt, "manager_brief": brief_text}),
-        user_id=user_id, session_id=f"{job_id}:workout",
-    )
-    record_metrics(result, user_id, job_id, "workout")
-    return completed_content(result, "Workout Agent")[:30000]
+    brief = manager_brief(prompt)
+    record_local_event(user_id, job_id, "manager")
+    plan = local_plan(brief)
+    record_local_event(user_id, job_id, "workout")
+    return plan
 
 
 async def worker():
@@ -149,7 +147,7 @@ async def worker():
                 db.execute(jobs.update().where(jobs.c.id == row["id"])
                            .values(status="running", updated_at=now()))
         if not row:
-            await asyncio.sleep(2)
+            await asyncio.sleep(POLL_SECONDS)
             continue
         try:
             output = await asyncio.wait_for(
@@ -162,7 +160,7 @@ async def worker():
             logger.warning("Agent run failed: %s", row["id"])
             values = {"status": "failed", "output": None, "error": str(error)}
         except Exception:
-            # Never expose SDK exceptions, credentials or prompts through an API error.
+            # Never expose internal exceptions, credentials or prompts through an API error.
             logger.warning("Agent run failed: %s", row["id"])
             values = {"status": "failed", "error": "Run failed or timed out. Review before submitting again."}
         with engine.begin() as db:
@@ -185,7 +183,7 @@ async def lifespan(_app):
             await task
 
 
-api = FastAPI()
+api = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class Submission(BaseModel):
@@ -200,8 +198,8 @@ async def health(request: Request):
     with engine.connect() as db:
         db.execute(select(1))
     task = getattr(request.app.state, "worker", None)
-    ready = bool(os.environ.get("OPENAI_API_KEY")) and task is not None and not task.done()
-    return JSONResponse({"ready": ready}, status_code=200 if ready else 503)
+    ready = task is not None and not task.done()
+    return JSONResponse({"ready": ready, "execution_mode": "local", "paid_ai": False}, status_code=200 if ready else 503)
 
 
 @api.get("/levelupos/jobs")
@@ -220,8 +218,6 @@ def list_jobs(user_id: UUID):
 
 @api.post("/levelupos/jobs", status_code=202)
 def submit(body: Submission):
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise HTTPException(503, "Model credentials are not configured")
     user_id, request_id = str(body.user_id), str(body.request_id)
     # Single replica plus a DB row lock serializes submissions (including daily caps).
     with engine.begin() as db:
@@ -251,14 +247,12 @@ def submit(body: Submission):
         return public_job(row)
 
 
-runtime = AgentOS(name="LevelUpOS", agents=[manager, workout], base_app=api,
-                  lifespan=lifespan, telemetry=False)
-app = runtime.get_app()
+app = api
 
 
 @app.middleware("http")
 async def require_service_key(request: Request, call_next):
-    # Protect ALL runtime routes, including docs and native execution endpoints.
+    # Protect all routes; no native model execution endpoints are registered.
     # Railway probes only the minimal /healthz route.
     if request.url.path == "/healthz":
         return JSONResponse({"status": "ok"})

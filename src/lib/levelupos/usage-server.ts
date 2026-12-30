@@ -40,8 +40,9 @@ export function measure(model: string, body: unknown) {
   const luna =
     /^gpt-6-luna(-\d{4}-\d\d-\d\d)?$/.test(actual) &&
     ['default', 'standard'].includes(data?.service_tier ?? 'default');
+  const local = actual === 'local-rule-planner-v1' && input === 0 && output === 0 && calls === 0 && cached === 0 && writes === 0;
   const cost =
-    known && luna && calls === 0 && cached + writes <= input
+    local ? 0 : known && luna && calls === 0 && cached + writes <= input
       ? (((input - cached - writes) * 0.1 + cached * 0.01 + writes * 0.125) * (input > 272000 ? 2 : 1) +
           output * (input > 272000 ? 0.75 : 0.5)) /
         1e6
@@ -57,8 +58,8 @@ export function measure(model: string, body: unknown) {
           : null;
   return {
     model: actual,
-    input_tokens: known ? input : null,
-    output_tokens: known ? output : null,
+    input_tokens: known || local ? input : null,
+    output_tokens: known || local ? output : null,
     search_calls: calls,
     estimated_usd: cost,
   };
