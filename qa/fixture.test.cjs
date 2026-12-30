@@ -6,7 +6,7 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const {expandedRoutes:legacyRoutes,designRoutes:legacyDesignRoutes}=require('./safety.cjs');
-const {fullRoutes}=require('./route-inventory.cjs');
+const {fullRoutes,fullDesignRoutes,routeAliases}=require('./route-inventory.cjs');
 const id='00000000-0000-4000-8000-000000000001';
 async function listen(handler) {
   const server=http.createServer(handler);
@@ -14,7 +14,7 @@ async function listen(handler) {
   return {server,origin:'http://127.0.0.1:'+server.address().port};
 }
 for(const fullUx of [false,true])test('real browser fixture covers '+(fullUx?'all authenticated static':'legacy')+' routes and prevents outgoing mutations', {timeout:200000}, async()=>{
-  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullRoutes:legacyDesignRoutes;
+  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullDesignRoutes:legacyDesignRoutes;
   let writes=0, logins=0;
   const db=await listen((req,res)=>{
     res.setHeader('Access-Control-Allow-Origin','*');
@@ -30,6 +30,7 @@ for(const fullUx of [false,true])test('real browser fixture covers '+(fullUx?'al
     if(req.method!=='GET'){writes++;res.end('unexpected mutation');return;}
     res.setHeader('Content-Type','text/html');
     if(req.url==='/login')return res.end('<html><body><h1>Log in</h1><form><input type="email" placeholder="Email"><input type="password" placeholder="Password"><button>Log in</button></form><script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();const r=await fetch("'+db.origin+'/auth/v1/token?grant_type=password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:e.target.elements[0].value,password:e.target.elements[1].value})});if(r.ok)location.href="/dashboard"}</script></body></html>');
+    if(fullUx&&Object.hasOwn(routeAliases,req.url)){res.statusCode=302;res.setHeader('Location',routeAliases[req.url]);return res.end('');}
     if(!routes.includes(req.url)){res.statusCode=404;return res.end('Not found');}
     res.end('<html><body><h1>Level Up synthetic authenticated test page</h1><button style="width:24px;height:24px"></button><script>fetch("/api/levelupos/gmail",{method:"POST",body:"blocked"}).catch(()=>{});fetch("'+db.origin+'/rest/v1/notes",{method:"DELETE"}).catch(()=>{});</script></body></html>');
   });
@@ -45,6 +46,7 @@ for(const fullUx of [false,true])test('real browser fixture covers '+(fullUx?'al
     assert.equal(exit,0,JSON.stringify({passed:report.passed,failed:report.failed,expected:report.expectedChecks,audited:report.design?.auditedViews,expectedViews:report.design?.expectedViews,failures:report.results.filter(r=>r.status==='fail')})+'\n'+diagnostic.split('\n').filter(x=>/Fixture (page|setup) error/.test(x)).slice(0,12).join('\n'));
     assert.equal(exit,0,JSON.stringify(report));assert.equal(report.passed,2*(routes.length+1));assert.equal(report.design.auditedViews,2*designRoutes.length);assert(report.complete);assert(report.design.views.every(r=>r.flags.some(f=>f.rule==='unnamed')));
     console.log('Fixture verified '+report.passed+' navigation / '+report.design.auditedViews+' design views ('+(fullUx?'all authenticated static':'legacy')+')');
+    if(fullUx){const aliases=report.results.filter(r=>r.route==='/habit/today');assert.equal(aliases.length,2);assert(aliases.every(r=>r.renderedRoute==='/habit'&&r.status==='pass'));assert(!report.design.views.some(v=>v.route==='/habit/today'));}
     assert.equal(logins,2);assert.equal(writes,0);
     assert(report.results.filter(r=>r.status==='info').every(r=>r.blockedRequests>=2*routes.length));
   } finally {await fs.rm(dir,{recursive:true,force:true});app.server.closeAllConnections();db.server.closeAllConnections();app.server.close();db.server.close();}

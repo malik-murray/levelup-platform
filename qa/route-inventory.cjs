@@ -24,7 +24,10 @@ function inventory(root=path.join(__dirname,'../src/app')){
   // URLs from page content, API routes or real detail records are visited.
   return {all,staticAuthenticated,dynamic,alternate:alternateRoutes,unregistered:staticAuthenticated.filter(p=>!appScreen(p))};
 }
+// Source-proven canonical alias: src/app/habit/today/page.tsx replaces the route with /habit.
+const routeAliases=Object.freeze({'/habit/today':'/habit'});
 const full=inventory();
 const fullRoutes=Object.freeze(full.staticAuthenticated);
+const fullDesignRoutes=Object.freeze(fullRoutes.filter(p=>!Object.hasOwn(routeAliases,p)));
 const fullScreens=Object.fromEntries(fullRoutes.map(p=>[p,appScreens[p]??p.split('/').filter(Boolean).join(' · ')]));
-module.exports={inventory,fullRoutes,fullScreens};
+module.exports={inventory,fullRoutes,fullDesignRoutes,fullScreens,routeAliases};
