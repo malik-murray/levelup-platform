@@ -52,3 +52,10 @@ test('push-service rejection is preserved for the retry worker', async () => {
   send.mockResolvedValueOnce({ ok: false, statusCode: 429, error: 'synthetic throttling' });
   await expect(notifyDevice(subscription, 'cost')).resolves.toEqual({ ok: false, statusCode: 429, error: 'synthetic throttling' });
 });
+
+test('daily and unexpected cost notices are distinct but hide financial amounts',async()=>{
+ await notifyDevice(subscription,'cost','cost:daily:2026-12-30');
+ await notifyDevice(subscription,'cost','cost:unexpected:2026-12-30:sales');
+ expect(send.mock.calls[0][1].body).toBe('Your 9 PM cost report is ready. Open to review.');
+ expect(send.mock.calls[1][1].body).toBe('Unexpected API spending detected. Open to review.');
+});

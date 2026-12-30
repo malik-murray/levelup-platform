@@ -43,3 +43,26 @@ test('Railway usage is owner-scoped, manager/workout separated, and uses idempot
  await expect(syncRailwayUsage(db,owner)).resolves.toEqual({events:2,active:false});
  expect(upsert).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({user_id:owner,agent:'manager'}),expect.objectContaining({user_id:owner,agent:'workout'})]),{onConflict:'user_id,agent,event_key',ignoreDuplicates:true});
 });
+
+test('private daily report reconciles a matched payment with a snapshot, not adding invoices or estimates',async()=>{
+ const {enrichDailyCostReport}=await import('./cost-server');
+ const tx={id:'synthetic',name:'Vercel',date:'2026-12-29',amount:-20};
+ const byTable:Record<string,unknown>={
+  levelupos_cost_events:{details:{estimated_usd:.003}},
+  transactions:[tx],categories:[],accounts:[],plaid_items:[],recurring_items:[],
+  levelupos_provider_costs:[{provider:'vercel',confirmed_usd:21,source_note:'Synthetic fixture'}],
+  levelupos_cost_finance_snapshots:{report_date:'2026-12-29',services:[{name:'Vercel',purpose:'Hosting',group:'technology',posted_usd:21,monthly_equivalent_usd:20,next_payment:null}]}
+ };
+ const update=jest.fn();const eqs:unknown[][]=[];
+ const db={from:(table:string)=>{
+  const result={data:byTable[table],error:null,count:table==='transactions'?1:null};
+  const chain:any={then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(result).then(resolve),
+   select:()=>chain,eq:(...args:unknown[])=>{eqs.push(args);return chain},gte:()=>chain,lte:()=>chain,order:()=>chain,limit:()=>chain,
+   maybeSingle:async()=>result,update:(value:unknown)=>{update(value);return chain}};
+  return chain;
+ }} as unknown as SupabaseClient;
+ await enrichDailyCostReport(db,owner,'2026-12-29');
+ expect(update).toHaveBeenCalledWith({details:expect.objectContaining({estimated_usd:.003,posted_month_usd:21,recurring_month_usd:20,reconciled_invoices:1,summary_version:2,partial:false})});
+ expect(eqs).toContainEqual(['user_id',owner]);
+ expect(eqs).toContainEqual(['event_id','cost:daily:2026-12-29']);
+});
