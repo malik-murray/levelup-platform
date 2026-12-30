@@ -3,6 +3,7 @@
 import EmailPreview from './EmailPreview';
 import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
+import { reviewerPassed } from '@/lib/levelupos/sales-email-review';
 import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
 
 const sender = 'malik@levelupsolutions1.com';
@@ -61,7 +62,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     (b.research_evidence?.score ?? 0) - (a.research_evidence?.score ?? 0) ||
     (b.research_evidence?.job?.posted_date ?? '').localeCompare(a.research_evidence?.job?.posted_date ?? '');
   rows.sort((a,b)=>byFit(a.p,b.p));
-  const eligible=rows.filter(r=>!r.reason);
+  const eligible=rows.filter(r=>!r.reason && (r.ready || reviewerPassed(r.p.suggestions.email_review,r.draft)));
   const highFit=eligible.filter(r=>(r.p.research_evidence?.score ?? 0)>=8);
   const chosen=eligible.filter(r=>selected.includes(r.id));
   const pending=chosen.filter(r=>!r.ready);
@@ -74,6 +75,25 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   function edit(id:string,draft:Draft){
     setEdits(prev=>({...prev,[id]:draft}));
     setConfirm('');
+  }
+  async function requestReviews(){
+    if(lock.current || busy)return;
+    const batch=candidates.filter(({p})=>!p.approved_at && p.stage==='new' && !p.touches.length && !p.replied_at);
+    lock.current=true;setBusy(true);setConfirm('');setSelected([]);setReport([]);stop.current=false;
+    try{
+      let count=0;
+      for(const {p,draft} of batch){
+        if(stop.current)break;
+        setProgress('Review · '+(++count)+'/'+batch.length);
+        if(reviewerPassed(p.suggestions.email_review,draft))continue;
+        try{
+          const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'queue_email_review',draft}},'PATCH');
+          replaceLead(lead);
+          setEdits(old=>({...old,[key(lead)]:draft}));
+          setReport(old=>[...old,p.title+' — '+(lead.suggestions.email_review?.status==='needs_attention'?'Needs attention':'Queued for semantic review')]);
+        }catch(err){setReport(old=>[...old,p.title+' — '+(err instanceof Error?err.message:'Review request failed')]);}
+      }
+    }finally{setProgress('');setBusy(false);lock.current=false;}
   }
   async function run(mode:'find'|'approve'|'send'){
     if(lock.current || busy || (mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
@@ -126,6 +146,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     <fieldset disabled={busy} className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-2">
 
+        <button className={primary} onClick={()=>void requestReviews()}>Review Emails</button>
         <button className={button} onClick={()=>{
           for(const r of rows)if(!r.p.approved_at && r.draft.subject===existing(r.p).subject && r.draft.body===existing(r.p).body)edit(r.id,compose(r.p,r.draft.destination));
           setSelected([]);
@@ -151,6 +172,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
             {p.title} {p.research_evidence && <span className="text-xs font-normal">{p.research_evidence.score}/10 · {p.research_evidence.opportunity ? 'Opportunity v2' : 'Hiring v1'} · {p.research_evidence.job?.title}</span>}
           </label>
           <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
+            {!p.approved_at && <p className="my-2 text-sm" aria-live="polite">{reviewerPassed(p.suggestions.email_review,draft)?'AI reviewed · ready for your approval':p.suggestions.email_review?.status==='pending'?'Semantic review pending':p.suggestions.email_review?.status==='needs_attention'?'Review needs attention':'Awaiting review'}{p.suggestions.email_review?.requestedAt && ' · '+new Date(p.suggestions.email_review.requestedAt).toLocaleString()}</p>}
             <div className="space-y-2">
               {p.research_evidence?.alternatives?.email?.destination === draft.destination &&
                 p.research_evidence.alternatives.email.source.startsWith('https://') &&
