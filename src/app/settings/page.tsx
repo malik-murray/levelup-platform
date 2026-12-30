@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { supabase } from '@auth/supabaseClient';
 import { useTheme } from '@/components/ThemeProvider';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
@@ -21,7 +21,6 @@ import { SpendAlertTestButton } from '@/components/SpendAlertTestButton';
 import { HabitReminderSettings } from '@/components/HabitReminderSettings';
 import { FitnessReminderSettings } from '@/components/FitnessReminderSettings';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
 const LS_PUSH = 'lu_settings_push_notifications';

@@ -46,3 +46,4 @@ grant select on public.levelupos_development_settings, public.levelupos_developm
 grant select,insert,update,delete on public.levelupos_development_settings, public.levelupos_development_tasks to service_role;
 create policy development_settings_read_own on public.levelupos_development_settings for select to authenticated using ((select auth.uid())=user_id);
 create policy development_tasks_read_own on public.levelupos_development_tasks for select to authenticated using ((select auth.uid())=user_id);
+

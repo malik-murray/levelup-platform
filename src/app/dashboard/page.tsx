@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useUpdates } from '../levelupos/ask/updates';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { supabase } from '@auth/supabaseClient';
 import HabitDailyEntrySection from './components/HabitDailyEntrySection';
 import DashboardNotesSection from './components/DashboardNotesSection';
@@ -18,7 +18,6 @@ import CollapsiblePanel from './components/CollapsiblePanel';
 import LockedAppPreview from '@/components/access/LockedAppPreview';
 import { useAccess } from '@/lib/access/useAccess';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 
 type Timeframe = 'daily' | 'weekly' | 'custom';
 
@@ -279,6 +278,7 @@ export default function DashboardPage() {
             {(isFull ? ['Plan', 'Agents', 'Tools'] : ['Plan', 'Tools']).map((name) => (
               <button
                 key={name}
+                data-design-tab={name}
                 aria-pressed={view === name}
                 onClick={() => setView(name)}
                 className="h-11 flex-1 border-b-2 border-transparent hover:bg-white/5 aria-pressed:border-[#ff9d00] aria-pressed:text-[#ffe066] sm:max-w-32"
@@ -385,7 +385,10 @@ export default function DashboardPage() {
               </section>
             )}
             {isFull && view === 'Agents' && (
-              <AgentPreviewCards data={updates.feed} failed={updates.failed} refresh={updates.refresh} />
+              <>
+                <div id="design-agent" />
+                <AgentPreviewCards data={updates.feed} failed={updates.failed} refresh={updates.refresh} />
+              </>
             )}
             <div hidden={view !== 'Plan'}>
               <HabitDailyEntrySection

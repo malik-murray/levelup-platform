@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Outfit } from 'next/font/google';
+import { outfit } from '@/lib/outfit';
 import { trendsHero } from '@/lib/trends/trendsCopy';
 import TrendsBreakdownPageContent from '@/app/trends/components/TrendsBreakdownPageContent';
 import TrendsLayoutShell from '@/app/trends/components/TrendsLayoutShell';
 import { useTrendsPageData } from '@/app/trends/useTrendsPageData';
 
-const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'] });
 
 export default function TrendsBreakdownPage() {
     const [sidebarOpen, setSidebarOpen] = useState(false);

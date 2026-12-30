@@ -1,3 +1,4 @@
+import { foundingEmail } from '@/lib/levelupos/sales-email';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { changesFor, parseAction, parseSalesImport, SalesInputError, type Prospect } from '@/lib/levelupos/sales';
@@ -62,6 +63,12 @@ export async function POST(request: NextRequest) {
         const auth = await getAuthenticatedUser(request);
         if (!auth) return json({ error: 'Sign in to import prospects.' }, 401);
         const rows = parseSalesImport(await body(request, 1000000));
+        for (const row of rows) {
+            const body = foundingEmail(row.suggestions.email_body);
+            if (body.length > 5000) throw new SalesInputError('Shorten the email to fit the founding offer.');
+            row.suggestions.email_body = body;
+            if (row.draft.channel === 'email' && body) row.draft.body = body;
+        }
         const { data, error } = await auth.supabase.rpc('levelupos_sales_import', { p_items: rows });
         if (error) return dbFailure(error);
         return json({ imported: Number(data), duplicates: rows.length - Number(data) }, 201);

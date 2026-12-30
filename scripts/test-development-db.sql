@@ -41,3 +41,4 @@ end $$;
 reset role;
 rollback;
 select 'development DB tests passed' as result;
+

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/auth/getAuthenticatedUser';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
-import { DEV_SETTINGS, DEV_TASKS, OWNER_FIELDS, TASK_FIELDS, LABELS, isWorkerStale, type DevelopmentTask } from '@/lib/levelupos/development-agent';
+import { DEV_SETTINGS, DEV_TASKS, OWNER_FIELDS, TASK_FIELDS, LABELS, isWorkerStale, qaEvidence, type DevelopmentTask } from '@/lib/levelupos/development-agent';
 import { developmentAction } from './actions';
 export const dynamic='force-dynamic';
 export const metadata={title:'LevelUpOS | Development'};
@@ -31,6 +31,8 @@ function TaskCard({task}:{task:DevelopmentTask}){
         {task.evidence&&<p><strong>Evidence:</strong> {task.evidence}</p>}
         {task.acceptance&&<p><strong>Required checks:</strong> {task.acceptance}</p>}
         {task.validation_summary&&<p><strong>Test results:</strong> {task.validation_summary}</p>}
+        {qaEvidence(task)&&<a href={qaEvidence(task)!.url} target="_blank" rel="noopener noreferrer" className="underline">Verified preview QA evidence</a>}
+        {task.status==='review'&&!qaEvidence(task)&&<p role="status">Awaiting exact-commit QA evidence before merge approval.</p>}
       </div>
     </details>}
     {task.pr_number&&<a className="mt-3 block text-sm font-medium underline" href={'https://github.com/malik-murray/levelup-platform/pull/'+task.pr_number} target="_blank" rel="noreferrer">Pull request #{task.pr_number} ↗</a>}
@@ -41,7 +43,7 @@ function TaskCard({task}:{task:DevelopmentTask}){
       <TaskFields task={task}/>
       {task.status==='needs_input'&&<label className="w-full text-sm font-medium">Your answer<textarea name="response" required maxLength={4000} rows={2} className="mt-1 w-full rounded-lg border border-slate-400/50 bg-transparent p-2"/></label>}
       {task.status==='proposed'&&<button className={button} name="action" value="approve">Approve build</button>}
-      {task.status==='review'&&task.tests_passed&&<button className={button} name="action" value="merge">Approve merge &amp; deploy</button>}
+      {task.status==='review'&&task.tests_passed&&qaEvidence(task)&&<button className={button} name="action" value="merge">Approve merge &amp; deploy</button>}
       {task.status==='needs_input'&&<button className={button} name="action" value="reply">Send answer</button>}
       <button formNoValidate className={secondary} name="action" value="decline">Decline</button>
     </form>}
@@ -85,3 +87,4 @@ export default async function DevelopmentPage({searchParams}:{searchParams:Promi
     </>}
   </main>;
 }
+

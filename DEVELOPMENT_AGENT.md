@@ -33,3 +33,12 @@ Run `node --test scripts/test-development-agent.mjs` (Node 22.18+ or Node 24). R
 - Scope the preview Supabase URL, public anon key and server-only service role key to the specific development branch. Verify they refer to the preview project and never copy the production secret into preview.
 - A preview project without `user_app_access` must grant the verified test owner full access using a branch-specific server-side `FULL_ACCESS_EMAILS` setting. Do not enable full access globally or for unverified accounts. Redeploy the branch after configuration changes and verify the signed-in owner sees the private queue rather than the upgrade or unprovisioned screens.
 - Keep the preview worker paused except for smoke-testing the switch. Use explicitly labeled synthetic queue items to verify approval and question/reply transitions; never make an actual merge or deploy from a test fixture. Restore the paused state after testing.
+
+
+### Mandatory shared QA gate
+
+Read docs/LEVELUPOS_AUTOMATED_QA.md, verify the reviewed candidate's exact deployed SHA, and retrieve the sanitized schema 2 report from the successful trusted-main workflow run. Require 54/54 navigation, 30/30 design views, zero failures, complete=true and deploymentSha exactly matching the pull request's current head. Begin validation_summary with a single exact line (replace example SHA and numeric run ID with actual verified values):
+
+    QA v2 preview sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa run=123 navigation=54/54 design=30/30
+
+Follow it with actual feature-specific test results, deployment verification, known limitations, and evidence. This structured line is an owner UI gate, not proof by itself: verify the GitHub workflow job and artifact independently before review and again before any merge. Never populate it for stale, fixture-only, incomplete, mismatched or failed QA. Do not weaken the existing separate approvals. For the Development Agent itself, additionally test the dedicated preview queue, approval state transitions and RLS; the shared page scanner does not submit forms or mutate records. Inspect Design & UX flags and deduplicate by route/rule. Flag heuristics as candidates for review, not confirmed defects.

@@ -1,5 +1,7 @@
 'use client';
 
+import { foundingEmail } from '@/lib/levelupos/sales-email';
+import EmailPreview from './EmailPreview';
 import EmailQueue from './EmailQueue';
 import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
 import Link from 'next/link';
@@ -122,9 +124,11 @@ function LeadReview({
     (channel === 'email'
       ? lead.suggestions.email_body
       : channel === 'linkedin' && lead.suggestions.linkedin_body);
+  const starter = playbookDraft(lead.touches.length, channel);
+  if (channel === 'email') starter.body = foundingEmail(starter.body);
   const template = prepared
     ? initialDraft(lead.suggestions, destination, channel)
-    : { channel, destination, ...playbookDraft(lead.touches.length, channel) };
+    : { channel, destination, ...starter };
   const original = saved ? lead.draft : template;
   const current = { ...original, ...edits[channel] };
   const needsLookup = working && searchable && !known && !!lead.research_domain && !!lead.research_evidence;
@@ -422,7 +426,7 @@ function LeadReview({
                 draftPatch({
                   ...(!lead.touches.length && (prepared || saved && lead.draft.body.trim())
                     ? { subject: prepared ? template.subject : lead.draft.subject, body: prepared ? template.body : lead.draft.body }
-                    : playbookDraft(lead.touches.length, channel)),
+                    : starter),
                   ...(destination && !draft.destination ? { destination } : {}),
                 })
               }
@@ -521,6 +525,7 @@ function LeadReview({
               onChange={(e) => draftPatch({ body: e.target.value })}
             />
           </label>
+          {channel === 'email' && <EmailPreview body={draft.body} />}
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               className={outline}

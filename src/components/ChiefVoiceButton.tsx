@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import DesignAgent from './DesignAgent';
 import {usePathname} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {CHIEF_OPEN,ChiefRequestError,sendChief,getChiefMemory,updateChiefMemory} from '@/lib/levelupos/chief-client';
@@ -170,5 +171,5 @@ export default function ChiefVoiceButton(){
   return()=>{active=false;controller.abort();window.removeEventListener('focus',focus);};
  },[pathname]);
  if(!owner||pathname?.startsWith('/guest')||pathname?.startsWith('/preview')||pathname==='/login')return null;
- return <Conversation key={owner}/>;
+ return <><Conversation key={owner}/><DesignAgent key={'design-'+owner} owner={owner} path={pathname ?? ''}/></>;
 }

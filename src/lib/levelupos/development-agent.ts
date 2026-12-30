@@ -18,13 +18,21 @@ export const OWNER_FIELDS='enabled,last_checked_at,last_summary,updated_at';
 export const TASK_FIELDS='id,title,description,evidence,acceptance,severity,status,revision,approved_revision,approved_at,question,user_response,pr_number,head_sha,tests_passed,validation_summary,approved_sha,merge_approved_at,created_at,updated_at';
 export const VALID_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SHA=/^[a-f0-9]{40}$/;
+// The worker must independently verify the GitHub run and artifact at review
+// and merge time. This gate rejects absent or stale evidence even in the UI.
+export function qaEvidence(task:Pick<DevelopmentTask,'head_sha'|'validation_summary'>) {
+  const firstLine=task.validation_summary.split('\n',1)[0];
+  const match=/^QA v2 preview sha=([a-f0-9]{40}) run=([1-9][0-9]{0,19}) navigation=54\/54 design=30\/30$/.exec(firstLine);
+  if(!match || match[1]!==task.head_sha) return null;
+  return {sha:match[1],runId:match[2],url:'https://github.com/malik-murray/levelup-platform/actions/runs/'+match[2]};
+}
 export function approvalPatch(task:DevelopmentTask, action:string, revision:number, headSha:string, response:string, now:string):Record<string,unknown>|null {
   if(task.revision!==revision) return null;
   if(action==='approve' && task.status==='proposed' && task.evidence.trim() && task.acceptance.trim())
     return {status:'approved',approved_revision:revision,approved_at:now,updated_at:now};
   if(action==='merge' && task.status==='review' && task.tests_passed && task.pr_number && task.head_sha &&
     SHA.test(task.head_sha) && headSha===task.head_sha && task.approved_revision===revision && task.approved_at &&
-    task.validation_summary.trim())
+    qaEvidence(task))
     return {status:'merge_approved',approved_sha:headSha,merge_approved_at:now,updated_at:now};
   if(action==='decline' && (['requested','proposed','approved','review','needs_input','blocked'] as DevStatus[]).includes(task.status))
     return {status:'declined',updated_at:now};
@@ -37,3 +45,4 @@ export function approvalPatch(task:DevelopmentTask, action:string, revision:numb
 export function isWorkerStale(last:string|null,now=Date.now()) {
   return last===null || !Number.isFinite(Date.parse(last)) || now-Date.parse(last)>2*60*60*1000;
 }
+
