@@ -51,7 +51,7 @@ export default function ResearchPanel({ showToday, reload }: { showToday: () => 
         <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 className="text-xl font-bold">Daily AI lead research</h2>
-                <p className="mt-1 text-sm text-slate-500">8 AM Eastern · Up to 20 new vetted law, HVAC and AEC prospects · Drafts require your approval.</p>
+                <p className="mt-1 text-sm text-slate-500">8 AM Eastern · Up to {latest?.mode === 'external' ? 100 : state?.target ?? 20} new law, HVAC and AEC prospects · You review and send.</p>
             </div>
             <span className={'rounded-full border px-3 py-1 text-xs font-semibold ' +
                 (state?.scheduled && state.databaseReady ? 'border-green-500/50 text-green-700 dark:text-green-300' : 'border-amber-500/40')}>

@@ -56,7 +56,13 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     });
   // Keep an address editable if it is temporarily invalid while typing.
   const rows=candidates.filter(r=>validContact('email',existing(r.p).destination) || validContact('email',r.draft.destination) || !!matches[r.id]?.length && !!edits[r.id]);
+  // Rank a copy so the underlying CRM order stays intact.
+  const byFit = (a: Prospect, b: Prospect) =>
+    (b.research_evidence?.score ?? 0) - (a.research_evidence?.score ?? 0) ||
+    (b.research_evidence?.job?.posted_date ?? '').localeCompare(a.research_evidence?.job?.posted_date ?? '');
+  rows.sort((a,b)=>byFit(a.p,b.p));
   const eligible=rows.filter(r=>!r.reason);
+  const highFit=eligible.filter(r=>(r.p.research_evidence?.score ?? 0)>=8);
   const chosen=eligible.filter(r=>selected.includes(r.id));
   const pending=chosen.filter(r=>!r.ready);
   const approved=chosen.filter(r=>r.ready);
@@ -70,7 +76,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     setConfirm('');
   }
   async function run(mode:'find'|'approve'|'send'){
-    if(lock.current || busy || (mode==='send' && (!allowed || confirm!==signature)))return;
+    if(lock.current || busy || (mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
     lock.current=true; stop.current=false; setBusy(true); setConfirm(''); setReport([]);
     const batch=mode==='find'?missing:mode==='approve'?pending:approved;
     const keep=approved.map(r=>r.id);
@@ -116,7 +122,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   return <>
   <details className="my-4 rounded-2xl border border-slate-500/40 p-4">
     <summary className="cursor-pointer font-semibold">Email queue · {eligible.length} eligible</summary>
-    <p className="my-3 text-sm">First outreach only · {rows.length} prospects across all industries. {total>leads.length && 'Load more in Pipeline to include older prospects.'} Other approved channels are preserved.</p>
+    <p className="my-3 text-sm">First outreach · {highFit.length} scored 8+ · {chosen.length}/20 selected · 100 attempts per rolling 24 hours. {total>leads.length && 'Load more in Pipeline to include older prospects.'} Other approved channels are preserved.</p>
     <fieldset disabled={busy} className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-2">
 
@@ -124,7 +130,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           for(const r of rows)if(!r.p.approved_at && r.draft.subject===existing(r.p).subject && r.draft.body===existing(r.p).body)edit(r.id,compose(r.p,r.draft.destination));
           setSelected([]);
         }}>Generate all drafts</button>
-        <button className={button} onClick={()=>{setSelected(eligible.map(r=>r.id));setConfirm('');}}>Select all eligible</button>
+        <button className={button} onClick={()=>{setSelected(eligible.slice(0,20).map(r=>r.id));setConfirm('');}}>Select top {Math.min(20,eligible.length)}</button>
         <button className={button} onClick={()=>{setSelected([]);setConfirm('');}}>Clear selection</button>
       </div>
       <div className="flex flex-wrap items-end gap-2">
@@ -142,7 +148,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           <label className="flex min-h-11 items-center gap-3 font-semibold">
             <input className="size-5 shrink-0" type="checkbox" disabled={!!reason} checked={selected.includes(id)}
               onChange={e=>{setSelected(e.target.checked?[...selected,id]:selected.filter(x=>x!==id));setConfirm('');}}/>
-            {p.title}
+            {p.title} {p.research_evidence && <span className="text-xs font-normal">{p.research_evidence.score}/10 · {p.research_evidence.job?.title}</span>}
           </label>
           <details><summary className="cursor-pointer py-2">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':'Review draft')}</summary>
             <div className="space-y-2">
@@ -163,15 +169,15 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
       </div>
       {duplicate && <p>Choose only one prospect per email address.</p>}
       {connected!==sender && <p>Connect {sender} before sending.</p>}
-      {approved.length>20 && <p>Select up to 20. Earlier attempts count toward the rolling 24-hour limit.</p>}
+      {chosen.length>20 && <p>Select up to 20. Earlier attempts count toward the rolling 24-hour limit.</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={!pending.length || duplicate} onClick={()=>run('approve')}>Approve selected ({pending.length})</button>
+        <button className={button} disabled={!pending.length || duplicate || chosen.length>20} onClick={()=>run('approve')}>Approve selected ({pending.length})</button>
         <button className={primary} disabled={!allowed} onClick={()=>setConfirm(signature)}>Send approved emails ({approved.length})</button>
       </div>
       {allowed && confirm===signature && <div className="space-y-3 rounded-xl border border-amber-500 p-3 [overflow-wrap:anywhere]">
         <strong>Send {approved.length} individual emails from {sender}?</strong>
         {approved.map(r=><details key={r.id}><summary className="cursor-pointer">{r.draft.destination} · {r.draft.subject}</summary><EmailPreview body={r.draft.body} fallback /></details>)}
-        <p>Keep this page open until processing finishes. Up to 20 attempts per rolling 24 hours.</p>
+        <p>Keep this page open until processing finishes. Up to 20 per batch and 100 attempts per rolling 24 hours.</p>
         <button className={primary} onClick={()=>run('send')}>Confirm &amp; send</button> <button className={button} onClick={()=>setConfirm('')}>Cancel</button>
       </div>}
     </fieldset>

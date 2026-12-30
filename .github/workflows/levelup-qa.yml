@@ -1,0 +1,114 @@
+name: Level Up QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Live test target (trusted configured origin only)
+        type: choice
+        options: [preview, development-preview, production-public]
+        default: preview
+        required: true
+      expected_sha:
+        description: Exact reviewed Vercel commit SHA (required for preview)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: levelup-qa-${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.target || 'fixture' }}
+  cancel-in-progress: true
+jobs:
+  fixture:
+    name: Safety and synthetic browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs qa/development-flow.test.cjs
+      - name: Install isolated Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise a synthetic app, never real accounts
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
+  preview:
+    name: Authenticated preview navigation
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'development-preview')
+    environment: qa-preview
+    needs: fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check preview configuration and scan pages
+        env:
+          QA_MODE: preview
+          QA_CHECK_DEVELOPMENT: ${{ inputs.target == 'development-preview' }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
+          QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
+          QA_PREVIEW_SUPABASE_ORIGIN: ${{ vars.QA_PREVIEW_SUPABASE_ORIGIN }}
+          QA_PRODUCTION_SUPABASE_ORIGIN: ${{ vars.QA_PRODUCTION_SUPABASE_ORIGIN }}
+          QA_TEST_EMAIL: ${{ secrets.QA_TEST_EMAIL }}
+          QA_TEST_PASSWORD: ${{ secrets.QA_TEST_PASSWORD }}
+          QA_TEST_USER_ID: ${{ secrets.QA_TEST_USER_ID }}
+          QA_VERCEL_SECRET: ${{ secrets.QA_VERCEL_SECRET }}
+          QA_SYNTHETIC_DATA: ${{ vars.QA_SYNTHETIC_DATA }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
+      - name: Publish sanitized counts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-qa-summary
+          path: qa-results/summary.json
+          if-no-files-found: ignore
+          retention-days: 7
+  production:
+    name: Anonymous production login smoke
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'production-public'
+    needs: fixture
+    environment: qa-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify public login page (no credentials)
+        env:
+          QA_MODE: production-public
+          QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types qa/browser.cjs
+      - name: Publish sanitized counts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-qa-summary
+          path: qa-results/summary.json
+          if-no-files-found: ignore
+          retention-days: 7
+
