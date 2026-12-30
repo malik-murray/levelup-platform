@@ -242,6 +242,7 @@ export default function ConciergeInsightsPage() {
                                     </div>
                                     <div className="flex flex-col gap-2 flex-shrink-0">
                                         <select
+                                            aria-label="Recommendation status"
                                             value={rec.status}
                                             onChange={(e) =>
                                                 handleUpdateRecommendationStatus(

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getStoredDraft, setStoredDraft } from '../../lib/habitFormStore';
-import { HabitFlowShell, HabitFlowLoading } from '../HabitFlowShell';
+import { HabitFlowShell, HabitFlowLoading, HabitDraftMissing } from '../HabitFlowShell';
 import { neon } from '@/app/dashboard/neonTheme';
 
 const PRESET_COLORS = [
@@ -14,14 +14,17 @@ const PRESET_COLORS = [
 export function ColorPickerScreen({ returnTo }: { returnTo: string }) {
   const router = useRouter();
 
-  const [draft, setDraft] = useState<import('../../lib/gritTypes').GritHabitFormDraft | null>(null);
+  const [draft, setDraft] = useState<import('../../lib/gritTypes').GritHabitFormDraft | null | undefined>(undefined);
   const [customColor, setCustomColor] = useState('#f4b73f');
   const [showCustom, setShowCustom] = useState(false);
 
   useEffect(() => {
-    const d = getStoredDraft();
-    setDraft(d || null);
-    if (d?.color) setCustomColor(d.color);
+    const frame = requestAnimationFrame(() => {
+      const d = getStoredDraft();
+      setDraft(d || null);
+      if (d?.color) setCustomColor(d.color);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const selectColor = (color: string) => {
@@ -34,9 +37,8 @@ export function ColorPickerScreen({ returnTo }: { returnTo: string }) {
     selectColor(customColor);
   };
 
-  if (!draft) {
-    return <HabitFlowLoading />;
-  }
+  if (draft === undefined) return <HabitFlowLoading />;
+  if (draft === null) return <HabitDraftMissing />;
 
   return (
     <HabitFlowShell title="Color" onBack={() => router.push(returnTo)}>

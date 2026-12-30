@@ -947,6 +947,7 @@ export default function TodoPage() {
 
                     <div className="mb-2 flex flex-wrap items-start gap-1.5">
                       <textarea
+                        aria-label="New to-do title"
                         value={newTodoTitle}
                         onChange={(e) => setNewTodoTitle(e.target.value)}
                         onKeyDown={(e) => {
@@ -1036,12 +1037,14 @@ export default function TodoPage() {
                               <span className="mt-1 shrink-0 text-[11px] font-semibold text-slate-300">{index + 1}.</span>
                               <input
                                 type="checkbox"
+                                aria-label={`Mark ${todo.title} ${todo.is_done ? 'incomplete' : 'complete'}`}
                                 checked={todo.is_done}
                                 onChange={() => void handleToggleTodo(todo)}
                                 className="mt-1 h-3.5 w-3.5 shrink-0 rounded border-[#ff9d00]/50 text-[#ff9d00] focus:ring-[#ff9d00]/40"
                               />
                               <div className="min-w-0 flex-1 space-y-1">
                                 <textarea
+                                  aria-label="To-do title"
                                   value={view.title}
                                   onChange={(e) => patchDraft(todo, { title: e.target.value })}
                                   onKeyDown={(e) => {
@@ -1142,6 +1145,7 @@ export default function TodoPage() {
                               <div className="flex flex-wrap items-center gap-1 pl-4.5 pt-0.5">
                                 <input
                                   type="date"
+                                  aria-label="Assign to-do date"
                                   value={assignDateById[todo.id] ?? todo.date ?? todayString}
                                   onChange={(e) => setAssignDateById((prev) => ({ ...prev, [todo.id]: e.target.value }))}
                                   className="rounded-md border border-[#ff9d00]/35 bg-[#03060f]/90 px-1.5 py-0.5 text-[11px] text-white focus:border-[#ff9d00]/60 focus:outline-none focus:ring-1 focus:ring-[#ff9d00]/30"

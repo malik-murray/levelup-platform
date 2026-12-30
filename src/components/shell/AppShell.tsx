@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
+import DashboardLink from './DashboardLink';
 
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
@@ -36,7 +37,7 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     return (
-        <div className={`${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-hidden`}>
+        <div className={`${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-clip`}>
             <AppSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             <div className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
@@ -56,13 +57,14 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
                 </div>
 
                 <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-                    <header className="min-w-0 border-b border-[#ff9d00]/15 px-4 py-3 sm:px-6">
+                    <header className="min-w-0 border-b border-slate-700/60 px-4 py-4 sm:px-6">
                         <div className="mx-auto flex w-full max-w-6xl items-center gap-3">
                             <button
                                 type="button"
                                 onClick={() => setSidebarOpen(true)}
                                 aria-label="Open menu"
-                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#ff9d00]/60 bg-black/50 text-[#ffe066] shadow-[0_0_18px_rgba(255,157,0,0.25)] transition hover:border-[#ff9d00] hover:bg-black/70"
+                                aria-expanded={sidebarOpen}
+                                className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-500/60 bg-slate-950/70 text-slate-200 hover:border-amber-400/70 lg:hidden"
                             >
                                 <IconMenu />
                             </button>
@@ -79,20 +81,21 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
                             </div>
 
                             <div className="min-w-0 flex-1">
-                                <h1 className={neon.headingMd}>{title}</h1>
+                                <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{title}</h1>
                                 {subtitle ? (
                                     <p className="hidden truncate text-xs text-slate-400 sm:block">{subtitle}</p>
                                 ) : null}
                             </div>
+                            <DashboardLink />
                         </div>
 
                         {subnav ? (
-                            <div className="mx-auto mt-3 w-full max-w-6xl overflow-x-auto scrollbar-hide">{subnav}</div>
+                            <div className="mx-auto mt-3 w-full max-w-6xl min-w-0 overflow-x-auto scrollbar-hide">{subnav}</div>
                         ) : null}
                     </header>
 
                     <main
-                        className={`relative mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-4 sm:px-6 ${
+                        className={`relative mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 ${
                             bottomNav ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]' : ''
                         }`}
                     >

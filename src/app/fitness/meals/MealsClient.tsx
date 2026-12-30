@@ -180,6 +180,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Date</label>
                                 <input
+                                    aria-label="Date"
                                     type="date"
                                     value={date}
                                     onChange={e => setDate(e.target.value)}
@@ -190,6 +191,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Meal Type</label>
                                 <select
+                                    aria-label="Meal Type"
                                     value={mealType}
                                     onChange={e => setMealType(e.target.value)}
                                     className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"
@@ -204,6 +206,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Description *</label>
                             <input
+                                aria-label="Description"
                                 type="text"
                                 value={description}
                                 onChange={e => setDescription(e.target.value)}
@@ -216,6 +219,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Calories *</label>
                                 <input
+                                    aria-label="Calories"
                                     type="number"
                                     value={calories}
                                     onChange={e => setCalories(e.target.value)}
@@ -229,6 +233,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Protein (g, optional)</label>
                                 <input
+                                    aria-label="Protein (g, optional)"
                                     type="number"
                                     value={proteinG}
                                     onChange={e => setProteinG(e.target.value)}
@@ -240,6 +245,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Carbs (g, optional)</label>
                                 <input
+                                    aria-label="Carbs (g, optional)"
                                     type="number"
                                     value={carbsG}
                                     onChange={e => setCarbsG(e.target.value)}
@@ -251,6 +257,7 @@ export default function MealsClient({ initialShowForm = false }: MealsClientProp
                             <div>
                                 <label className="block text-xs text-slate-300 mb-1">Fat (g, optional)</label>
                                 <input
+                                    aria-label="Fat (g, optional)"
                                     type="number"
                                     value={fatG}
                                     onChange={e => setFatG(e.target.value)}

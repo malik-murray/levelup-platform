@@ -10,21 +10,24 @@ import {
   isKnownEmoji,
   type EmojiCategoryId,
 } from '../../lib/emojiData';
-import { HabitFlowShell, HabitFlowLoading } from '../HabitFlowShell';
+import { HabitFlowShell, HabitFlowLoading, HabitDraftMissing } from '../HabitFlowShell';
 import { neon } from '@/app/dashboard/neonTheme';
 
 export function IconPickerScreen({ returnTo }: { returnTo: string }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<import('../../lib/gritTypes').GritHabitFormDraft | null>(null);
+  const [draft, setDraft] = useState<import('../../lib/gritTypes').GritHabitFormDraft | null | undefined>(undefined);
   const [category, setCategory] = useState<EmojiCategoryId>('smileys');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    const storedDraft = getStoredDraft();
-    setDraft(storedDraft || null);
-    if (storedDraft?.icon && isKnownEmoji(storedDraft.icon)) {
-      setCategory(findCategoryForEmoji(storedDraft.icon));
-    }
+    const frame = requestAnimationFrame(() => {
+      const storedDraft = getStoredDraft();
+      setDraft(storedDraft || null);
+      if (storedDraft?.icon && isKnownEmoji(storedDraft.icon)) {
+        setCategory(findCategoryForEmoji(storedDraft.icon));
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const selectIcon = (icon: string) => {
@@ -50,9 +53,8 @@ export function IconPickerScreen({ returnTo }: { returnTo: string }) {
     return results;
   }, [category, search]);
 
-  if (!draft) {
-    return <HabitFlowLoading />;
-  }
+  if (draft === undefined) return <HabitFlowLoading />;
+  if (draft === null) return <HabitDraftMissing />;
 
   const tabBtn = (active: boolean) =>
     `flex-shrink-0 px-4 py-3 text-sm font-semibold transition-colors ${
@@ -65,6 +67,7 @@ export function IconPickerScreen({ returnTo }: { returnTo: string }) {
     <HabitFlowShell title="Icon" onBack={() => router.push(returnTo)}>
       <input
         type="search"
+        aria-label="Search habit icons"
         placeholder="Search emojis..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}

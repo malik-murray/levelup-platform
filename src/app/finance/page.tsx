@@ -1356,12 +1356,36 @@ export default function FinancePage() {
     };
 
     return (
-        <section className="min-w-0 space-y-5 px-2 py-4 sm:px-4" style={{ backgroundColor: '#0a0e14' }}>
+        <section className="min-w-0 space-y-5 py-1 sm:py-2" style={{ backgroundColor: '#0a0e14' }}>
             {notification && (
                 <div className="rounded-md border border-amber-500 bg-amber-950 px-4 py-2 text-xs text-amber-100">
                     {notification}
                 </div>
             )}
+            {!loading && <section aria-label="Finance reporting month" className="rounded-xl border border-slate-700 bg-[#0f1419] p-3 text-slate-200">
+                    <div className="flex items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            onClick={goToPrevMonth}
+                            className="min-h-11 min-w-11 rounded-xl border border-slate-600 bg-[#0a0e14] px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                            aria-label="Previous month"
+                        >
+                            ◀
+                        </button>
+                        <div className="text-center">
+                            <h2 className="text-sm font-semibold text-white sm:text-base">{monthLabel}</h2>
+                            <p className="text-xs text-slate-400">{monthStr}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={goToNextMonth}
+                            className="min-h-11 min-w-11 rounded-xl border border-slate-600 bg-[#0a0e14] px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                            aria-label="Next month"
+                        >
+                            ▶
+                        </button>
+                    </div>
+            </section>}
             {loading ? (
                 <p className="py-16 text-center text-sm text-slate-400">Loading your finances…</p>
             ) : (
@@ -1395,29 +1419,7 @@ export default function FinancePage() {
 
             {!loading && (
                 <div className="rounded-xl border border-[#1e293b] bg-[#0f1419] p-4 text-xs text-slate-200">
-                    <div className="flex items-center justify-between gap-3">
-                        <button
-                            type="button"
-                            onClick={goToPrevMonth}
-                            className="rounded-lg border border-slate-600 bg-[#0a0e14] px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
-                            aria-label="Previous month"
-                        >
-                            ◀
-                        </button>
-                        <div className="text-center">
-                            <h2 className="text-sm font-semibold text-white sm:text-base">{monthLabel}</h2>
-                            <p className="text-[10px] text-slate-500 sm:text-xs">{monthStr}</p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={goToNextMonth}
-                            className="rounded-lg border border-slate-600 bg-[#0a0e14] px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
-                            aria-label="Next month"
-                        >
-                            ▶
-                        </button>
-                    </div>
-                    <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-800 pt-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                             <div className="text-slate-400">Money in</div>
                             <div className="mt-0.5 font-semibold text-emerald-400">
@@ -1502,6 +1504,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Date</label>
                                 <input
+                                    aria-label="Date"
                                     type="date"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={date}
@@ -1512,6 +1515,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Account</label>
                                 <select
+                                    aria-label="Account"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={accountId}
                                     onChange={e => setAccountId(e.target.value)}
@@ -1528,6 +1532,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Type</label>
                                 <select
+                                    aria-label="Type"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={transactionType}
                                     onChange={e => {
@@ -1650,6 +1655,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Amount</label>
                                 <input
+                                    aria-label="Amount"
                                     type="number"
                                     step="0.01"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
@@ -1667,6 +1673,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Person</label>
                                 <select
+                                    aria-label="Person"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={person}
                                     onChange={e => setPerson(e.target.value)}
@@ -1751,6 +1758,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Date</label>
                                             <input
+                                                aria-label="Date"
                                                 type="date"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.date}
@@ -1764,6 +1772,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Type</label>
                                             <select
+                                                aria-label="Type"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.type}
                                                 onChange={e => {
@@ -1781,6 +1790,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Account</label>
                                             <select
+                                                aria-label="Account"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.accountId}
                                                 onChange={e => {
@@ -1798,6 +1808,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Category</label>
                                             <input
+                                                aria-label="Category"
                                                 type="text"
                                                 list={`bulk-category-list-${index}-${tx.type}`}
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -1879,6 +1890,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Amount</label>
                                             <input
+                                                aria-label="Amount"
                                                 type="number"
                                                 step="0.01"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -1894,6 +1906,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Person</label>
                                             <select
+                                                aria-label="Person"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.person}
                                                 onChange={e => {
@@ -1911,6 +1924,7 @@ export default function FinancePage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Note (optional)</label>
                                         <input
+                                            aria-label="Note (optional)"
                                             type="text"
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                             value={tx.note}
