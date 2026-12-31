@@ -5,7 +5,8 @@ import SalesCommandCenter from './SalesCommandCenter';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'LevelUpOS | Sales Command Center' };
 
-export default async function SalesPage() {
+export default async function SalesPage({searchParams}:{searchParams:Promise<{queue?:string}>}) {
     if (!await getAuthenticatedUser()) redirect('/login');
-    return <SalesCommandCenter />;
+    const {queue}=await searchParams;
+    return <SalesCommandCenter initialView={queue==='linkedin'?'linkedin':'email'}/>;
 }
