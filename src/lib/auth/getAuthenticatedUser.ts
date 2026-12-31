@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
+import { assertServiceRoleEnvironment } from './previewIsolation';
 
 export async function getAuthenticatedUser(request?: NextRequest) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -59,12 +60,7 @@ export async function getAuthenticatedUser(request?: NextRequest) {
 }
 
 export function getServiceRoleSupabase() {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !serviceKey) {
-        throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
-    }
-
+    const { supabaseUrl, serviceKey } = assertServiceRoleEnvironment(process.env);
     return createClient(supabaseUrl, serviceKey, {
         auth: { persistSession: false },
     });
