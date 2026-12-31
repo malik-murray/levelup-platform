@@ -67,6 +67,7 @@ export default function UpdatePasswordPage() {
           <input
             className="w-full rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-500"
             type="password"
+            aria-label="New password"
             placeholder="New password"
             value={password}
             onChange={e => setPassword(e.target.value)}
@@ -77,6 +78,7 @@ export default function UpdatePasswordPage() {
           <input
             className="w-full rounded-md border border-slate-700 bg-slate-900 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-500"
             type="password"
+            aria-label="Confirm new password"
             placeholder="Confirm new password"
             value={confirmPassword}
             onChange={e => setConfirmPassword(e.target.value)}

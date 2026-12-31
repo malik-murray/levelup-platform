@@ -1224,7 +1224,7 @@ export default function HabitDailyEntrySection({
                                 ) : (
                                     <span className="col-start-1 row-start-1 mt-2.5 w-5 shrink-0" aria-hidden />
                                 )}
-                                <textarea
+                                <textarea aria-label={isAddRow ? 'Add priority' : `Edit priority ${slotIndex + 1}`}
                                     value={draftPriorities[slotIndex] ?? ''}
                                     onChange={(e) =>
                                         setDraftPriorities((prev) => {
@@ -1300,7 +1300,7 @@ export default function HabitDailyEntrySection({
                                 ) : (
                                     <span className="col-start-1 row-start-1 mt-2.5 w-5 shrink-0" aria-hidden />
                                 )}
-                                <textarea
+                                <textarea aria-label={isAddRow ? 'Add to-do' : `Edit to-do ${slotIndex + 1}`}
                                     value={draftTodos[slotIndex] ?? ''}
                                     onChange={(e) =>
                                         setDraftTodos((prev) => {

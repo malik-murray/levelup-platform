@@ -223,6 +223,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Search exercise</label>
                             <input
+                                aria-label="Search exercise"
                                 type="text"
                                 value={strengthSearch}
                                 onChange={(e) => setStrengthSearch(e.target.value)}
@@ -233,6 +234,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Exercise</label>
                             <select
+                                aria-label="Exercise"
                                 value={strengthSlug}
                                 onChange={(e) => setStrengthSlug(e.target.value)}
                                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"
@@ -251,6 +253,7 @@ export default function QuickLogClient() {
                                 <div key={idx} className="grid grid-cols-3 gap-2">
                                     <input
                                         type="number"
+                                        aria-label={`Set ${idx + 1} reps`}
                                         placeholder="Reps"
                                         value={s.reps}
                                         onChange={(e) =>
@@ -262,6 +265,7 @@ export default function QuickLogClient() {
                                     />
                                     <input
                                         type="number"
+                                        aria-label={`Set ${idx + 1} weight in kilograms`}
                                         placeholder="Weight (kg)"
                                         value={s.weight_kg}
                                         onChange={(e) =>
@@ -275,6 +279,7 @@ export default function QuickLogClient() {
                                     />
                                     <input
                                         type="number"
+                                        aria-label={`Set ${idx + 1} RPE`}
                                         placeholder="RPE"
                                         value={s.rpe}
                                         onChange={(e) =>
@@ -300,6 +305,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Cardio type</label>
                             <select
+                                aria-label="Cardio type"
                                 value={cardioSlug}
                                 onChange={(e) => setCardioSlug(e.target.value)}
                                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"
@@ -314,6 +320,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Duration (minutes)</label>
                             <input
+                                aria-label="Duration (minutes)"
                                 type="number"
                                 min={1}
                                 value={cardioMinutes}
@@ -327,6 +334,7 @@ export default function QuickLogClient() {
                         <div className="col-span-3">
                             <label className="block text-xs text-slate-300 mb-1">Stretch / pose</label>
                             <select
+                                aria-label="Stretch / pose"
                                 value={stretchSlug}
                                 onChange={(e) => setStretchSlug(e.target.value)}
                                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"
@@ -341,6 +349,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Hold (seconds)</label>
                             <input
+                                aria-label="Hold (seconds)"
                                 type="number"
                                 min={1}
                                 value={holdSeconds}
@@ -351,6 +360,7 @@ export default function QuickLogClient() {
                         <div>
                             <label className="block text-xs text-slate-300 mb-1">Rounds</label>
                             <input
+                                aria-label="Rounds"
                                 type="number"
                                 min={1}
                                 value={rounds}
@@ -364,6 +374,7 @@ export default function QuickLogClient() {
                 <div>
                     <label className="block text-xs text-slate-300 mb-1">Notes (optional)</label>
                     <textarea
+                        aria-label="Notes (optional)"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="How did it feel?"

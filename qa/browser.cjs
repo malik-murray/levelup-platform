@@ -5,6 +5,7 @@ const {fullRoutes,fullDesignRoutes,fullScreens,routeAliases}=require('./route-in
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const {exerciseChief}=require('./chief-flow.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
+const {REGISTRY_ROUTES,STATES,exerciseRegistry}=require('./registry-flow.cjs');
 const {settleRoute} = require('./route-settlement.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -30,6 +31,9 @@ async function run() {
   const chiefFlow=process.env.QA_CHECK_CHIEF === 'true';
   assert(!chiefFlow||(cfg.mode==='preview'&&fullUx&&!devFlow),'Chief feature checks are authenticated isolated preview only');
   const chief=[];
+  const registryState=process.env.QA_REGISTRY_STATE||'';
+  assert(!registryState||(cfg.mode==='preview'&&fullUx&&STATES.includes(registryState)&&!devFlow),'Registry checks require isolated authenticated full UX');
+  const registry=[];
   const expectedSha = process.env.QA_EXPECTED_SHA || null;
   if (cfg.mode === "preview") assert(/^[a-f0-9]{40}$/.test(expectedSha || ""), "Expected preview commit required");
   const logFixture = (message) => { if (cfg.mode === 'fixture') console.log(message); };
@@ -166,6 +170,15 @@ async function run() {
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
+        if(registryState){
+          for(const route of REGISTRY_ROUTES){
+            stage='registry:'+route;
+            await checkDeployment(ctx,cfg,expectedSha);
+            await navigate(page,cfg,route);
+            await exerciseRegistry(page,route,registryState,'QA registry synthetic stale work');
+            registry.push({viewport:name,route,status:'pass'});
+          }
+        }
         if(chiefFlow){stage='chief-flow';await checkDeployment(ctx,cfg,expectedSha);await navigate(page,cfg,'/levelupos/chief-of-staff');await exerciseChief(page);chief.push({viewport:name,status:'pass'});}
         if(devFlow){
           stage='development-flow';
@@ -185,6 +198,7 @@ async function run() {
   } finally {await browser.close();}
   const report=makeReport(cfg.mode,expectedSha,results,audits,fullUx);
   if(chiefFlow){report.chief={expectedChecks:2,passed:chief.length,results:chief};report.complete=report.complete&&chief.length===2;}
+  if(registryState){report.registry={state:registryState,expectedChecks:4,passed:registry.length,results:registry};report.complete=report.complete&&registry.length===4;}
   if(devFlow){report.development={expectedChecks:12,passed:development.length,results:development};report.complete=report.complete&&development.length===12;}
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));

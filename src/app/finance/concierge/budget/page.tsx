@@ -278,6 +278,7 @@ export default function ConciergeBudgetPage() {
                             min="0"
                             step="10"
                             inputMode="decimal"
+                            aria-label="Monthly savings goal"
                             value={savingsGoalInput}
                             onChange={(e) => setSavingsGoalInput(e.target.value)}
                             placeholder="0"
@@ -295,6 +296,7 @@ export default function ConciergeBudgetPage() {
                             min="0"
                             step="10"
                             inputMode="decimal"
+                            aria-label="Monthly investing goal"
                             value={investingGoalInput}
                             onChange={(e) => setInvestingGoalInput(e.target.value)}
                             placeholder="0"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useUpdates } from '../levelupos/ask/updates';
 import { outfit } from '@/lib/outfit';
@@ -18,6 +18,10 @@ import CollapsiblePanel from './components/CollapsiblePanel';
 import LockedAppPreview from '@/components/access/LockedAppPreview';
 import { useAccess } from '@/lib/access/useAccess';
 
+
+const subscribeView=(callback:()=>void)=>{window.addEventListener('popstate',callback);return ()=>window.removeEventListener('popstate',callback);};
+const readView=()=>new URLSearchParams(window.location.search).get('view');
+const serverView=()=>null;
 
 type Timeframe = 'daily' | 'weekly' | 'custom';
 
@@ -156,7 +160,9 @@ export default function DashboardPage() {
   const [headerScores, setHeaderScores] = useState<DashboardScores | null>(null);
   const [showCalendarOverview, setShowCalendarOverview] = useState(false);
   const [scoreBreakdownOpen, setScoreBreakdownOpen] = useState(false);
-  const [view, setView] = useState('Plan');
+  const [chosenView, setView] = useState<string|null>(null);
+  const requestedView=useSyncExternalStore(subscribeView,readView,serverView);
+  const view=chosenView??(requestedView==='Agents'&&isFull?'Agents':requestedView==='Tools'?'Tools':'Plan');
   const [tool, setTool] = useState('Notes');
   const updates = useUpdates(isFull ? (userId ?? '') : '');
 

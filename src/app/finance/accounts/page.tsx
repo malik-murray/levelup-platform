@@ -1986,6 +1986,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Date</label>
                                     <input
+                                        aria-label="Date"
                                         type="date"
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                         value={txDate}
@@ -1996,6 +1997,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Account</label>
                                     <select
+                                        aria-label="Account"
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                         value={txAccountId}
                                         onChange={e => setTxAccountId(e.target.value)}
@@ -2018,6 +2020,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Type</label>
                                     <select
+                                        aria-label="Type"
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                         value={txType}
                                         onChange={e => {
@@ -2039,6 +2042,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Category</label>
                                     <input
+                                        aria-label="Category"
                                         type="text"
                                         list={`category-list-accounts-${txType}`}
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -2119,6 +2123,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Amount</label>
                                     <input
+                                        aria-label="Amount"
                                         type="number"
                                         step="0.01"
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -2131,6 +2136,7 @@ export default function AccountsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Person</label>
                                     <select
+                                        aria-label="Person"
                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                         value={txPerson}
                                         onChange={e => setTxPerson(e.target.value)}
@@ -2145,6 +2151,7 @@ export default function AccountsPage() {
                             <div>
                                 <label className="block text-[10px] text-slate-400 mb-1">Note (optional)</label>
                                 <input
+                                    aria-label="Note (optional)"
                                     type="text"
                                     className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                     value={txNote}

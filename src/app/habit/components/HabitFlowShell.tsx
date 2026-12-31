@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { outfit } from '@/lib/outfit';
 import AppSidebar from '@/app/dashboard/components/AppSidebar';
 import { neon } from '@/app/dashboard/neonTheme';
+import DashboardLink from '@/components/shell/DashboardLink';
+import Link from 'next/link';
 
 const LOGO_SRC = '/brand/levelup-logo.png?v=2';
 
@@ -32,11 +34,26 @@ export function HabitFlowLoading() {
     <div
       className={`${outfit.className} flex min-h-dvh items-center justify-center bg-[#010205] text-white antialiased`}
     >
-      <div className="text-center">
-        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-[#ff9d00] border-t-transparent" />
+      <div className="text-center" role="status">
+        <div aria-hidden="true" className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-[#ff9d00] border-t-transparent" />
         <p className="text-sm text-slate-400">Loading…</p>
       </div>
     </div>
+  );
+}
+
+export function HabitDraftMissing() {
+  return (
+    <HabitFlowShell title="Habit setup">
+      <section className="mx-auto max-w-md rounded-2xl border border-slate-700 bg-slate-950/90 p-6 text-center text-slate-100">
+        <h2 className="text-lg font-semibold">No habit draft yet</h2>
+        <p className="mt-2 text-sm text-slate-300">Start a habit or open an existing one before choosing its settings.</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <Link href="/habit/new" className={neon.buttonPrimary + ' min-h-11'}>Create habit</Link>
+          <Link href="/habit" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-4 text-sm font-semibold hover:bg-slate-800">View habits</Link>
+        </div>
+      </section>
+    </HabitFlowShell>
   );
 }
 
@@ -56,7 +73,7 @@ export function HabitFlowShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className={`${outfit.className} ${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-hidden`}>
+    <div className={`${outfit.className} ${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-clip`}>
       <AppSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
@@ -95,13 +112,14 @@ export function HabitFlowShell({
 
         <div className="relative z-10 flex min-w-0 flex-1 flex-col">
           <header className="min-w-0 px-4 pb-2 pt-5 sm:px-6">
-            <div className="mx-auto grid w-full max-w-2xl grid-cols-[1fr_auto_1fr] items-center gap-2 lg:max-w-6xl">
-              <div className="flex justify-start gap-2">
+            <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2 lg:max-w-6xl">
+              <div className="flex shrink-0 justify-start gap-2">
                 <button
                   type="button"
                   onClick={() => setSidebarOpen((o) => !o)}
-                  className={headerBtnClass}
+                  className={headerBtnClass + " lg:hidden"}
                   aria-label="Open menu"
+                  aria-expanded={sidebarOpen}
                 >
                   <IconMenu />
                 </button>
@@ -111,30 +129,25 @@ export function HabitFlowShell({
                   </button>
                 ) : null}
               </div>
-              <div className="relative h-16 w-36 shrink-0 sm:h-[4.5rem] sm:w-44">
+              <div className={`relative h-10 w-24 shrink-0 ${title ? "hidden sm:block" : ""}`}>
                 <Image
                   src={LOGO_SRC}
                   alt="LevelUp"
                   fill
                   unoptimized
                   className="object-contain object-center"
-                  sizes="176px"
+                  sizes="96px"
                   priority
                 />
               </div>
-              <div className="flex min-h-11 items-center justify-end">{headerRight ?? <span className="w-11" aria-hidden />}</div>
+              {title && <h1 className="min-w-20 flex-1 text-lg font-bold tracking-tight text-white sm:text-xl">{title}</h1>}
+              {!title && <div className="min-w-0 flex-1" />}
+              {headerRight && <div className="flex shrink-0 items-center justify-end">{headerRight}</div>}
+              <DashboardLink />
             </div>
-            {title ? (
-              <p
-                className="mx-auto mt-3 text-center text-lg font-bold tracking-tight sm:text-xl"
-                style={{ color: '#ffe066', textShadow: '0 0 18px rgba(255,200,80,0.35)' }}
-              >
-                {title}
-              </p>
-            ) : null}
           </header>
 
-          <main className={`min-w-0 flex-1 overflow-auto px-4 py-6 pb-28 sm:px-6 ${mainClassName}`}>
+          <main className={`min-w-0 flex-1 px-4 py-6 pb-28 sm:px-6 ${mainClassName}`}>
             <div className="mx-auto w-full max-w-2xl lg:max-w-6xl">{children}</div>
           </main>
         </div>

@@ -651,7 +651,7 @@ export default function WeeklyPlanView() {
                         <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
                             Weekly Intention / Theme
                         </label>
-                        <textarea
+                        <textarea aria-label="Weekly focus"
                             ref={focusIntentionRef}
                             value={focusIntention}
                             onChange={(e) => setFocusIntention(e.target.value)}
@@ -675,7 +675,7 @@ export default function WeeklyPlanView() {
                     </summary>
                     <div className="mt-3 space-y-3">
                         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ff9d00]/20 bg-[#060a14]/70 p-2.5">
-                            <input
+                            <input aria-label="New weekly to-do"
                                 type="text"
                                 value={newTodoTitle}
                                 onChange={(e) => setNewTodoTitle(e.target.value)}
@@ -685,7 +685,7 @@ export default function WeeklyPlanView() {
                                 placeholder="Add a weekly to-do..."
                                 className="min-w-[140px] flex-1 rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none"
                             />
-                            <select
+                            <select aria-label="Weekly to-do day"
                                 value={newTodoDate}
                                 onChange={(e) => setNewTodoDate(e.target.value)}
                                 className="rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-2.5 py-2 text-sm text-slate-200 focus:border-[#ff9d00]/60 focus:outline-none"
@@ -726,14 +726,14 @@ export default function WeeklyPlanView() {
                     </summary>
                     <div className="mt-3 space-y-3">
                         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ff9d00]/20 bg-[#060a14]/70 p-2.5">
-                            <input
+                            <input aria-label="New weekly event"
                                 type="text"
                                 value={newEventTitle}
                                 onChange={(e) => setNewEventTitle(e.target.value)}
                                 placeholder="Add an event..."
                                 className="min-w-[140px] flex-1 rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#ff9d00]/60 focus:outline-none"
                             />
-                            <select
+                            <select aria-label="Weekly event day"
                                 value={newEventDate}
                                 onChange={(e) => setNewEventDate(e.target.value)}
                                 className="rounded-lg border border-[#ff9d00]/25 bg-[#03060f]/90 px-2.5 py-2 text-sm text-slate-200 focus:border-[#ff9d00]/60 focus:outline-none"
@@ -744,13 +744,13 @@ export default function WeeklyPlanView() {
                                     </option>
                                 ))}
                             </select>
-                            <input
+                            <input aria-label="Weekly event start time"
                                 type="time"
                                 value={newEventStartTime}
                                 onChange={(e) => setNewEventStartTime(e.target.value)}
                                 className="rounded border border-slate-700 bg-slate-800 px-2 py-2 text-sm"
                             />
-                            <input
+                            <input aria-label="Weekly event end time"
                                 type="time"
                                 value={newEventEndTime}
                                 onChange={(e) => setNewEventEndTime(e.target.value)}

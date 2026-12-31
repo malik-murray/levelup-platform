@@ -5,6 +5,7 @@ import { getServiceRoleSupabase } from '@/lib/auth/getAuthenticatedUser';
 import { agentBackend } from './client';
 import { recordResponse, workoutEvents, type Agent } from './usage-server';
 import { serviceSpend, parseCostSnapshot } from './costs';
+import { syncOpenAIProjectBilling } from './openai-billing';
 import { reconcileServices, appRecurring, combineRecurring } from './cost-overview';
 
 export const costDay = (date = new Date()) =>
@@ -97,7 +98,7 @@ export async function enrichDailyCostReport(db:SupabaseClient,owner:string,day:s
   const details={...event.data.details,summary_version:2,posted_month_usd:observed.posted,
     technology_month_usd:observed.technology,personal_month_usd:observed.personal,recurring_month_usd:observed.recurring,
     matched_services:observed.matched,unverified_providers:observed.unknown,reconciled_invoices:observed.invoiceCount,
-    finance_snapshot_date:snapshot.data?.report_date??null,partial};
+    finance_snapshot_date:snapshot.data?.report_date??null,openai_accrued_usd:observed.rows.find(r=>r.key==='openai')?.invoice??null,partial};
   const result=await db.from('levelupos_cost_events').update({details}).eq('user_id',owner).eq('event_id',id);
   if(result.error)throw new Error('Cost report enrichment failed');
 }
@@ -112,6 +113,20 @@ export async function runCostMonitor(db: SupabaseClient, now = new Date()) {
   }
   let syncFailed = false;
   const hour = Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(now));
+  // Use the existing minute cron, polling provider billing every ten minutes; provider publication can lag.
+  const minute = Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',minute:'2-digit'}).format(now));
+  if (owner && process.env.OPENAI_ADMIN_API_KEY && minute%10===0) {
+    try {
+      await syncOpenAIProjectBilling(db,owner,day,now,process.env.OPENAI_ADMIN_API_KEY,process.env.LEVELUPOS_OPENAI_PROJECT_ID??'');
+    } catch {
+      syncFailed=true;
+      const cfg=await db.from('levelupos_cost_settings').select('alerts').eq('user_id',owner).maybeSingle();
+      if(!cfg.error&&cfg.data?.alerts) await db.from('levelupos_cost_events').upsert({
+        user_id:owner,event_id:'cost:sync_failure:openai:'+day,day,kind:'sync_failure',
+        details:{source:'OpenAI Costs API',message:'Provider totals may be stale'}
+      },{onConflict:'user_id,event_id',ignoreDuplicates:true});
+    }
+  }
   if (owner && process.env.LEVELUPOS_AGENTOS_URL && process.env.LEVELUPOS_AGENTOS_KEY) {
     const {data: watch,error: watchError}=await db.from('levelupos_cost_railway_watch')
       .select('watch_until,checked_day').eq('user_id',owner).maybeSingle();

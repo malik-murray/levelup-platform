@@ -1,13 +1,14 @@
+import type {AgentActivity} from './agent-run-timing';
 import type {BusinessDraft} from './business';
 import type {PriorityFlow} from './chief-priorities';
 import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from './agent-context';
 export type Scope=AgentScope|'personal';
-export const agentLinks:Record<Scope,string>={sales:'/levelupos/business',career:'/career',finance:'/finance/agent',funding:'/levelupos/funding',contracting:'/levelupos/contracts',markets:'/markets/agent',personal:'/levelupos/chief-of-staff'};
+export const agentLinks:Record<Scope,string>={sales:'/levelupos/sales',career:'/career',finance:'/finance/agent',funding:'/levelupos/funding',contracting:'/levelupos/contracts',markets:'/markets/agent',personal:'/levelupos/chief-of-staff'};
 export const scopeLabel=(scope:Scope)=>scope==='personal'?'Personal':SCOPE_LABELS[scope];
 export type Task={id:string;title:string;scope:Scope;due_date:string|null;priority:'normal'|'high';completed:boolean;version:number};
 export type Signal={id:string;scope:Scope;title:string;reason:string;action:string;deadline:string|null;weight:number;asOf:string|null;researchOnly?:boolean;task?:Task};
-export type Health={scope:AgentScope;status:'current'|'partial'|'stale'|'waiting'|'unavailable';asOf:string|null;detail:string};
-export type Brief={day:string;generatedAt:string;agents:Health[];priorities:Signal[];deadlines:Signal[];tasks:Task[];focus:AgentScope|null;reviewed:{id:string;title:string}[];pending:number|null;answers:{id:string;scope:AgentScope;question:string;answer:string}[];storageReady:boolean};
+export type Health={scope:AgentScope;status:'current'|'partial'|'stale'|'waiting'|'unavailable';asOf:string|null;detail:string;lastRunAt?:string|null;running?:boolean};
+export type Brief={day:string;generatedAt:string;agents:Health[];priorities:Signal[];deadlines:Signal[];tasks:Task[];focus:AgentScope|null;reviewed:{id:string;title:string}[];pending:number|null;answers:{id:string;scope:AgentScope;question:string;answer:string}[];storageReady:boolean;activity?:AgentActivity[]};
 export function easternDay(now=new Date()) {
  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
  return ['year','month','day'].map(k=>parts.find(p=>p.type===k)?.value).join('-');

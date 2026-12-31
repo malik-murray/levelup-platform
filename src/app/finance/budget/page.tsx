@@ -1842,6 +1842,7 @@ export default function BudgetPage() {
                                     <div>
                                         <label className="block text-slate-300 mb-1">Category Name</label>
                                         <input
+                                            aria-label="Category Name"
                                             type="text"
                                             className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1"
                                             value={newCategoryName}
@@ -1853,6 +1854,7 @@ export default function BudgetPage() {
                                     <div>
                                         <label className="block text-slate-300 mb-1">Type</label>
                                         <select
+                                            aria-label="Type"
                                             className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1"
                                             value={newCategoryType}
                                             onChange={e => setNewCategoryType(e.target.value as 'income' | 'expense' | 'transfer')}
@@ -1865,6 +1867,7 @@ export default function BudgetPage() {
                                     <div>
                                         <label className="block text-slate-300 mb-1">Kind</label>
                                         <select
+                                            aria-label="Kind"
                                             className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1"
                                             value={newCategoryKind}
                                             onChange={e => setNewCategoryKind(e.target.value as 'group' | 'category')}
@@ -1877,6 +1880,7 @@ export default function BudgetPage() {
                                         <div>
                                             <label className="block text-slate-300 mb-1">Parent Group (Required)</label>
                                             <select
+                                                aria-label="Parent Group (Required)"
                                                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1"
                                                 value={newCategoryParentId}
                                                 onChange={e => setNewCategoryParentId(e.target.value)}
@@ -2093,6 +2097,7 @@ export default function BudgetPage() {
                                             <div className="ml-8 p-3 rounded-md bg-slate-950 border border-slate-700 space-y-2">
                                                 <label className="text-xs text-slate-400">Category Type</label>
                                                 <select
+                                                    aria-label="Category Type"
                                                     value={editingCategoryTypes[category.id]}
                                                     onChange={e => setEditingCategoryTypes(prev => ({
                                                         ...prev,
