@@ -25,6 +25,6 @@ export default async function ChiefPage({searchParams}:{searchParams:Promise<{vi
    </nav>
    <p className="text-xs text-slate-500">Existing agent schedules, permissions and approval requirements remain unchanged.</p>
   </header>
-  {view==='work'?<DevelopmentPage searchParams={Promise.resolve({result:params.result,center:'1'})}/>:view==='inbox'?<AskPage searchParams={Promise.resolve({agent:params.agent,center:'1'})}/>:view==='sales'?<SalesPage searchParams={Promise.resolve({queue:params.queue})}/>:<main className="mx-auto max-w-5xl space-y-4 px-4 pb-28 pt-6 sm:px-6"><ChiefPanel/><WorkRegistryPanel db={auth.supabase} userId={auth.user.id}/><Link href="/levelupos/context" className="inline-flex min-h-11 items-center text-sm underline">Agent context</Link></main>}
+  {view==='work'?<DevelopmentPage searchParams={Promise.resolve({result:params.result,center:'1'})}/>:view==='inbox'?<AskPage searchParams={Promise.resolve({agent:params.agent,center:'1'})}/>:view==='sales'?<SalesPage searchParams={Promise.resolve({queue:params.queue})}/>:<main className="mx-auto max-w-5xl space-y-4 px-4 pb-28 pt-6 sm:px-6"><ChiefPanel/><WorkRegistryPanel db={auth.supabase} userId={auth.user.id} compact/><Link href="/levelupos/context" className="inline-flex min-h-11 items-center text-sm underline">Agent context</Link></main>}
  </>;
 }
