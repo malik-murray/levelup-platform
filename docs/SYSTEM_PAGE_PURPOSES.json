@@ -23,6 +23,10 @@
     "section": "Command center & dashboard",
     "purpose": "Plan, Pipeline, Playbook, Stats and Research tabs."
   },
+  "/levelupos/development": {
+    "section": "Command center & dashboard",
+    "purpose": "Owner Development queue, approvals, work registry and exact-SHA merge review."
+  },
   "/levelupos/calendar": {
     "section": "Command center & dashboard",
     "purpose": "Unified calendar, local events, connections and reminders."
