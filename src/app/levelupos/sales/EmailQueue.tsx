@@ -4,6 +4,7 @@ import EmailPreview from './EmailPreview';
 import { QueueStatuses, OutreachHistory, historyRows, type QueueStatus } from './OutreachQueueUI';
 import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
+import { eligibleForEmailReview, reviewerPassed, sameEmail } from '@/lib/levelupos/sales-email-review';
 import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
 
 const sender = 'malik@levelupsolutions1.com';
@@ -67,7 +68,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   const review=rows.filter(r=>!r.p.approved_at);
   const approvedRows=rows.filter(r=>!!r.p.approved_at);
   const currentRows=tab==='review'?review:tab==='approved'?approvedRows:[];
-  const eligible=currentRows.filter(r=>!r.reason && (tab!=='approved' || r.ready));
+  const eligible=currentRows.filter(r=>!r.reason && (tab==='approved'?r.ready:reviewerPassed(r.p.suggestions?.email_review,r.draft)));
   const highFit=review.filter(r=>!r.reason && (r.p.research_evidence?.score ?? 0)>=8);
   const chosen=eligible.filter(r=>selected.includes(r.id));
   const pending=chosen.filter(r=>!r.ready);
@@ -82,7 +83,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
     setConfirm('');
   }
   async function run(mode:'find'|'approve'|'send', single?:typeof rows[number]){
-    if(lock.current || busy || (single ? mode!=='approve' || single.ready || !!single.reason : mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
+    if(lock.current || busy || (single ? mode!=='approve' || single.ready || !!single.reason || !reviewerPassed(single.p.suggestions?.email_review,single.draft) : mode!=='find' && chosen.length>20) || (mode==='send' && (!allowed || confirm!==signature)))return;
     lock.current=true; stop.current=false; setBusy(true); setConfirm(''); setReport([]);
     const batch=mode==='find'?missing:mode==='approve'?(single?[single]:pending):approved;
     let count=0;
@@ -128,6 +129,52 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
       if(mode==='send'){setSelected([]);await refresh();}
     }finally{setProgress('');setBusy(false);lock.current=false;}
   }
+  async function requestReviews(){
+    if(lock.current || busy)return;
+    lock.current=true; stop.current=false; setBusy(true); setConfirm(''); setReport([]); setSelected([]);
+    try{
+      // Scan a stable snapshot before any writes; each PATCH also checks the record version.
+      const all=new Map<string,Prospect>();
+      let expected=total;
+      if(total===leads.length){for(const p of leads)all.set(p.id,p);}
+      else {
+        for(let page=0;page<=10000;page++){
+          if(stop.current)return;
+          setProgress('Loading email drafts · page '+(page+1));
+          const res=await fetch(base+'?page='+page,{cache:'no-store'});
+          if(!res.ok)throw Error('Could not load all prospects; no review requests changed.');
+          const data=await res.json() as {leads:Prospect[];total:number;pageSize:number};
+          if(page===0)expected=data.total;
+          if(data.total!==expected || !data.pageSize || !Array.isArray(data.leads))throw Error('Prospect list changed; refresh and retry.');
+          for(const p of data.leads)all.set(p.id,p);
+          if((page+1)*data.pageSize>=expected)break;
+          if(!data.leads.length)throw Error('Incomplete prospect list; refresh and retry.');
+        }
+        if(all.size!==expected)throw Error('Incomplete prospect list; refresh and retry.');
+      }
+      const queue=[...all.values()].filter(eligibleForEmailReview);
+      const contacted=new Set([...all.values()].flatMap(p=>p.touches.map(t=>address(t.destination))));
+      for(const p of all.values())if(p.stage!=='new')contacted.add(address(knownContact(p,'email')));
+      let queued=0,blocked=0,skipped=0,failed=0;
+      for(const [index,p] of queue.entries()){
+        if(stop.current)break;
+        const draft=edits[key(p)]||existing(p);
+        if(!validContact('email',draft.destination)||contacted.has(address(draft.destination))||address(draft.destination)===sender){blocked++;continue;}
+        if(reviewerPassed(p.suggestions?.email_review,draft)){skipped++;continue;}
+        const prior=p.suggestions?.email_review;
+        if(prior?.status==='pending' && sameEmail(prior.original,draft)){skipped++;continue;}
+        setProgress('Review requests · '+(index+1)+'/'+queue.length+' · '+p.title);
+        try{
+          const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'queue_email_review',draft}},'PATCH');
+          replaceLead(lead);
+          if(lead.suggestions?.email_review?.status==='needs_attention')blocked++;else queued++;
+        }catch(e){failed++;setReport(old=>[...old,p.title+' — '+(e instanceof Error?e.message:'Review request failed')]);}
+      }
+      setReport(old=>[...old,queued+' queued · '+blocked+' need attention or email · '+skipped+' already queued/reviewed · '+failed+' failed'+(stop.current?' · stopped early':'')+'. Nothing approved or sent.']);
+      await refresh();
+    }catch(e){setReport(old=>[...old,e instanceof Error?e.message:'Unable to queue reviews']);}
+    finally{setProgress('');setBusy(false);lock.current=false;}
+  }
   const changeTab=(next:QueueStatus)=>{setTab(next);setSelected([]);setConfirm('');};
   const counts={review:review.length,approved:approvedRows.length,missing:missing.length,sent:historyRows(leads,'email',false).length,replied:historyRows(leads,'email',true).length};
   const batchControls=<div className="flex flex-wrap items-center gap-2">
@@ -140,6 +187,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   return <section className="min-w-0 space-y-4" aria-label="Email queue">
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div><h2 className="text-xl font-bold">Email queue</h2><p className="mt-1 text-sm opacity-75">{highFit.length} high-fit drafts · {total>leads.length?'Loaded '+leads.length+'/'+total:'First outreach'}</p></div>
+      <button className={primary} disabled={busy} onClick={()=>void requestReviews()}>Review Emails</button>
     </div>
     <QueueStatuses active={tab} counts={counts} missingLabel="Missing email" onChange={changeTab} busy={busy}/>
     {progress && <div role="status">{progress} <button className={button} onClick={()=>{stop.current=true;}}>Stop after current</button></div>}
@@ -174,10 +222,11 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
           <summary className="min-h-11 cursor-pointer py-2">
             <span className="font-semibold">{p.title}</span> {p.research_evidence&&<span className="ml-1 text-xs opacity-75">{p.research_evidence.score}/10</span>}
             <span className="mt-1 block text-sm font-medium">{draft.subject || 'No subject'}</span>
-            <span className="mt-1 block text-xs opacity-75">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':selected.includes(id)?'Selected':'Review draft')}</span>
+            <span className="mt-1 block text-xs opacity-75">{draft.destination || 'Missing email'} · {reason || (ready?'Approved':reviewerPassed(p.suggestions?.email_review,draft)?'Ready for your review':p.suggestions?.email_review?.status==='pending'?'Review queued':p.suggestions?.email_review?.status==='needs_attention'?'Needs attention':'Awaiting agent review')}</span>
           </summary>
             <div className="space-y-2">
               <EmailPreview body={draft.body} fallback />
+              {!p.approved_at&&p.suggestions?.email_review&&<div className="text-xs space-y-1"><p>{p.suggestions.email_review.semantic?.rationale}</p>{p.suggestions.email_review.checks?.map(c=><p key={c.code}>{c.message}</p>)}</div>}
               {!p.approved_at&&<details className="rounded-lg border border-slate-500/30 p-2">
                 <summary className="min-h-11 cursor-pointer py-2 font-semibold">Edit draft</summary>
               {p.research_evidence?.alternatives?.email?.destination === draft.destination &&
@@ -202,11 +251,11 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
               {rowErrors[p.id]&&<p role="alert" className="text-red-700 dark:text-red-300">{rowErrors[p.id]}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-500/30 pt-3">
                 <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
-                  <input className="size-5 shrink-0" type="checkbox" disabled={!!reason || (tab==='approved'&&!ready)} checked={selected.includes(id)}
+                  <input className="size-5 shrink-0" type="checkbox" disabled={!!reason || (tab==='approved'?!ready:!reviewerPassed(p.suggestions?.email_review,draft))} checked={selected.includes(id)}
                     onChange={e=>{setSelected(old=>e.target.checked?[...old,id]:old.filter(x=>x!==id));setConfirm('');}}/>
                   Select {p.title}
                 </label>
-                {!p.approved_at&&<button type="button" className={primary+' w-full sm:w-auto'} disabled={!!reason} onClick={()=>void run('approve',r)}>Approve this draft</button>}
+                {!p.approved_at&&<button type="button" className={primary+' w-full sm:w-auto'} disabled={!!reason || !reviewerPassed(p.suggestions?.email_review,draft)} onClick={()=>void run('approve',r)}>Approve this draft</button>}
                 {!!p.approved_at&&<button type="button" className={button} onClick={async()=>{
                   if(lock.current||busy)return;lock.current=true;setBusy(true);setConfirm('');
                   try{const {lead}=await post<{lead:Prospect}>(base,{id:p.id,version:p.version,action:{kind:'save_draft',draft:p.draft}},'PATCH');replaceLead(lead);setReport(old=>[...old,p.title+' returned to review · nothing sent']);}

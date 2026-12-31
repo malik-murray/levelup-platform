@@ -1,0 +1,41 @@
+begin;
+do $$
+declare u uuid; x uuid; y uuid; z uuid; tok uuid; next_token uuid; k text:=gen_random_uuid()::text;
+begin
+ select user_id into u from public.levelupos_development_settings limit 1;
+ if u is null then raise exception 'no synthetic owner'; end if;
+ insert into public.levelupos_work_registry(user_id,work_key,title,agent,status) values(u,'fixture:'||k||':1','Synthetic work A','sales','queued') returning id into x;
+ insert into public.levelupos_work_registry(user_id,work_key,title,agent,status) values(u,'fixture:'||k||':2','Synthetic work B','finance','queued') returning id into y;
+ insert into public.levelupos_work_registry(user_id,work_key,title,agent,status,depends_on) values(u,'fixture:'||k||':3','Synthetic dependent','review','queued',array[x]) returning id into z;
+ tok:=public.levelupos_work_acquire(u,x,array['fixture:'||k||':a','fixture:'||k||':b'],5);
+ if tok is null then raise exception 'acquire failed'; end if;
+ if public.levelupos_work_acquire(u,y,array['fixture:'||k||':b','fixture:'||k||':c'],5) is not null then raise exception 'overlap allowed'; end if;
+ if exists(select 1 from public.levelupos_work_leases where work_id=y) then raise exception 'partial claim'; end if;
+ if public.levelupos_work_acquire(u,z,array['fixture:'||k||':d'],5) is not null then raise exception 'dependency ignored'; end if;
+ if public.levelupos_work_renew(u,x,gen_random_uuid(),5) then raise exception 'wrong token renewed'; end if;
+ if not public.levelupos_work_renew(u,x,tok,5) then raise exception 'renew failed'; end if;
+ update public.levelupos_work_leases set expires_at=now()-interval '1 minute' where work_id=x;
+ if public.levelupos_work_renew(u,x,tok,5) then raise exception 'expired renew allowed'; end if;
+ if public.levelupos_work_acquire(u,y,array['fixture:'||k||':b'],5) is not null then raise exception 'expired lease stolen'; end if;
+ if public.levelupos_work_release(u,x,tok,false) then raise exception 'expired lease released without reconciliation'; end if;
+ if not public.levelupos_work_release(u,x,tok,true) then raise exception 'reconciled release failed'; end if;
+ next_token:=public.levelupos_work_acquire(u,y,array['fixture:'||k||':b'],5);
+ if next_token is null or next_token=tok then raise exception 'new claim failed'; end if;
+ if public.levelupos_work_release(u,y,tok,true) then raise exception 'stale token released new work'; end if;
+ if not public.levelupos_work_release(u,y,next_token,false) then raise exception 'valid release failed'; end if;
+ update public.levelupos_work_registry set status='completed' where id=x;
+ if public.levelupos_work_acquire(u,z,array['fixture:'||k||':d'],5) is null then raise exception 'completed dependency rejected'; end if;
+ if has_function_privilege('authenticated','public.levelupos_work_acquire(uuid,uuid,text[],integer)','execute') or has_function_privilege('anon','public.levelupos_work_acquire(uuid,uuid,text[],integer)','execute') then raise exception 'unsafe RPC grant'; end if;
+ if has_table_privilege('authenticated','public.levelupos_work_registry','insert') or has_column_privilege('authenticated','public.levelupos_work_leases','lease_token','select') then raise exception 'unsafe table privileges'; end if;
+perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('registry.test.key',k,true);
+end $$;
+set local role authenticated;
+do $$ begin
+ if (select count(*) from public.levelupos_work_registry where work_key like 'fixture:'||current_setting('registry.test.key')||':%')<>3 then raise exception 'owner read failed'; end if;
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ if exists(select 1 from public.levelupos_work_registry where work_key like 'fixture:'||current_setting('registry.test.key')||':%') then raise exception 'foreign owner read'; end if;
+end $$;
+reset role;
+select 'passed: acquisition, atomic collision, dependency, wrong token, renew, stale expiry, reconciliation, fencing, grants' as result;
+rollback;
