@@ -59,7 +59,7 @@ export type DiscoveryBatch = {
     screenLimit: number;
 };
 
-export function planDiscoveryBatches(day: string, screenTarget = DISCOVERY_SCREEN_TARGET.min): DiscoveryBatch[] {
+export function planDiscoveryBatches(day: string, screenTarget: number = DISCOVERY_SCREEN_TARGET.min): DiscoveryBatch[] {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Invalid discovery day');
     const target = Math.max(DISCOVERY_SCREEN_TARGET.min, Math.min(DISCOVERY_SCREEN_TARGET.max, screenTarget));
     const batches: DiscoveryBatch[] = [];
