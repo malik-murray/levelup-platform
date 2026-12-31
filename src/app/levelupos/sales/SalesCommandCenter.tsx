@@ -3,6 +3,7 @@
 import { foundingEmail } from '@/lib/levelupos/sales-email';
 import EmailPreview from './EmailPreview';
 import EmailQueue from './EmailQueue';
+import LinkedInQueue from './LinkedInQueue';
 import SharedEmailTemplate,{type SharedEmailSource} from './SharedEmailTemplate';
 import FirstClientPlan from './FirstClientPlan';
 import { GmailPanel, GmailLead, useGmail } from './GmailPanel';
@@ -35,9 +36,9 @@ import {
 const route = '/api/levelupos/sales';
 const panel = 'rounded-2xl border border-slate-500/30 bg-slate-500/[0.035] p-4 sm:p-5';
 const outline =
-  'rounded-lg border border-slate-500/60 px-3 py-2 text-sm font-medium hover:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
+  'min-h-11 rounded-lg border border-slate-500/60 px-3 py-2 text-sm font-medium hover:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
 const primary =
-  'rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
+  'min-h-11 rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40';
 const field = 'mt-1 w-full rounded-lg border border-slate-500/60 bg-transparent px-3 py-2 text-sm';
 const filters = [
   'Today’s AI leads',
@@ -684,10 +685,11 @@ function LeadReview({
   );
 }
 
-export default function SalesCommandCenter() {
-  const [view, setView] = useState<'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>('plan');
+export default function SalesCommandCenter({initialView='email'}:{initialView?:'email'|'linkedin'}) {
+  const [view, setView] = useState<'email' | 'linkedin' | 'plan' | 'pipeline' | 'playbook' | 'stats' | 'research'>(initialView);
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const [sharedSource,setSharedSource]=useState<SharedEmailSource|null>(null);
-  const openShared=(source:SharedEmailSource)=>{setSharedSource(source);requestAnimationFrame(()=>document.getElementById('shared-email-template')?.scrollIntoView({block:'start',behavior:'smooth'}));};
+  const openShared=(source:SharedEmailSource)=>{setView('email');setSettingsOpen(true);setSharedSource(source);requestAnimationFrame(()=>document.getElementById('shared-email-template')?.scrollIntoView({block:'start',behavior:'smooth'}));};
   const [leads, setLeads] = useState<Prospect[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -870,7 +872,7 @@ export default function SalesCommandCenter() {
       )[0];
   const progress = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}% (${n}/${d})` : '—');
   return (
-    <main className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-6">
+    <main className="mx-auto min-w-0 max-w-7xl px-4 pt-5 pb-24 sm:px-6 sm:pt-8">
       <nav
         className="flex flex-wrap gap-4 text-sm font-medium text-amber-700 dark:text-amber-300"
         aria-label="Sales navigation"
@@ -880,7 +882,7 @@ export default function SalesCommandCenter() {
         <Link href="/levelupos/performance">Agent usage</Link>
       </nav>
       <header className="mt-5 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Sales</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Sales Command Center</h1>
         <div className="flex gap-2">
           <button className={outline} type="button" onClick={() => openChief('Update my business')}>
             Talk to Chief
@@ -890,11 +892,21 @@ export default function SalesCommandCenter() {
           </button>
         </div>
       </header>
+      <div className="my-4 space-y-2 sm:hidden">
+        <div role="group" aria-label="Outreach queues" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/10 p-1">
+          {(['email','linkedin'] as const).map(t=><button key={t} type="button" disabled={busy} aria-pressed={view===t} className="min-h-11 rounded-lg text-sm font-semibold aria-pressed:bg-amber-400 aria-pressed:text-slate-950" onClick={()=>setView(t)}>{t==='email'?'Email queue':'LinkedIn queue'}</button>)}
+        </div>
+        <select aria-label="Other sales workspaces" className={field+' min-h-11'} disabled={busy} value={view==='email'||view==='linkedin'?'':view}
+          onChange={e=>{const v=e.target.value;if(v==='pipeline'||v==='plan'||v==='stats'||v==='research'||v==='playbook')setView(v);}}>
+          <option value="" disabled>More workspaces</option><option value="pipeline">Pipeline</option><option value="plan">Plan</option><option value="stats">Stats</option><option value="research">Research</option><option value="playbook">Playbook</option>
+        </select>
+      </div>
       <div
-        className="my-5 grid grid-cols-5 gap-1 rounded-xl bg-slate-500/10 p-1"
+        className="my-5 hidden grid-cols-4 gap-1 rounded-xl bg-slate-500/10 p-1 sm:grid lg:grid-cols-7"
+        role="group"
         aria-label="Sales workspace"
       >
-        {(['plan', 'pipeline', 'stats', 'research', 'playbook'] as const).map((t) => (
+        {(['email', 'linkedin', 'pipeline', 'plan', 'stats', 'research', 'playbook'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -903,13 +915,21 @@ export default function SalesCommandCenter() {
             className="min-h-11 rounded-lg text-xs font-semibold capitalize aria-pressed:bg-amber-400 aria-pressed:text-slate-950 sm:text-sm"
             onClick={() => setView(t)}
           >
-            {t}
+            {t==='email'?'Email queue':t==='linkedin'?'LinkedIn queue':t}
           </button>
         ))}
       </div>
       {view === 'plan' && <FirstClientPlan leads={leads} total={total} loaded={loaded} now={now} openPipeline={() => setView('pipeline')} />}
-      {view === 'pipeline' && <GmailPanel {...gmail} />}
-      <div hidden={view !== "pipeline"}><SharedEmailTemplate source={sharedSource} busy={busy} setBusy={setBusy} refresh={refresh}/><EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh} onShared={openShared}/></div>
+      <div hidden={view !== 'email'} className="min-w-0">
+        <details className="my-3 rounded-xl border border-slate-500/30 px-3" open={settingsOpen} onToggle={e=>setSettingsOpen(e.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Email settings &amp; shared template <span className="font-normal opacity-75">· {gmail.status?.connected?'Gmail connected':gmail.error?'Gmail unavailable':'Gmail settings'}</span></summary>
+          <GmailPanel {...gmail}/>
+          <SharedEmailTemplate source={sharedSource} busy={busy} setBusy={setBusy} refresh={refresh}/>
+        </details>
+        <EmailQueue leads={leads} total={total} busy={busy} setBusy={setBusy} connected={gmail.error ? undefined : gmail.status?.connected ? gmail.status.email : undefined} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))} refresh={refresh} onShared={openShared}/>
+      </div>
+      <div hidden={view !== 'linkedin'} className="min-w-0"><LinkedInQueue leads={leads} busy={busy} setBusy={setBusy} replaceLead={item=>setLeads(prev=>prev.map(p=>p.id===item.id?item:p))}/></div>
+      {(view==='email'||view==='linkedin')&&leads.length<total&&<button type="button" className={outline+' mt-4 w-full'} disabled={busy} onClick={()=>void loadPage(page+1,true)}>Load more prospects ({leads.length}/{total})</button>}
       {view === 'playbook' && <SalesPlaybookPanel />}
       <div hidden={view !== 'stats'}>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1111,7 +1131,7 @@ export default function SalesCommandCenter() {
           </label>
         </div>
         <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
-          <section className={panel} aria-label="Prospects list">
+          <section className={panel+(lead?' hidden lg:block':'')} aria-label="Prospects list">
             <label className="block text-sm">
               Search
               <input
@@ -1129,7 +1149,7 @@ export default function SalesCommandCenter() {
                   : 'No records loaded.'}
               </p>
             )}
-            <div className="space-y-2 max-h-64 overflow-y-auto lg:max-h-[720px]">
+            <div className="space-y-2">
               {visible.map((item) => (
                 <button
                   key={item.id}
@@ -1147,7 +1167,7 @@ export default function SalesCommandCenter() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="break-words text-sm font-semibold">{item.title}</span>
-                    <span className="shrink-0 text-xs text-slate-500">#{item.rank}</span>
+                    {item.research_evidence&&<span className="shrink-0 text-xs text-slate-500">{item.research_evidence.score}/10</span>}
                   </div>
                   <p className="mt-1 text-xs">
                     {sectorOf(item.research_evidence?.practice ?? '') ?? 'Other'} · {item.fit} ·{' '}
@@ -1169,6 +1189,8 @@ export default function SalesCommandCenter() {
             )}
           </section>
           {lead ? (
+            <div className="min-w-0">
+              <button type="button" className={outline+' mb-3 lg:hidden'} onClick={()=>setSelected('')}>← Back to prospects</button>
             <LeadReview
               key={`${lead.id}:${lead.version}`}
               lead={lead}
@@ -1181,6 +1203,7 @@ export default function SalesCommandCenter() {
               refresh={refresh}
               onShared={openShared}
             />
+            </div>
           ) : (
             <section className={`${panel} flex min-h-40 items-center justify-center text-sm text-slate-500`}>
               Select a prospect to verify fit and prepare outreach.
