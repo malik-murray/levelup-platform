@@ -14,7 +14,9 @@ export async function developmentAction(data:FormData) {
   const userId=auth.user.id;
   const {data:settings,error:settingsError}=await auth.supabase.from(DEV_SETTINGS).select('enabled,updated_at').eq('user_id',userId).maybeSingle();
   if(!settings || settingsError) redirect(PAGE+'?result=unavailable');
-  const db=getServiceRoleSupabase();
+  let db;
+  try { db=getServiceRoleSupabase(); }
+  catch { redirect(PAGE+'?result=unavailable'); }
   const action=value(data,'action');
   const now=new Date().toISOString();
   let result='invalid';
