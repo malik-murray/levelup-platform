@@ -23,11 +23,16 @@ test('cost alert sends only a private generic notice and opens the cost page thr
     title: 'LevelUp · Cost & Usage', body: 'New cost report or API spending alert. Open to review.',
     data: { kind: 'agent', scope: 'cost', url: '/levelupos/performance?days=1' },
   });
-  const handlers: Record<string, (event: any) => void> = {};
-  const showNotification = jest.fn(async (_title: string, _options: any) => {});
+  type WorkerEvent = {
+    data?: { json: () => unknown };
+    notification?: { close: () => void; data: unknown };
+    waitUntil: (work: Promise<unknown>) => void;
+  };
+  const handlers: Record<string, (event: WorkerEvent) => void> = {};
+  const showNotification = jest.fn(async (_title: string, _options: { data?: unknown }) => {});
   const openWindow = jest.fn(async (_url: string) => {});
   const clients = { matchAll: async () => [], openWindow };
-  const self = { addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, registration: { showNotification }, clients };
+  const self = { addEventListener: (name: string, fn: (event: WorkerEvent) => void) => { handlers[name] = fn; }, registration: { showNotification }, clients };
   runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, clients });
   let work: Promise<unknown> | undefined;
   handlers.push({ data: { json: () => payload }, waitUntil: (p: Promise<unknown>) => { work = p; } });

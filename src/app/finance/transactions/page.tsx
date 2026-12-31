@@ -415,33 +415,16 @@ export default function TransactionsPage() {
     const formatError = (err: unknown): { message: string; debug: string } => {
         // Handle Supabase errors (PostgrestError)
         if (err && typeof err === 'object') {
-            const errorObj = err as Record<string, any>;
+            const errorObj = err as Record<string, unknown>;
             
             // Check for Supabase error structure
             if ('message' in errorObj || 'code' in errorObj || 'details' in errorObj) {
-                const message = errorObj.message || 'Database error';
-                const code = errorObj.code || '';
-                const details = errorObj.details || '';
-                const hint = errorObj.hint || '';
+                const message = typeof errorObj.message === 'string' ? errorObj.message : 'Database error';
+                const code = typeof errorObj.code === 'string' ? errorObj.code : '';
                 
-                // Build debug info with all available fields
-                const debugParts: string[] = [];
-                if (code) debugParts.push(`Code: ${code}`);
-                if (message) debugParts.push(`Message: ${message}`);
-                if (details) debugParts.push(`Details: ${details}`);
-                if (hint) debugParts.push(`Hint: ${hint}`);
                 
-                // Include all enumerable and non-enumerable properties
-                const allProps = Object.getOwnPropertyNames(errorObj);
-                const extraProps = allProps.filter(p => !['message', 'code', 'details', 'hint'].includes(p));
-                if (extraProps.length > 0) {
-                    const extraPropsObj = extraProps.reduce((acc, key) => {
-                        acc[key] = errorObj[key];
-                        return acc;
-                    }, {} as Record<string, any>);
-                    debugParts.push(`Other props: ${JSON.stringify(extraPropsObj)}`);
-                }
                 
+                const debugParts: string[] = code && /^[A-Z0-9]{5,9}$/.test(code) ? [`Code: ${code}`] : ['Database request failed'];
                 // Generate user-friendly message based on error code
                 let userMessage = message;
                 if (code === '42501') {
@@ -465,7 +448,7 @@ export default function TransactionsPage() {
                 
                 return {
                     message: userMessage,
-                    debug: debugParts.join(' | ') || JSON.stringify(errorObj, null, 2)
+                    debug: debugParts.join(' | ')
                 };
             }
             
@@ -646,7 +629,7 @@ export default function TransactionsPage() {
                 
                 // Add name: null to each row if it doesn't exist (migration not run yet)
                 if (retryResult.data) {
-                    txData = retryResult.data.map((row: any) => ({
+                    txData = retryResult.data.map((row) => ({
                         ...row,
                         name: null,
                     }));
@@ -655,7 +638,7 @@ export default function TransactionsPage() {
             }
 
             // 🔍 Debug log so we SEE what's happening
-            console.log('TX RAW RESULT (transactions page):', { txData, txError });
+            
 
             if (txError) {
                 console.error('Error loading transactions:', txError);
@@ -1581,7 +1564,7 @@ export default function TransactionsPage() {
                 return;
             }
 
-            const updates: any = {};
+            const updates: {category_id?: string; account_id?: string; date?: string} = {};
             let hasUpdates = false;
 
             if (bulkEditCategory) {
@@ -2230,10 +2213,10 @@ export default function TransactionsPage() {
         );
     };
 
-    const handleUpdatePendingTransaction = (
+    const handleUpdatePendingTransaction = <K extends keyof PendingTransaction>(
         index: number,
-        field: keyof PendingTransaction,
-        value: any
+        field: K,
+        value: PendingTransaction[K]
     ) => {
         setPendingImportTransactions(prev =>
             prev.map((tx, i) => {
@@ -2556,7 +2539,7 @@ export default function TransactionsPage() {
                 }
 
                 // Convert to pending transactions with selected=true by default
-                const pending: PendingTransaction[] = result.transactions.map((tx: any) => ({
+                const pending: PendingTransaction[] = result.transactions.map((tx: Pick<PendingTransaction, "rawLine" | "date" | "description" | "amount">) => ({
                     rawLine: tx.rawLine,
                     date: tx.date,
                     description: tx.description,
@@ -2887,6 +2870,7 @@ export default function TransactionsPage() {
                         <div className="space-y-2">
                             <label className="block text-sm text-slate-300">Date</label>
                             <input
+                                aria-label="Date"
                                 type="date"
                                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                 value={date}
@@ -2900,6 +2884,7 @@ export default function TransactionsPage() {
                                     <div className="space-y-1">
                                         <label className="block text-slate-300">From Account</label>
                                         <select
+                                            aria-label="From Account"
                                             className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                             value={transferFromAccount}
                                             onChange={e => {
@@ -2923,7 +2908,7 @@ export default function TransactionsPage() {
                                         </select>
                                         {isAddingTransferFromAccount && (
                                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                                <input
+                                                <input aria-label="New transfer source account name"
                                                     type="text"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                     value={newTransferFromAccountName}
@@ -2933,7 +2918,7 @@ export default function TransactionsPage() {
                                                     placeholder="New source account name"
                                                     required
                                                 />
-                                                <select
+                                                <select aria-label="New transfer source account type"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                     value={newTransferFromAccountType}
                                                     onChange={e =>
@@ -2955,6 +2940,7 @@ export default function TransactionsPage() {
                                     <div className="space-y-1">
                                         <label className="block text-slate-300">To Account</label>
                                         <select
+                                            aria-label="To Account"
                                             className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                             value={transferToAccount}
                                             onChange={e => {
@@ -2978,7 +2964,7 @@ export default function TransactionsPage() {
                                         </select>
                                         {isAddingTransferToAccount && (
                                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                                <input
+                                                <input aria-label="New transfer destination account name"
                                                     type="text"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                     value={newTransferToAccountName}
@@ -2988,7 +2974,7 @@ export default function TransactionsPage() {
                                                     placeholder="New destination account name"
                                                     required
                                                 />
-                                                <select
+                                                <select aria-label="New transfer destination account type"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                     value={newTransferToAccountType}
                                                     onChange={e =>
@@ -3014,6 +3000,7 @@ export default function TransactionsPage() {
                                 <div className="space-y-1">
                                     <label className="block text-slate-300">Type</label>
                                     <select
+                                        aria-label="Type"
                                         className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                         value={expenseIncomeType}
                                         onChange={e => {
@@ -3036,6 +3023,7 @@ export default function TransactionsPage() {
                                 <div className="space-y-1">
                                     <label className="block text-slate-300">Account</label>
                                     <select
+                                        aria-label="Account"
                                         className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                         value={accountId}
                                         onChange={e => setAccountId(e.target.value)}
@@ -3052,7 +3040,7 @@ export default function TransactionsPage() {
                                 <div className="space-y-1">
                                     <label className="block text-slate-300">Category</label>
                                     <div className="space-y-1">
-                                        <select
+                                        <select aria-label="Transaction category"
                                             className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                             value={isAddingFormCategory ? '__add_new__' : categoryId}
                                             onChange={e => {
@@ -3092,7 +3080,7 @@ export default function TransactionsPage() {
                                             <option value="__add_new__">+ Add new category...</option>
                                         </select>
                                         {isAddingFormCategory && (
-                                            <input
+                                            <input aria-label="New transaction category name"
                                                 type="text"
                                                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                 value={categoryName}
@@ -3108,6 +3096,7 @@ export default function TransactionsPage() {
                         <div className="space-y-1">
                             <label className="block text-slate-300">Amount</label>
                             <input
+                                aria-label="Amount"
                                 type="number"
                                 step="0.01"
                                 min={transactionType === 'transfer' ? '0.01' : undefined}
@@ -3179,7 +3168,7 @@ export default function TransactionsPage() {
                                             <label className="block text-slate-300">
                                                 Savings category
                                             </label>
-                                            <select
+                                            <select aria-label="Savings and investing category"
                                                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                                 value={categoryId || ''}
                                                 onChange={e => setCategoryId(e.target.value)}
@@ -3203,6 +3192,7 @@ export default function TransactionsPage() {
                                 <div className="space-y-1">
                                     <label className="block text-slate-300">Memo (optional)</label>
                                     <input
+                                        aria-label="Memo (optional)"
                                         className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                         value={note}
                                         onChange={e => setNote(e.target.value)}
@@ -3217,7 +3207,7 @@ export default function TransactionsPage() {
                                     <label className="block text-slate-300">
                                         Transaction Name *
                                     </label>
-                                    <input
+                                    <input aria-label="Transaction note"
                                         className="w-full rounded-md border border-slate-700 bg-slate-950 px-4 py-3 text-base"
                                         value={note}
                                         onChange={e => setNote(e.target.value)}
@@ -3317,6 +3307,7 @@ export default function TransactionsPage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Date</label>
                                         <input
+                                            aria-label="Date"
                                             type="date"
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                             value={tx.date}
@@ -3330,6 +3321,7 @@ export default function TransactionsPage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Type</label>
                                         <select
+                                            aria-label="Type"
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                             value={tx.type}
                                             onChange={e => {
@@ -3347,6 +3339,7 @@ export default function TransactionsPage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Account</label>
                                         <select
+                                            aria-label="Account"
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                             value={tx.accountId}
                                             onChange={e => {
@@ -3364,6 +3357,7 @@ export default function TransactionsPage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Category</label>
                                         <input
+                                            aria-label="Category"
                                             type="text"
                                             list={`bulk-category-list-tx-${index}-${tx.type}`}
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -3444,6 +3438,7 @@ export default function TransactionsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Amount</label>
                                     <input
+                                        aria-label="Amount"
                                         type="number"
                                         step="0.01"
                                         className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -3459,6 +3454,7 @@ export default function TransactionsPage() {
                                 <div>
                                     <label className="block text-[10px] text-slate-400 mb-1">Note (optional)</label>
                                     <input
+                                        aria-label="Note (optional)"
                                         type="text"
                                         className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                         value={tx.note}
@@ -3549,7 +3545,7 @@ export default function TransactionsPage() {
                             Upload a CSV or PDF bank statement (date, description, amount).
                         </p>
                     </div>
-                    <input
+                    <input aria-label="Import transactions file"
                         type="file"
                         accept=".csv,.pdf"
                         onChange={handleFileUpload}
@@ -3563,7 +3559,7 @@ export default function TransactionsPage() {
                     <label className="block text-[10px] text-slate-400">
                         Account (required for duplicate detection & auto-categorization)
                     </label>
-                    <select
+                    <select aria-label="Import account"
                         className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px]"
                         value={importAccountId}
                         onChange={async (e) => {
@@ -3646,6 +3642,7 @@ export default function TransactionsPage() {
                         <div className="flex items-center gap-2">
                             <label className="text-[10px] text-slate-400">Bulk Category:</label>
                             <select
+                                aria-label="Bulk Category:"
                                 className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[10px]"
                                 onChange={e => {
                                     const value = e.target.value;
@@ -3677,7 +3674,7 @@ export default function TransactionsPage() {
                             <thead className="sticky top-0 bg-slate-950">
                                 <tr className="border-b border-slate-800">
                                     <th className="p-2 text-left">
-                                        <input
+                                        <input aria-label="Select all import transactions"
                                             type="checkbox"
                                             checked={pendingImportTransactions.every(tx => tx.selected)}
                                             onChange={handleToggleSelectAllImport}
@@ -3704,7 +3701,7 @@ export default function TransactionsPage() {
                                     >
                                         <td className="p-2">
                                             <div className="flex items-center gap-1">
-                                                <input
+                                                <input aria-label={`Select import row ${index + 1}`}
                                                     type="checkbox"
                                                     checked={tx.selected}
                                                     onChange={() => handleToggleSelect(index)}
@@ -3719,7 +3716,7 @@ export default function TransactionsPage() {
                                             </div>
                                         </td>
                                         <td className="p-2">
-                                            <input
+                                            <input aria-label={`Import row ${index + 1} date`}
                                                 type="date"
                                                 value={tx.date}
                                                 onChange={e => handleUpdatePendingTransaction(index, 'date', e.target.value)}
@@ -3727,7 +3724,7 @@ export default function TransactionsPage() {
                                             />
                                         </td>
                                         <td className="p-2">
-                                            <input
+                                            <input aria-label={`Import row ${index + 1} description`}
                                                 type="text"
                                                 value={tx.description}
                                                 onChange={e => handleUpdatePendingTransaction(index, 'description', e.target.value)}
@@ -3735,7 +3732,7 @@ export default function TransactionsPage() {
                                             />
                                         </td>
                                         <td className="p-2 text-right">
-                                            <input
+                                            <input aria-label={`Import row ${index + 1} amount`}
                                                 type="number"
                                                 step="0.01"
                                                 value={tx.amount}
@@ -3774,7 +3771,7 @@ export default function TransactionsPage() {
                                                 </div>
                                             ) : (
                                                 <div className="space-y-1">
-                                                    <select
+                                                    <select aria-label={`Import row ${index + 1} category`}
                                                         className="w-full rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px]"
                                                         value={tx.isAddingCategory ? '__add_new__' : (tx.categoryId || '')}
                                                         onChange={e => {
@@ -3801,7 +3798,7 @@ export default function TransactionsPage() {
                                                         <option value="__add_new__">+ Add new category...</option>
                                                     </select>
                                                     {tx.isAddingCategory && (
-                                                        <input
+                                                        <input aria-label={`Import row ${index + 1} new category`}
                                                             type="text"
                                                             className="w-full rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px]"
                                                             value={tx.categoryName || ''}
@@ -3819,7 +3816,7 @@ export default function TransactionsPage() {
                                             )}
                                         </td>
                                         <td className="p-2">
-                                            <input
+                                            <input aria-label={`Mark import row ${index + 1} as transfer`}
                                                 type="checkbox"
                                                 checked={tx.isTransfer || false}
                                                 onChange={e => {
@@ -3833,7 +3830,7 @@ export default function TransactionsPage() {
                                         </td>
                                         <td className="p-2">
                                             {tx.isTransfer ? (
-                                                <select
+                                                <select aria-label={`Import row ${index + 1} transfer destination`}
                                                     value={tx.transferToAccountId || ''}
                                                     onChange={e => handleUpdatePendingTransaction(index, 'transferToAccountId', e.target.value || null)}
                                                     className="w-full rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[10px]"
@@ -4003,6 +4000,7 @@ export default function TransactionsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                         <label className="text-[10px] text-slate-400">Account</label>
                         <select
+                            aria-label="Account"
                             className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px]"
                             value={accountFilterId}
                             onChange={e => setAccountFilterId(e.target.value)}
@@ -4018,6 +4016,7 @@ export default function TransactionsPage() {
                         </select>
                         <label className="ml-2 text-[10px] text-slate-400">Category</label>
                         <select
+                            aria-label="Category"
                             className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px]"
                             value={categoryFilterId}
                             onChange={e => setCategoryFilterId(e.target.value)}
@@ -4034,6 +4033,7 @@ export default function TransactionsPage() {
                         </select>
                         <label className="ml-2 text-[10px] text-slate-400">Sort</label>
                         <select
+                            aria-label="Sort"
                             className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px]"
                             value={sortMode}
                             onChange={e =>
@@ -4096,6 +4096,7 @@ export default function TransactionsPage() {
                                             <div>
                                                 <label className="block text-[10px] text-slate-400 mb-1">Category</label>
                                                 <select
+                                                    aria-label="Category"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                     value={bulkEditCategory}
                                                     onChange={e => setBulkEditCategory(e.target.value)}
@@ -4111,6 +4112,7 @@ export default function TransactionsPage() {
                                             <div>
                                                 <label className="block text-[10px] text-slate-400 mb-1">Account</label>
                                                 <select
+                                                    aria-label="Account"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                     value={bulkEditAccount}
                                                     onChange={e => setBulkEditAccount(e.target.value)}
@@ -4127,6 +4129,7 @@ export default function TransactionsPage() {
                                             <div>
                                                 <label className="block text-[10px] text-slate-400 mb-1">Date</label>
                                                 <input
+                                                    aria-label="Date"
                                                     type="date"
                                                     className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                     value={bulkEditDate}
@@ -4140,7 +4143,7 @@ export default function TransactionsPage() {
                                                     <label className="block text-[10px] text-slate-400 mb-1">
                                                         Transfer From Account
                                                     </label>
-                                                    <select
+                                                    <select aria-label="Bulk transfer source account"
                                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                         value={bulkTransferFromAccount}
                                                         onChange={e => setBulkTransferFromAccount(e.target.value)}
@@ -4157,7 +4160,7 @@ export default function TransactionsPage() {
                                                     <label className="block text-[10px] text-slate-400 mb-1">
                                                         Transfer To Account
                                                     </label>
-                                                    <select
+                                                    <select aria-label="Bulk transfer destination account"
                                                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                         value={bulkTransferToAccount}
                                                         onChange={e => setBulkTransferToAccount(e.target.value)}
@@ -4192,7 +4195,7 @@ export default function TransactionsPage() {
                             {/* Select All Checkbox */}
                             {displayedTransactions.length > 0 && (
                                 <div className="flex items-center gap-2 px-3 py-1 text-[10px] text-slate-400">
-                                    <input
+                                    <input aria-label="Select all displayed transactions"
                                         type="checkbox"
                                         checked={
                                             displayedTransactions.length > 0 &&
@@ -4227,7 +4230,7 @@ export default function TransactionsPage() {
                                                 : 'border-slate-800 bg-slate-950'
                                     }`}
                                 >
-                                    <input
+                                    <input aria-label="Select transaction"
                                         type="checkbox"
                                         checked={selectedTransactionIds.has(tx.id)}
                                         onChange={() => handleToggleSelectTransaction(tx.id)}

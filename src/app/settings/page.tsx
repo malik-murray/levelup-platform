@@ -584,7 +584,7 @@ export default function SettingsPage() {
             <h2 id="edit-profile-title" className="mb-4 text-lg font-semibold text-amber-900 dark:text-[#ffe066]">
               Edit display name
             </h2>
-            <input
+            <input aria-label="Your name"
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}

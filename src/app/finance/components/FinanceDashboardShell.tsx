@@ -82,7 +82,7 @@ function MiniSpark({ data, color, id }: SparkProps) {
         return <div className="h-10 w-20 shrink-0 rounded bg-white/5" />;
     }
     return (
-        <div className="h-10 w-24 shrink-0">
+        <div className="h-8 w-20 max-w-full shrink-0 sm:h-10 sm:w-24">
             <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={pts} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
                     <defs>
@@ -143,8 +143,8 @@ function DonutGoal({ pct, color, label, sub, status }: DonutGoalProps) {
                 </div>
             </div>
             <p className="mt-2 text-sm font-semibold text-white">{label}</p>
-            <p className="mt-0.5 max-w-[10rem] text-[11px] text-slate-400">{sub}</p>
-            <p className="mt-1 text-[11px] font-medium" style={{ color }}>
+            <p className="mt-0.5 max-w-[10rem] text-xs text-slate-400">{sub}</p>
+            <p className="mt-1 text-xs font-medium" style={{ color }}>
                 {status}
             </p>
         </div>
@@ -208,7 +208,7 @@ function Card({
 }) {
     return (
         <div
-            className={`rounded-xl border p-4 sm:p-5 ${className}`}
+            className={`min-w-0 rounded-2xl border p-3.5 sm:p-5 ${className}`}
             style={{ borderColor: CARD_BORDER, backgroundColor: '#0f1419' }}
         >
             {children}
@@ -274,41 +274,21 @@ export function FinanceDashboardShell({
 
     return (
         <div className="space-y-5 font-sans text-slate-200" style={{ backgroundColor: BG }}>
-            {/* Header */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-white">Finances</h1>
-                    <p className="mt-1 text-sm text-slate-400">
-                        Take control of your money. Build wealth. Create freedom.
-                    </p>
-                </div>
-                <div className="flex items-center gap-3">
-                    <div
-                        className="rounded-full border px-4 py-2 text-xs font-medium text-slate-300"
-                        style={{ borderColor: CARD_BORDER, backgroundColor: '#0f1419' }}
-                    >
-                        {dateRangeLabel}
-                    </div>
-                    <div
-                        className="flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold text-[#ffe066]"
-                        style={{ borderColor: '#ff9d00', backgroundColor: 'rgba(255,157,0,0.15)' }}
-                        aria-hidden
-                    >
-                        LU
-                    </div>
-                </div>
-            </div>
+            <header className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">Overview</h2>
+                <p className="text-sm tabular-nums text-slate-300">{dateRangeLabel}</p>
+            </header>
 
             {/* KPI row */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
                 <Card className="flex flex-col justify-between">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Net Income</p>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                        <p className="text-2xl font-bold text-emerald-400">{formatUsd(netIncome)}</p>
+                    <p className="text-xs font-medium leading-snug text-slate-300">Net Income</p>
+                    <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-1.5">
+                        <p className="min-w-0 break-words text-lg font-bold tabular-nums sm:text-2xl text-emerald-400">{formatUsd(netIncome)}</p>
                         <MiniSpark data={incomeSpark} color="#34d399" id="spark-inc" />
                     </div>
                     <p
-                        className={`mt-2 text-[11px] ${
+                        className={`mt-2 text-xs ${
                             netIncDelta.up === true
                                 ? 'text-emerald-400'
                                 : netIncDelta.up === false
@@ -320,13 +300,13 @@ export function FinanceDashboardShell({
                     </p>
                 </Card>
                 <Card className="flex flex-col justify-between">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Expenses</p>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                        <p className="text-2xl font-bold text-red-400">{formatUsd(totalExpenses)}</p>
+                    <p className="text-xs font-medium leading-snug text-slate-300">Expenses</p>
+                    <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-1.5">
+                        <p className="min-w-0 break-words text-lg font-bold tabular-nums sm:text-2xl text-red-400">{formatUsd(totalExpenses)}</p>
                         <MiniSpark data={expenseSpark} color="#f87171" id="spark-exp" />
                     </div>
                     <p
-                        className={`mt-2 text-[11px] ${
+                        className={`mt-2 text-xs ${
                             expDelta.up === true
                                 ? 'text-red-400'
                                 : expDelta.up === false
@@ -338,10 +318,10 @@ export function FinanceDashboardShell({
                     </p>
                 </Card>
                 <Card className="flex flex-col justify-between">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Expense Ratio</p>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                        <p className="text-2xl font-bold text-white">{Math.round(expenseRatioPct)}%</p>
-                        <div className="h-10 w-24 shrink-0">
+                    <p className="text-xs font-medium leading-snug text-slate-300">Expense Ratio</p>
+                    <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-1.5">
+                        <p className="min-w-0 break-words text-lg font-bold tabular-nums sm:text-2xl text-white">{Math.round(expenseRatioPct)}%</p>
+                        <div className="h-8 w-20 max-w-full shrink-0 sm:h-10 sm:w-24">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
                                     <Pie
@@ -365,7 +345,7 @@ export function FinanceDashboardShell({
                         </div>
                     </div>
                     <p
-                        className={`mt-2 text-[11px] ${
+                        className={`mt-2 text-xs ${
                             ratioDelta.up === false ? 'text-emerald-400' : ratioDelta.up === true ? 'text-red-400' : 'text-slate-500'
                         }`}
                     >
@@ -373,13 +353,13 @@ export function FinanceDashboardShell({
                     </p>
                 </Card>
                 <Card className="flex flex-col justify-between">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Net Worth</p>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                        <p className="text-2xl font-bold text-sky-400">{formatUsd(netWorth)}</p>
+                    <p className="text-xs font-medium leading-snug text-slate-300">Net Worth</p>
+                    <div className="mt-2 flex min-w-0 flex-wrap items-end justify-between gap-1.5">
+                        <p className="min-w-0 break-words text-lg font-bold tabular-nums sm:text-2xl text-sky-400">{formatUsd(netWorth)}</p>
                         <MiniSpark data={netWorthSpark} color="#38bdf8" id="spark-nw" />
                     </div>
                     <p
-                        className={`mt-2 text-[11px] ${
+                        className={`mt-2 text-xs ${
                             nwDelta.up === true
                                 ? 'text-sky-400'
                                 : nwDelta.up === false
@@ -485,7 +465,7 @@ export function FinanceDashboardShell({
                                                 }}
                                             />
                                         </div>
-                                        <p className="mt-1 text-[11px] text-slate-500">{Math.round(pct)}% used</p>
+                                        <p className="mt-1 text-xs text-slate-500">{Math.round(pct)}% used</p>
                                     </li>
                                 );
                             })
@@ -559,8 +539,8 @@ export function FinanceDashboardShell({
                     <div className="flex items-baseline justify-between gap-2">
                         <h2 className="text-sm font-semibold text-white">Accounts</h2>
                     </div>
-                    <p className="mt-1 text-2xl font-bold text-sky-400">{formatUsd(accountsNetTotal)}</p>
-                    <p className="text-[11px] text-slate-500">Net across accounts</p>
+                    <p className="mt-1 min-w-0 break-words text-lg font-bold tabular-nums sm:text-2xl text-sky-400">{formatUsd(accountsNetTotal)}</p>
+                    <p className="text-xs text-slate-500">Net across accounts</p>
                     <div className="mt-4 space-y-5">
                         {accountRows.length === 0 ? (
                             <p className="text-sm text-slate-500">Add accounts to see balances.</p>
@@ -572,7 +552,7 @@ export function FinanceDashboardShell({
                                             {label}
                                         </p>
                                         <p
-                                            className={`text-[11px] font-medium ${
+                                            className={`text-xs font-medium ${
                                                 group === 'credit'
                                                     ? subtotal < 0
                                                         ? 'text-red-400'
@@ -597,7 +577,7 @@ export function FinanceDashboardShell({
                                                         <p className="truncate text-sm font-medium text-white">
                                                             {acc.name}
                                                         </p>
-                                                        <p className="text-[11px] text-slate-500 capitalize">
+                                                        <p className="text-xs text-slate-500 capitalize">
                                                             {acc.type}
                                                         </p>
                                                     </div>
@@ -616,7 +596,7 @@ export function FinanceDashboardShell({
                                                     </p>
                                                     {acc.changePct != null && (
                                                         <p
-                                                            className={`text-[11px] ${
+                                                            className={`text-xs ${
                                                                 acc.changePct >= 0
                                                                     ? 'text-emerald-400'
                                                                     : 'text-red-400'
@@ -708,7 +688,7 @@ export function FinanceDashboardShell({
                                         </span>
                                         <div className="min-w-0">
                                             <p className="truncate text-sm font-medium text-white">{tx.merchant}</p>
-                                            <p className="text-[11px] text-slate-500">
+                                            <p className="text-xs text-slate-500">
                                                 {tx.date}
                                                 {tx.category ? ` · ${tx.category}` : ''}
                                             </p>

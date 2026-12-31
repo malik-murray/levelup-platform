@@ -39,9 +39,9 @@ export default function TrendsScoreRing({
         prevValueRef.current = nextValueKey;
         if (prevValueKey == null || prevValueKey === nextValueKey) return;
 
-        setGlowActive(true);
+        const frame = window.requestAnimationFrame(() => setGlowActive(true));
         const timeout = window.setTimeout(() => setGlowActive(false), 800);
-        return () => window.clearTimeout(timeout);
+        return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timeout); };
     }, [percent, sublabel, empty]);
 
     const ariaLabel =

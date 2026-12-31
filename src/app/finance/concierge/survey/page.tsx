@@ -66,7 +66,7 @@ export default function FinancialSurveyPage() {
 
             if (!response.ok) {
                 let errorMessage = `Failed to save survey (${response.status})`;
-                let errorData: any = {};
+                let errorData: {error?: string; message?: string} = {};
                 
                 try {
                     const contentType = response.headers.get('content-type');
@@ -82,13 +82,7 @@ export default function FinancialSurveyPage() {
                     errorMessage = `Failed to save survey (${response.status} ${response.statusText})`;
                 }
                 
-                console.error('Survey save failed:', {
-                    status: response.status,
-                    statusText: response.statusText,
-                    error: errorMessage,
-                    data: errorData,
-                    url: response.url,
-                });
+                console.error('Survey save failed', response.status);
                 throw new Error(errorMessage);
             }
 

@@ -7,6 +7,132 @@ export const screens: Record<string,string> = {
   '/levelupos/chief-of-staff':'Chief of Staff', '/finance':'Finance', '/levelupos/calendar':'Calendar'
 };
 
+// Keep the existing release-gate registry stable. Full-app audits use this expanded
+// inventory and report separately; no raw record IDs or query strings are saved.
+export const appScreens: Record<string,string> = {
+  ...screens,
+  "/auth/update-password":"Auth · Update Password",
+  "/career/applications":"Career · Applications",
+  "/coming-soon":"Coming Soon",
+  "/emotions":"Emotions",
+  "/emotions/test":"Emotions · Test",
+  "/emotions/test/results":"Emotions · Test · Results",
+  "/finance/accounts":"Finance · Accounts",
+  "/finance/budget":"Finance · Budget",
+  "/finance/chat":"Finance · Chat",
+  "/finance/concierge":"Finance · Concierge",
+  "/finance/concierge/budget":"Finance · Concierge · Budget",
+  "/finance/concierge/insights":"Finance · Concierge · Insights",
+  "/finance/concierge/subscriptions":"Finance · Concierge · Subscriptions",
+  "/finance/concierge/survey":"Finance · Concierge · Survey",
+  "/finance/concierge/upload":"Finance · Concierge · Upload",
+  "/finance/reports":"Finance · Reports",
+  "/finance/review":"Finance · Review",
+  "/finance/settings/integrations":"Finance · Settings · Integrations",
+  "/finance/transactions":"Finance · Transactions",
+  "/fitness":"Fitness",
+  "/fitness/body-map":"Fitness · Body Map",
+  "/fitness/calories":"Fitness · Calories",
+  "/fitness/exercises":"Fitness · Exercises",
+  "/fitness/exercises/saved":"Fitness · Exercises · Saved",
+  "/fitness/macros":"Fitness · Macros",
+  "/fitness/meals":"Fitness · Meals",
+  "/fitness/metrics":"Fitness · Metrics",
+  "/fitness/more":"Fitness · More",
+  "/fitness/nutrition":"Fitness · Nutrition",
+  "/fitness/plans":"Fitness · Plans",
+  "/fitness/progress":"Fitness · Progress",
+  "/fitness/sessions":"Fitness · Sessions",
+  "/fitness/settings":"Fitness · Settings",
+  "/fitness/settings/integrations":"Fitness · Settings · Integrations",
+  "/fitness/settings/profile":"Fitness · Settings · Profile",
+  "/fitness/workout-generator":"Fitness · Workout Generator",
+  "/fitness/workouts":"Fitness · Workouts",
+  "/goals":"Goals",
+  "/guest":"Guest",
+  "/guest/dashboard":"Guest · Dashboard",
+  "/guest/habit":"Guest · Habit",
+  "/guest/habit/new":"Guest · Habit · New",
+  "/habit":"Habit",
+  "/habit/categories":"Habit · Categories",
+  "/habit/color":"Habit · Color",
+  "/habit/goal":"Habit · Goal",
+  "/habit/groups":"Habit · Groups",
+  "/habit/groups/templates":"Habit · Groups · Templates",
+  "/habit/icon":"Habit · Icon",
+  "/habit/new":"Habit · New",
+  "/habit/repeat":"Habit · Repeat",
+  "/habit/today":"Habit · Today",
+  "/habit/type":"Habit · Type",
+  "/habit/weekly-plan":"Habit · Weekly Plan",
+  "/home-search":"Home Search",
+  "/landing":"Landing",
+  "/levelupos/opportunities":"Levelupos · Opportunities",
+  "/levelupos/preview":"Levelupos · Preview",
+  "/login":"Login",
+  "/markets":"Markets",
+  "/markets/alerts":"Markets · Alerts",
+  "/markets/portfolio":"Markets · Portfolio",
+  "/markets/settings":"Markets · Settings",
+  "/newsfeed":"Newsfeed",
+  "/newsfeed/settings":"Newsfeed · Settings",
+  "/onboarding/preview":"Onboarding · Preview",
+  "/preview":"Preview",
+  "/preview/dashboard":"Preview · Dashboard",
+  "/preview/finance":"Preview · Finance",
+  "/preview/fitness":"Preview · Fitness",
+  "/preview/habit":"Preview · Habit",
+  "/preview/habit/today":"Preview · Habit · Today",
+  "/preview/habit/weekly-plan":"Preview · Habit · Weekly Plan",
+  "/reflection":"Reflection",
+  "/resume":"Resume",
+  "/resume/archive":"Resume · Archive",
+  "/resume/content":"Resume · Content",
+  "/resume/onboarding":"Resume · Onboarding",
+  "/resume/other-apps":"Resume · Other Apps",
+  "/resume/settings":"Resume · Settings",
+  "/score-analysis":"Score Analysis",
+  "/settings":"Settings",
+  "/sports-betting":"Sports Betting",
+  "/todo":"Todo",
+  "/trends":"Trends",
+  "/trends/breakdown":"Trends · Breakdown",
+  "/trends/completed":"Trends · Completed",
+  "/trends/streaks":"Trends · Streaks",
+  "/upgrade":"Upgrade",
+  "/levelupos/development":"Levelupos · Development"
+};
+const detailScreens: [string,string,string][] = [
+  ["/finance/budget/category/[categoryId]","Finance · Budget · Category · Detail","/finance/budget/category"],
+  ["/finance/categorize/[id]","Finance · Categorize · Detail","/finance/categorize"],
+  ["/fitness/exercises/[slug]","Fitness · Exercises · Detail","/fitness/exercises"],
+  ["/fitness/muscles/[slug]","Fitness · Muscles · Detail","/fitness/muscles"],
+  ["/fitness/plans/[id]","Fitness · Plans · Detail","/fitness/plans"],
+  ["/fitness/sessions/[id]","Fitness · Sessions · Detail","/fitness/sessions"],
+  ["/guest/habit/[id]/edit","Guest · Habit · Detail · Edit","/guest/habit"],
+  ["/habit/[id]/edit","Habit · Detail · Edit","/habit"],
+  ["/habit/weekly-plan/[id]/edit","Habit · Weekly Plan · Detail · Edit","/habit/weekly-plan"],
+  ["/habit/weekly-plan/todo/[id]/edit","Habit · Weekly Plan · Todo · Detail · Edit","/habit/weekly-plan/todo"],
+  ["/markets/[symbol]","Markets · Detail","/markets"]
+];
+export function appScreen(path:string):string|undefined {
+  if(Object.hasOwn(appScreens,path)) return appScreens[path];
+  const parts=path.split('/');
+  return detailScreens.find(([pattern])=>{
+    const expected=pattern.split('/');
+    return expected.length===parts.length&&expected.every((p,i)=>p.startsWith('[')?!!parts[i]:p===parts[i]);
+  })?.[1];
+}
+export function screenRoute(screen:string):string|undefined {
+  if(screen.startsWith('Dashboard · ')) return '/dashboard?view='+encodeURIComponent(screen.slice('Dashboard · '.length));
+  const exact=Object.keys(appScreens).find(p=>appScreens[p]===screen);if(exact)return exact;
+  let parent=detailScreens.find(([,label])=>label===screen)?.[2];
+  while(parent&&!Object.hasOwn(appScreens,parent))parent=parent.slice(0,parent.lastIndexOf('/'));
+  return parent||undefined;
+}
+export const historyLimit=360;
+export function viewBucket(width:number) {return width<768?'mobile':width<1100?'tablet':'desktop';}
+
 export const rules = {
   overflow: ['High','Content runs off the screen','Let rows wrap and shrink wide panels. Keep wide tables in their own labeled scroll area.','Reach every action without moving the whole page sideways.'],
   unnamed: ['High','Controls may be hard to identify','Give icon buttons and fields a clear action or label.','Check each control by keyboard and screen reader.'],

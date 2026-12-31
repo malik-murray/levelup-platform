@@ -169,7 +169,7 @@ export default function OnboardingPage() {
     });
   }
 
-  function updateExperience(index: number, field: keyof Experience, value: any) {
+  function updateExperience<K extends keyof Experience>(index: number, field: K, value: Experience[K]) {
     setProfile((prev) => {
       const exp = [...(prev.experience || [])];
       exp[index] = { ...exp[index], [field]: value };
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
     });
   }
 
-  function updateEducation(index: number, field: keyof Education, value: any) {
+  function updateEducation<K extends keyof Education>(index: number, field: K, value: Education[K]) {
     setProfile((prev) => {
       const edu = [...(prev.education || [])];
       edu[index] = { ...edu[index], [field]: value };
@@ -232,10 +232,11 @@ export default function OnboardingPage() {
         <div className="rounded-lg border border-slate-800 bg-slate-950 p-6">
           <h2 className="text-lg font-semibold mb-4">Upload Your Resume (Optional)</h2>
           <p className="text-sm text-slate-400 mb-4">
-            Upload your resume and we'll automatically extract and fill in your information.
+            Upload your resume and we&apos;ll automatically extract and fill in your information.
           </p>
           <input
             type="file"
+            aria-label="Upload resume"
             accept=".pdf,.doc,.docx,.txt"
             onChange={handleFileUpload}
             disabled={uploading || parsing}
@@ -252,6 +253,7 @@ export default function OnboardingPage() {
             <div>
               <label className="block text-sm text-slate-300 mb-2">Full Name *</label>
               <input
+                  aria-label="Full Name"
                 type="text"
                 value={profile.full_name || ''}
                 onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
@@ -262,6 +264,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Email *</label>
                 <input
+                    aria-label="Email"
                   type="email"
                   value={profile.email || ''}
                   onChange={(e) => setProfile({ ...profile, email: e.target.value })}
@@ -271,6 +274,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Phone</label>
                 <input
+                    aria-label="Phone"
                   type="tel"
                   value={profile.phone || ''}
                   onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
@@ -281,6 +285,7 @@ export default function OnboardingPage() {
             <div>
               <label className="block text-sm text-slate-300 mb-2">Location</label>
               <input
+                  aria-label="Location"
                 type="text"
                 value={profile.location || ''}
                 onChange={(e) => setProfile({ ...profile, location: e.target.value })}
@@ -291,6 +296,7 @@ export default function OnboardingPage() {
             <div>
               <label className="block text-sm text-slate-300 mb-2">Professional Summary *</label>
               <textarea
+                  aria-label="Professional Summary"
                 value={profile.summary || ''}
                 onChange={(e) => setProfile({ ...profile, summary: e.target.value })}
                 rows={4}
@@ -306,6 +312,7 @@ export default function OnboardingPage() {
           <div>
             <label className="block text-sm text-slate-300 mb-2">Skills (comma-separated)</label>
             <input
+                aria-label="Skills (comma-separated)"
               type="text"
               value={Array.isArray(profile.skills) ? profile.skills.join(', ') : ''}
               onChange={(e) => updateSkills(e.target.value)}
@@ -341,6 +348,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Job Title</label>
                   <input
+                      aria-label="Job Title"
                     type="text"
                     value={exp.title || ''}
                     onChange={(e) => updateExperience(idx, 'title', e.target.value)}
@@ -350,6 +358,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Company</label>
                   <input
+                      aria-label="Company"
                     type="text"
                     value={exp.company || ''}
                     onChange={(e) => updateExperience(idx, 'company', e.target.value)}
@@ -361,6 +370,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Start Date</label>
                   <input
+                      aria-label="Start Date"
                     type="text"
                     value={exp.startDate || ''}
                     onChange={(e) => updateExperience(idx, 'startDate', e.target.value)}
@@ -371,6 +381,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">End Date</label>
                   <input
+                      aria-label="End Date"
                     type="text"
                     value={exp.endDate || ''}
                     onChange={(e) => updateExperience(idx, 'endDate', e.target.value)}
@@ -382,6 +393,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Key Achievements (one per line)</label>
                 <textarea
+                    aria-label="Key Achievements (one per line)"
                   value={(exp.bullets || []).join('\n')}
                   onChange={(e) => updateExperience(idx, 'bullets', e.target.value.split('\n').filter(Boolean))}
                   rows={3}
@@ -418,6 +430,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Degree</label>
                   <input
+                      aria-label="Degree"
                     type="text"
                     value={edu.degree || ''}
                     onChange={(e) => updateEducation(idx, 'degree', e.target.value)}
@@ -427,6 +440,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Institution</label>
                   <input
+                      aria-label="Institution"
                     type="text"
                     value={edu.institution || ''}
                     onChange={(e) => updateEducation(idx, 'institution', e.target.value)}
@@ -438,6 +452,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Graduation Date</label>
                   <input
+                      aria-label="Graduation Date"
                     type="text"
                     value={edu.graduationDate || ''}
                     onChange={(e) => updateEducation(idx, 'graduationDate', e.target.value)}
@@ -448,6 +463,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">GPA (Optional)</label>
                   <input
+                      aria-label="GPA (Optional)"
                     type="text"
                     value={edu.gpa || ''}
                     onChange={(e) => updateEducation(idx, 'gpa', e.target.value)}
@@ -498,6 +514,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Certification Name</label>
                   <input
+                      aria-label="Certification Name"
                     type="text"
                     value={cert.name || ''}
                     onChange={(e) => {
@@ -511,6 +528,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Issuing Organization</label>
                   <input
+                      aria-label="Issuing Organization"
                     type="text"
                     value={cert.issuer || ''}
                     onChange={(e) => {
@@ -525,6 +543,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Date (Optional)</label>
                 <input
+                    aria-label="Date (Optional)"
                   type="text"
                   value={cert.date || ''}
                   onChange={(e) => {
@@ -577,6 +596,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Project Name</label>
                 <input
+                    aria-label="Project Name"
                   type="text"
                   value={proj.name || ''}
                   onChange={(e) => {
@@ -590,6 +610,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Description</label>
                 <textarea
+                    aria-label="Description"
                   value={proj.description || ''}
                   onChange={(e) => {
                     const projs = [...(profile.projects || [])];
@@ -603,6 +624,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Technologies (comma-separated)</label>
                 <input
+                    aria-label="Technologies (comma-separated)"
                   type="text"
                   value={Array.isArray(proj.technologies) ? proj.technologies.join(', ') : ''}
                   onChange={(e) => {
@@ -659,6 +681,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Language</label>
                   <input
+                      aria-label="Language"
                     type="text"
                     value={lang.name || ''}
                     onChange={(e) => {
@@ -672,6 +695,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Proficiency</label>
                   <select
+                      aria-label="Proficiency"
                     value={lang.proficiency || 'Conversational'}
                     onChange={(e) => {
                       const langs = [...(profile.languages || [])];
@@ -728,6 +752,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Award Title</label>
                 <input
+                    aria-label="Award Title"
                   type="text"
                   value={award.title || ''}
                   onChange={(e) => {
@@ -742,6 +767,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Issuing Organization (Optional)</label>
                   <input
+                      aria-label="Issuing Organization (Optional)"
                     type="text"
                     value={award.issuer || ''}
                     onChange={(e) => {
@@ -755,6 +781,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Date (Optional)</label>
                   <input
+                      aria-label="Date (Optional)"
                     type="text"
                     value={award.date || ''}
                     onChange={(e) => {
@@ -809,6 +836,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Organization</label>
                   <input
+                      aria-label="Organization"
                     type="text"
                     value={svc.organization || ''}
                     onChange={(e) => {
@@ -822,6 +850,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Role / Position</label>
                   <input
+                      aria-label="Role / Position"
                     type="text"
                     value={svc.role || ''}
                     onChange={(e) => {
@@ -837,6 +866,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Start Date</label>
                   <input
+                      aria-label="Start Date"
                     type="text"
                     value={svc.startDate || ''}
                     onChange={(e) => {
@@ -851,6 +881,7 @@ export default function OnboardingPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">End Date</label>
                   <input
+                      aria-label="End Date"
                     type="text"
                     value={svc.endDate || ''}
                     onChange={(e) => {
@@ -866,6 +897,7 @@ export default function OnboardingPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Description (Optional)</label>
                 <textarea
+                    aria-label="Description (Optional)"
                   value={svc.description || ''}
                   onChange={(e) => {
                     const services = [...(profile.service || [])];

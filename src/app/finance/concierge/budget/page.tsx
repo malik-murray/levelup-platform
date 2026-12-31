@@ -54,7 +54,8 @@ async function loadItemsWithSpend(
                 0
             );
 
-            const category = (item.categories as any)?.[0] || item.categories;
+            const relation = item.categories as unknown as {name: string} | {name: string}[] | null;
+            const category = Array.isArray(relation) ? relation[0] : relation;
             return {
                 ...item,
                 category_name: category?.name || 'Unknown',
@@ -165,7 +166,7 @@ export default function ConciergeBudgetPage() {
 
     // Prefill the goal fields from the current plan's saved goals, else the survey figure.
     const openGoalForm = () => {
-        const meta = (budgetPlan?.metadata as any) || {};
+        const meta = budgetPlan?.metadata || {};
         const savingsDefault =
             typeof meta.savings_goal === 'number'
                 ? meta.savings_goal
@@ -247,7 +248,7 @@ export default function ConciergeBudgetPage() {
     );
 
     const remaining = totalBudget - totalSpent;
-    const isApproved = Boolean((budgetPlan?.metadata as any)?.approved_at) && !carriedForwardFrom;
+    const isApproved = Boolean(budgetPlan?.metadata?.approved_at) && !carriedForwardFrom;
 
     const monthLabel = new Date(month + '-01').toLocaleDateString('en-US', {
         month: 'long',
@@ -277,6 +278,7 @@ export default function ConciergeBudgetPage() {
                             min="0"
                             step="10"
                             inputMode="decimal"
+                            aria-label="Monthly savings goal"
                             value={savingsGoalInput}
                             onChange={(e) => setSavingsGoalInput(e.target.value)}
                             placeholder="0"
@@ -294,6 +296,7 @@ export default function ConciergeBudgetPage() {
                             min="0"
                             step="10"
                             inputMode="decimal"
+                            aria-label="Monthly investing goal"
                             value={investingGoalInput}
                             onChange={(e) => setInvestingGoalInput(e.target.value)}
                             placeholder="0"

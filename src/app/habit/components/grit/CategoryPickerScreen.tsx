@@ -6,7 +6,7 @@ import { getStoredDraft, setStoredDraft } from '../../lib/habitFormStore';
 import type { Category } from '../../lib/gritTypes';
 import { formatCategoriesLabel } from '../../lib/gritTypes';
 import { HABIT_TRACKER_CATEGORIES } from '@/lib/habit/habitTemplateLinks';
-import { HabitFlowShell, HabitFlowLoading } from '../HabitFlowShell';
+import { HabitFlowShell, HabitFlowLoading, HabitDraftMissing } from '../HabitFlowShell';
 import { neon } from '@/app/dashboard/neonTheme';
 
 const CATEGORY_LABELS: Record<Category, string> = {
@@ -24,14 +24,19 @@ const CATEGORY_COLORS: Record<Category, string> = {
 export function CategoryPickerScreen({ returnTo }: { returnTo: string }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Category[]>(['mental']);
+  const [hasDraft, setHasDraft] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const draft = getStoredDraft();
-    if (draft) {
-      setSelected(
-        draft.categories.length > 0 ? draft.categories : draft.category ? [draft.category] : ['mental']
-      );
-    }
+    const frame = window.requestAnimationFrame(() => {
+      const draft = getStoredDraft();
+      setHasDraft(!!draft);
+      if (draft) {
+        setSelected(
+          draft.categories.length > 0 ? draft.categories : draft.category ? [draft.category] : ['mental']
+        );
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const toggleCategory = (category: Category) => {
@@ -58,9 +63,8 @@ export function CategoryPickerScreen({ returnTo }: { returnTo: string }) {
     router.push(returnTo);
   };
 
-  if (!getStoredDraft()) {
-    return <HabitFlowLoading />;
-  }
+  if (hasDraft === null) return <HabitFlowLoading />;
+  if (!hasDraft) return <HabitDraftMissing />;
 
   return (
     <HabitFlowShell

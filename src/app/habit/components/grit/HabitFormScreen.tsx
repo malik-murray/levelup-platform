@@ -211,6 +211,7 @@ function SectionRow({
           type="text"
           value={inlineValue}
           onChange={(e) => onInlineChange(e.target.value)}
+          aria-label={label}
           placeholder="Add description"
           className="ml-4 flex-1 bg-transparent text-right text-white placeholder:text-slate-500 focus:outline-none focus:ring-0"
         />

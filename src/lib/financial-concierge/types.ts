@@ -98,8 +98,8 @@ export interface UserProfile {
     user_id: string;
     profile_type: UserProfileType;
     budget_strategy: BudgetStrategy;
-    guardrails: Record<string, any>;
-    preferences: Record<string, any>;
+    guardrails: Record<string, unknown>;
+    preferences: Record<string, unknown>;
     created_at: string;
     updated_at: string;
 }
@@ -182,7 +182,7 @@ export interface CategoryRule {
     user_id: string | null; // null for global rules
     category_id: string;
     rule_type: CategoryRuleType;
-    rule_pattern: Record<string, any>; // JSONB pattern
+    rule_pattern: Record<string, unknown>; // JSONB pattern
     priority: number;
     active: boolean;
     match_count: number;
@@ -236,7 +236,7 @@ export interface BudgetPlan {
     source_data_end_date: string;
     profile_type: string | null;
     status: BudgetPlanStatus;
-    metadata: Record<string, any>;
+    metadata: Record<string, unknown>;
 }
 
 export interface BudgetItem {
@@ -276,7 +276,7 @@ export interface Insight {
     user_id: string;
     month: string; // YYYY-MM
     insight_type: InsightType;
-    insight_data: Record<string, any>;
+    insight_data: Record<string, unknown>;
     severity: InsightSeverity;
     acknowledged: boolean;
     acknowledged_at: string | null;
@@ -326,7 +326,7 @@ export interface FinancialAuditLog {
     id: string;
     user_id: string;
     action_type: AuditActionType;
-    action_details: Record<string, any>;
+    action_details: Record<string, unknown>;
     resource_type: string | null;
     resource_id: string | null;
     ip_address: string | null;

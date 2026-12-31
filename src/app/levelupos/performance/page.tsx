@@ -9,7 +9,7 @@ import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { easternClock } from '@/lib/levelupos/sales-research';
 import { SCOPE_LABELS } from '@/lib/levelupos/agent-context';
 
-const agents = { chief: 'Chief of Staff', ...SCOPE_LABELS, workout: 'Workout', manager: 'Workout manager', fitness:'Fitness coaching', news:'News analysis', emotions:'Emotional reflection' };
+const agents = { development:'Development', design:'Design & UX', chief: 'Chief of Staff', ...SCOPE_LABELS, workout: 'Workout', manager: 'Workout manager', fitness:'Fitness coaching', news:'News analysis', emotions:'Emotional reflection' };
 const labels: Record<string, string> = {
   workout: 'Sessions · completed (30 days)',
   chief: 'Tasks · completed',
@@ -70,6 +70,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
   const snapshot = financeSnapshot.data ? parseCostSnapshot(financeSnapshot.data.services) : null;
   const spending=serviceSpend(transactions.data??[],categories.data??[],accounts.data??[],connections.data??[]);
   const overview=reconcileServices(spending,combineRecurring(snapshot,appRecurring(recurring.data??[],categories.data??[],snapshot)),invoiceRows.data??[]);
+  const providerOpenAI=invoiceRows.data?.find(r=>r.provider==='openai');
   const todayUsage=summarizeUsage(all.filter(r=>r.day===today));
   const display=(n:number|null)=>n===null?'Unverified':usd(n);
   const monthPriced=(monthUsage.data??[]).filter(r=>!r.model.startsWith('External ')&&r.estimated_usd!==null);
@@ -103,11 +104,12 @@ export default async function Performance({ searchParams }: { searchParams: Prom
           <div>Technology &amp; services<br/><strong>{display(overview.technology)}</strong></div>
           <div>Personal / unclear subscriptions<br/><strong>{display(overview.personal)}</strong></div>
           <div>Recurring monthly equivalent<br/><strong>{display(overview.recurring)}</strong></div>
-          <div>Today's API estimate<br/><strong>{display(todayUsage.estimate)}</strong></div>
+          <div>OpenAI provider total (month)<br/><strong>{providerOpenAI?usd(Number(providerOpenAI.confirmed_usd)):'Unavailable'}</strong><p className="text-xs opacity-75">Accrued, not a payment</p></div>
+          <div>Today&apos;s API estimate<br/><strong>{display(todayUsage.estimate)}</strong></div>
           <div>Metered GPT estimate (month)<br/><strong>{monthPriced.length?usd(estimatedMonth):'Unavailable'}</strong></div>
           <div>Projected API estimate<br/><strong>{projection===null||monthUsage.error?'Unavailable':usd(projection)}</strong></div>
         </div>
-        <p className="text-xs opacity-75">{overview.matched} matched services · {overview.invoiceCount} reconciled invoices · {overview.unknown} providers with neither a matched charge nor invoice. One posted amount per service, not a sum of bank data, invoices and API estimates. Missing data is not free usage.</p>
+        <p className="text-xs opacity-75">{overview.matched} matched services · {overview.invoiceCount} verified provider totals · {overview.unknown} providers with neither a matched charge nor provider total. One posted amount per service, not a sum of bank data, invoices and API estimates. Missing data is not free usage.</p>
         {snapshot&&<p className="text-xs opacity-75">Finances snapshot {financeSnapshot.data?.report_date}: {financeSnapshot.data?.coverage}. App ledger fills unmatched services; overlapping records are not added.</p>}
         {spending.likelyDuplicateCount>0&&<p className="text-sm text-amber-600">Likely duplicate linked-account entries excluded from app estimate: {spending.likelyDuplicateCount} ({usd(spending.likelyDuplicateNet)}). Review bank connections to confirm; no transactions were removed.</p>}
         {(accounts.error||connections.error)&&<p className="text-sm">Linked-account duplicate check unavailable.</p>}
@@ -120,7 +122,8 @@ export default async function Performance({ searchParams }: { searchParams: Prom
           <div className="min-w-0"><strong>{r.name}</strong><p className="text-xs opacity-75">{r.purpose} · {r.source}</p>
           {r.latest&&<p className="text-xs">Last matched app charge {r.latest}</p>}
           {r.next&&<p className="text-xs">Next expected {r.next}</p>}
-          {r.invoice!==null&&<p className="text-xs">Reconciled provider invoice {usd(r.invoice)} (not added)</p>}
+          {r.invoice!==null&&<p className="text-xs">{r.key==='openai'?'OpenAI accrued spend':'Reconciled provider total'} {usd(r.invoice)} (not added)</p>}
+          {r.key==='openai'&&providerOpenAI&&<p className="text-xs">{providerOpenAI.source_note}</p>}
           {r.invoice===null&&r.group==='technology'&&<p className="text-xs opacity-75">Direct provider bill unverified</p>}</div>
           <div className="text-right tabular-nums shrink-0"><p>{display(r.posted)}</p>{r.monthly!==null&&<p className="text-xs opacity-75">{usd(r.monthly)}/mo estimate</p>}</div>
         </div>)}
@@ -139,8 +142,8 @@ export default async function Performance({ searchParams }: { searchParams: Prom
         <h2 className="text-lg font-bold">Cost notifications</h2>
         {costEvents.error?<p>Cost feed unavailable.</p>:!costEvents.data?.length?<p className="text-sm">No cost reports or alerts recorded yet.</p>:costEvents.data.map(e=><article key={e.event_id} className="border-b border-slate-500/20 pb-2">
           <p className="font-semibold">{e.kind==='daily'?'9 PM daily report':e.kind==='unexpected'?'API spending alert':e.kind==='payment'?'New provider payment':e.kind==='unmetered'?'Unpriced provider usage':'Usage sync unavailable'} · {e.day}</p>
-          <p className="text-xs opacity-75">{e.agent?e.agent+' · ':''}{e.kind==='payment'?String(e.details.merchant??'Provider')+' · '+usd(Number(e.details.posted_usd)):e.kind==='daily'?(e.details.estimated_usd===null?'No priced calls':usd(Number(e.details.estimated_usd)))+' estimated · '+e.details.unpriced_calls+' unpriced calls':e.kind==='unexpected'?usd(Number(e.details.day_estimated_usd))+' day estimate':e.kind==='unmetered'?'Cost not available for this call':'Railway data may be incomplete'}</p>
-            {e.kind==='daily'&&e.details.summary_version===2&&<p className="text-xs opacity-75">Month posted: {display(typeof e.details.posted_month_usd==='number'?e.details.posted_month_usd:null)} · Monthly recurring: {display(typeof e.details.recurring_month_usd==='number'?e.details.recurring_month_usd:null)} · {e.details.unverified_providers} unverified providers{e.details.partial?' · partial data':''}</p>}
+          <p className="text-xs opacity-75">{e.agent?e.agent+' · ':''}{e.kind==='payment'?String(e.details.merchant??'Provider')+' · '+usd(Number(e.details.posted_usd)):e.kind==='daily'?(e.details.estimated_usd===null?'No priced calls':usd(Number(e.details.estimated_usd)))+' estimated · '+e.details.unpriced_calls+' unpriced calls':e.kind==='unexpected'?(typeof e.details.provider_delta_usd==='number'?usd(e.details.provider_delta_usd)+' new provider accrual':usd(Number(e.details.day_estimated_usd))+' day estimate'):e.kind==='unmetered'?'Cost not available for this call':String(e.details.source??'Provider')+' data may be incomplete'}</p>
+            {e.kind==='daily'&&e.details.summary_version===2&&<p className="text-xs opacity-75">Month posted: {display(typeof e.details.posted_month_usd==='number'?e.details.posted_month_usd:null)} · Monthly recurring: {display(typeof e.details.recurring_month_usd==='number'?e.details.recurring_month_usd:null)} · OpenAI accrued: {display(typeof e.details.openai_accrued_usd==='number'?e.details.openai_accrued_usd:null)} · {e.details.unverified_providers} unverified providers{e.details.partial?' · partial data':''}</p>}
         </article>)}
       </section>
       <h2 className="text-lg font-bold">AI tokens by agent</h2>

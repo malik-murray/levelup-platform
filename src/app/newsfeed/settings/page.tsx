@@ -167,7 +167,7 @@ export default function NewsfeedSettingsPage() {
     const handleSave = async () => {
         let response: Response | null = null;
         let responseText: string = '';
-        let errorDetails: any = null;
+        let errorDetails: unknown = null;
         
         try {
             setSaving(true);
@@ -684,6 +684,7 @@ export default function NewsfeedSettingsPage() {
                     <div className="flex flex-col sm:flex-row gap-2 mb-4">
                         <input
                             type="text"
+                            aria-label="Search topics"
                             placeholder="Search topics..."
                             value={topicSearch}
                             onChange={(e) => setTopicSearch(e.target.value)}

@@ -47,11 +47,27 @@ async function confirmDevelopmentSave(page, click, expected, origin, phase=()=>{
     }
   }
   assert(saved,'Exact server success redirect missing');
+  // Declining removes the active form from React's tree. Verify the exact
+  // server-confirmed redirect in a fresh page in the already-guarded context.
+  // Never accept a stale success notice from the preceding action or repeat the POST.
+  if(expected.action==='decline') {
+    phase('decline-fresh-get');
+    const fresh=await page.context().newPage();
+    try {
+      const response=await fresh.goto(saved,{waitUntil:'domcontentloaded',timeout:20000});
+      assert(response?.ok(),'Saved state reload failed');
+      assert.equal(fresh.url(),saved,'Saved state redirected elsewhere');
+      phase('saved-notice');
+      await fresh.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
+      return fresh;
+    } catch(error) { await fresh.close(); throw error; }
+  }
   phase('saved-get');
   const get=await page.goto(saved,{waitUntil:'domcontentloaded',timeout:20000});
   assert(get?.ok(),'Saved state reload failed');
   phase('saved-notice');
   await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
+  return page;
 }
 async function exerciseDevelopment(page, viewport, arm, options={}) {
   const suffix=viewport;
@@ -65,11 +81,12 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
     const expected=arm({action,token});
     try {
       const click=()=>root.getByRole('button',{name:button,exact:true}).click();
-      if(options.origin) await confirmDevelopmentSave(page,click,expected,options.origin,phase=>step(action+':'+phase));
+      if(options.origin) return await confirmDevelopmentSave(page,click,expected,options.origin,phase=>step(action+':'+phase));
       else {
         await click();
         await page.getByText('Saved.',{exact:true}).waitFor({timeout:20000});
         assert(expected.used,'Expected preview mutation was not observed');
+        return page;
       }
     } finally {arm(null);}
   };
@@ -112,12 +129,20 @@ async function exerciseDevelopment(page, viewport, arm, options={}) {
   const request=card(title);
   const reqId=await request.locator('form').filter({has:page.getByRole('button',{name:'Decline',exact:true})}).locator('input[name=id]').getAttribute('value');
   assert(/^[0-9a-f-]{36}$/i.test(reqId||''));
-  await submit(request,'decline','Decline',reqId);
-  // History is collapsible; the absence from the active queue and saved message
-  // are checked, then the actual persisted status is independently checked in DB.
-  assert.equal(await request.getByText('Declined',{exact:true}).count(),1,'Declined state missing');
-  record('decline-request');
-  await page.getByText('Paused',{exact:true}).waitFor();
+  const confirmedPage=await submit(request,'decline','Decline',reqId);
+  try {
+    step('decline-request:history');
+    const declined=confirmedPage.locator('article').filter({has:confirmedPage.getByRole('heading',{name:title,exact:true})});
+    // In the real app history is collapsible; the synthetic app may show it directly.
+    const history=confirmedPage.locator('summary').filter({hasText:/^History \(\d+\)$/});
+    if(await history.count()) {
+      if(!(await declined.getByText('Declined',{exact:true}).isVisible())) await history.click();
+    }
+    await declined.getByText('Declined',{exact:true}).waitFor({timeout:15000});
+    assert.equal(await declined.getByRole('button',{name:'Decline',exact:true}).count(),0,'Declined item still has an active action');
+    await confirmedPage.getByText('Paused',{exact:true}).waitFor();
+    record('decline-request');
+  } finally {if(confirmedPage!==page) await confirmedPage.close();}
   return result;
 }
 module.exports={ROUTE,prefix,allowDevelopmentPost,exerciseDevelopment,savedRedirect,confirmDevelopmentSave};

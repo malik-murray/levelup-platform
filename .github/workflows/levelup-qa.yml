@@ -8,7 +8,7 @@ on:
       target:
         description: Live test target (trusted configured origin only)
         type: choice
-        options: [preview, full-ux-preview, development-preview, production-public]
+        options: [preview, full-ux-preview, full-ux-chief-preview, development-preview, production-public]
         default: preview
         required: true
       expected_sha:
@@ -32,16 +32,62 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs qa/development-flow.test.cjs
+      - run: node --experimental-strip-types --test qa/safety.test.cjs qa/service-worker.test.cjs qa/agent-report.test.cjs qa/development-flow.test.cjs qa/appwide-ux.test.cjs
+      - run: node --experimental-strip-types --test scripts/test-development-agent.mjs
       - name: Install isolated Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/levelup-qa" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
           "$RUNNER_TEMP/levelup-qa/node_modules/.bin/playwright" install --with-deps chromium
       - name: Exercise a synthetic app, never real accounts
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/levelup-qa/node_modules/playwright" node --experimental-strip-types --test qa/fixture.test.cjs qa/chief-flow.test.cjs
+  application:
+    name: Application lint and regression tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full application lint
+        run: npm run lint
+      - name: Full application regression suite
+        if: always()
+        run: npm test -- --runInBand
+  application-baseline:
+    name: Main baseline lint and regression tests (comparison evidence)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Select exact first parent of tested PR merge commit
+        run: |
+          git rev-parse --verify HEAD^2 >/dev/null
+          git checkout --detach HEAD^1
+          git rev-parse HEAD
+      - name: Install locked application dependencies
+        run: npm ci --ignore-scripts
+      - name: Full baseline lint
+        run: npm run lint
+      - name: Full baseline regression suite
+        if: always()
+        run: npm test -- --runInBand
   preview:
     name: Authenticated preview navigation
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'full-ux-preview' || inputs.target == 'development-preview')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'full-ux-preview' || inputs.target == 'full-ux-chief-preview' || inputs.target == 'development-preview')
     environment: qa-preview
     needs: fixture
     runs-on: ubuntu-latest
@@ -60,7 +106,8 @@ jobs:
       - name: Check preview configuration and scan pages
         env:
           QA_MODE: preview
-          QA_FULL_UX: ${{ inputs.target == 'full-ux-preview' }}
+          QA_FULL_UX: ${{ inputs.target == 'full-ux-preview' || inputs.target == 'full-ux-chief-preview' }}
+          QA_CHECK_CHIEF: ${{ inputs.target == 'full-ux-chief-preview' }}
           QA_CHECK_DEVELOPMENT: ${{ inputs.target == 'development-preview' }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}

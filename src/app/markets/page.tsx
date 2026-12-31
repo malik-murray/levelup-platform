@@ -234,10 +234,11 @@ export default function MarketsDashboardPage() {
                 <form onSubmit={handleAddTicker} className="flex gap-2">
                     <input
                         type="text"
+                        aria-label="Ticker symbol"
                         value={newTicker}
                         onChange={(e) => setNewTicker(e.target.value.toUpperCase())}
                         placeholder="Enter ticker (e.g., AAPL, BTC, SPY)"
-                        className="flex-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-400"
+                        className="min-w-0 flex-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:focus:ring-amber-400"
                     />
                     <button
                         type="submit"

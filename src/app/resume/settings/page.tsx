@@ -401,7 +401,7 @@ export default function SettingsPage() {
             </div>
             <div className="space-y-3">
               <div className="flex gap-4">
-                <input
+                <input aria-label="Credits to add"
                   type="number"
                   value={creditAmount}
                   onChange={(e) => setCreditAmount(e.target.value)}
@@ -438,8 +438,9 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Default Tone</label>
                 <select
+                    aria-label="Default Tone"
                   value={settings.default_tone}
-                  onChange={(e) => setSettings({ ...settings, default_tone: e.target.value as any })}
+                  onChange={(e) => setSettings({ ...settings, default_tone: e.target.value as typeof settings.default_tone })}
                   className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                 >
                   <option value="professional">Professional</option>
@@ -454,8 +455,9 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Default Job Type</label>
                 <select
+                    aria-label="Default Job Type"
                   value={settings.default_job_type}
-                  onChange={(e) => setSettings({ ...settings, default_job_type: e.target.value as any })}
+                  onChange={(e) => setSettings({ ...settings, default_job_type: e.target.value as typeof settings.default_job_type })}
                   className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
                 >
                   <option value="private_sector">Private Sector</option>
@@ -467,6 +469,7 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Default Resume Template</label>
                 <select
+                    aria-label="Default Resume Template"
                   value={settings.default_resume_template_id || ''}
                   onChange={(e) => setSettings({ ...settings, default_resume_template_id: e.target.value || undefined })}
                   className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
@@ -482,6 +485,7 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Default Cover Letter Template</label>
                 <select
+                    aria-label="Default Cover Letter Template"
                   value={settings.default_cover_letter_template_id || ''}
                   onChange={(e) =>
                     setSettings({ ...settings, default_cover_letter_template_id: e.target.value || undefined })
@@ -520,7 +524,7 @@ export default function SettingsPage() {
               <p className="text-xs text-slate-400 mb-3">
                 Upload a new resume to automatically update your profile fields.
               </p>
-              <input
+              <input aria-label="Upload résumé file"
                 type="file"
                 accept=".pdf,.doc,.docx,.txt"
                 onChange={handleFileUpload}
@@ -535,6 +539,7 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Full Name</label>
                 <input
+                    aria-label="Full Name"
                   type="text"
                   value={profile.full_name || ''}
                   onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
@@ -545,6 +550,7 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Email</label>
                   <input
+                      aria-label="Email"
                     type="email"
                     value={profile.email || ''}
                     onChange={(e) => setProfile({ ...profile, email: e.target.value })}
@@ -554,6 +560,7 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Phone</label>
                   <input
+                      aria-label="Phone"
                     type="tel"
                     value={profile.phone || ''}
                     onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
@@ -564,6 +571,7 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Location</label>
                 <input
+                    aria-label="Location"
                   type="text"
                   value={profile.location || ''}
                   onChange={(e) => setProfile({ ...profile, location: e.target.value })}
@@ -573,6 +581,7 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-sm text-slate-300 mb-2">Professional Summary</label>
                 <textarea
+                    aria-label="Professional Summary"
                   value={profile.summary || ''}
                   onChange={(e) => setProfile({ ...profile, summary: e.target.value })}
                   rows={4}

@@ -108,6 +108,8 @@ export default function GenerateResumePage() {
     resume: GeneratedResumeContent;
     cover_letter: GeneratedCoverLetterContent;
     generation_id: string;
+    resume_docx_base64?: string;
+    cover_letter_docx_base64?: string;
   } | null>(null);
   const [resumeFormattedText, setResumeFormattedText] = useState<string>('');
   const [coverLetterFormattedText, setCoverLetterFormattedText] = useState<string>('');
@@ -505,7 +507,7 @@ export default function GenerateResumePage() {
         generation_id: data.generation_id,
         resume_docx_base64: data.resume_docx_base64,
         cover_letter_docx_base64: data.cover_letter_docx_base64,
-      } as any);
+      });
 
       // Format the content for display
       setResumeFormattedText(formatResumeContent(data.resume, profile));
@@ -719,6 +721,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Full Name</label>
                       <input
+                          aria-label="Full Name"
                         type="text"
                         value={profile.full_name || ''}
                         onChange={(e) => {
@@ -731,6 +734,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Email</label>
                       <input
+                          aria-label="Email"
                         type="email"
                         value={profile.email || ''}
                         onChange={(e) => {
@@ -745,6 +749,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Phone</label>
                       <input
+                          aria-label="Phone"
                         type="tel"
                         value={profile.phone || ''}
                         onChange={(e) => {
@@ -757,6 +762,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Location</label>
                       <input
+                          aria-label="Location"
                         type="text"
                         value={profile.location || ''}
                         onChange={(e) => {
@@ -771,6 +777,7 @@ export default function GenerateResumePage() {
                   <div>
                     <label className="block text-sm text-slate-300 mb-2">Professional Summary</label>
                     <textarea
+                        aria-label="Professional Summary"
                       value={profile.summary || ''}
                       onChange={(e) => {
                         const updated: UserProfileDefaults = { ...profile!, summary: e.target.value };
@@ -783,6 +790,7 @@ export default function GenerateResumePage() {
                   <div>
                     <label className="block text-sm text-slate-300 mb-2">Skills (comma-separated)</label>
                     <input
+                        aria-label="Skills (comma-separated)"
                       type="text"
                       value={Array.isArray(profile.skills) ? profile.skills.join(', ') : ''}
                       onChange={(e) => {
@@ -800,7 +808,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Work Experience ({profile.experience.length} position{profile.experience.length > 1 ? 's' : ''})</label>
                       <div className="space-y-3 max-h-64 overflow-y-auto">
-                        {profile.experience.map((exp: any, idx: number) => (
+                        {profile.experience.map((exp, idx: number) => (
                           <div key={idx} className="p-3 bg-slate-900 rounded border border-slate-800">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
                               <div>
@@ -843,7 +851,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Education ({profile.education.length} entry{profile.education.length > 1 ? 'ies' : 'y'})</label>
                       <div className="space-y-2 max-h-40 overflow-y-auto">
-                        {profile.education.map((edu: any, idx: number) => (
+                        {profile.education.map((edu, idx: number) => (
                           <div key={idx} className="p-3 bg-slate-900 rounded border border-slate-800">
                             <div className="text-sm text-slate-200">
                               <span className="font-semibold">{edu.degree || 'N/A'}</span>
@@ -869,7 +877,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Certifications ({profile.certifications.length})</label>
                       <div className="space-y-1 max-h-32 overflow-y-auto">
-                        {profile.certifications.map((cert: any, idx: number) => (
+                        {profile.certifications.map((cert, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {cert.name}{cert.issuer && ` from ${cert.issuer}`}{cert.date && ` (${cert.date})`}
                           </div>
@@ -883,7 +891,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Projects ({profile.projects.length})</label>
                       <div className="space-y-2 max-h-32 overflow-y-auto">
-                        {profile.projects.map((proj: any, idx: number) => (
+                        {profile.projects.map((proj, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             <span className="font-semibold text-slate-300">{proj.name}</span>
                             {proj.description && <span>: {proj.description.substring(0, 100)}{proj.description.length > 100 ? '...' : ''}</span>}
@@ -898,7 +906,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Languages</label>
                       <div className="text-sm text-slate-400">
-                        {profile.languages.map((lang: any, idx: number) => (
+                        {profile.languages.map((lang, idx: number) => (
                           <span key={idx} className="inline-block mr-3 mb-2">
                             {lang.name} ({lang.proficiency || 'N/A'})
                           </span>
@@ -912,7 +920,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Awards ({profile.awards.length})</label>
                       <div className="space-y-1 max-h-24 overflow-y-auto">
-                        {profile.awards.map((award: any, idx: number) => (
+                        {profile.awards.map((award, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {award.title}{award.issuer && ` from ${award.issuer}`}{award.date && ` (${award.date})`}
                           </div>
@@ -926,7 +934,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Service & Volunteer ({profile.service.length})</label>
                       <div className="space-y-1 max-h-24 overflow-y-auto">
-                        {profile.service.map((svc: any, idx: number) => (
+                        {profile.service.map((svc, idx: number) => (
                           <div key={idx} className="text-xs text-slate-400 p-2 bg-slate-900 rounded border border-slate-800">
                             {svc.role} at {svc.organization}
                             {svc.startDate && <span className="ml-2">({svc.startDate} - {svc.endDate || 'Present'})</span>}
@@ -981,6 +989,7 @@ export default function GenerateResumePage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Job Title *</label>
                   <input
+                      aria-label="Job Title"
                     type="text"
                     value={formData.job_title || ''}
                     onChange={(e) => setFormData({ ...formData, job_title: e.target.value })}
@@ -991,6 +1000,7 @@ export default function GenerateResumePage() {
                 <div>
                   <label className="block text-sm text-slate-300 mb-2">Company Name (Optional)</label>
                   <input
+                      aria-label="Company Name (Optional)"
                     type="text"
                     value={formData.company_name || ''}
                     onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
@@ -1002,6 +1012,7 @@ export default function GenerateResumePage() {
                   <div>
                     <label className="block text-sm text-slate-300 mb-2">Job Type</label>
                     <select
+                        aria-label="Job Type"
                       value={formData.job_type || 'private_sector'}
                       onChange={(e) => setFormData({ ...formData, job_type: e.target.value as JobType })}
                       className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
@@ -1015,6 +1026,7 @@ export default function GenerateResumePage() {
                   <div>
                     <label className="block text-sm text-slate-300 mb-2">Tone</label>
                     <select
+                        aria-label="Tone"
                       value={formData.tone || 'professional'}
                       onChange={(e) => setFormData({ ...formData, tone: e.target.value as Tone })}
                       className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
@@ -1272,6 +1284,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Former Salary (Optional)</label>
                       <input
+                          aria-label="Former Salary (Optional)"
                         type="text"
                         value={formData.options?.former_salary || ''}
                         onChange={(e) =>
@@ -1287,6 +1300,7 @@ export default function GenerateResumePage() {
                     <div>
                       <label className="block text-sm text-slate-300 mb-2">Desired Salary (Optional)</label>
                       <input
+                          aria-label="Desired Salary (Optional)"
                         type="text"
                         value={formData.options?.desired_salary || ''}
                         onChange={(e) =>
@@ -1305,6 +1319,7 @@ export default function GenerateResumePage() {
                 <div className="pt-4 border-t border-slate-800">
                   <label className="block text-sm text-slate-300 mb-2">Resume Length</label>
                   <select
+                      aria-label="Resume Length"
                     value={formData.options?.length || '1-page'}
                     onChange={(e) =>
                       setFormData({
@@ -1871,7 +1886,7 @@ function CoverLetterTemplatePreview({ template }: { template: Template }) {
           </>
         ) : isModern ? (
           <>
-            I'm excited to apply for this role. My experience in software development and passion for innovation make me an ideal candidate...
+            I&apos;m excited to apply for this role. My experience in software development and passion for innovation make me an ideal candidate...
           </>
         ) : (
           <>
@@ -1918,6 +1933,7 @@ function CoverLetterPreview({
         <div>
           <label className="block text-xs text-slate-400 mb-1">Subject</label>
           <input
+              aria-label="Subject"
             type="text"
             value={content.subject || ''}
             onChange={(e) => {
@@ -1930,6 +1946,7 @@ function CoverLetterPreview({
       <div>
         <label className="block text-xs text-slate-400 mb-1">Greeting</label>
         <input
+            aria-label="Greeting"
           type="text"
           value={content.greeting}
           onChange={(e) => {
@@ -1941,6 +1958,7 @@ function CoverLetterPreview({
       <div>
         <label className="block text-xs text-slate-400 mb-1">Opening</label>
         <textarea
+            aria-label="Opening"
           value={content.opening}
           onChange={(e) => {
             onChange({ ...content, opening: e.target.value });
@@ -1970,6 +1988,7 @@ function CoverLetterPreview({
       <div>
         <label className="block text-xs text-slate-400 mb-1">Closing</label>
         <textarea
+            aria-label="Closing"
           value={content.closing}
           onChange={(e) => {
             onChange({ ...content, closing: e.target.value });
@@ -1981,6 +2000,7 @@ function CoverLetterPreview({
       <div>
         <label className="block text-xs text-slate-400 mb-1">Signature</label>
         <input
+            aria-label="Signature"
           type="text"
           value={content.signature}
           onChange={(e) => {

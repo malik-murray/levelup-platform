@@ -73,3 +73,21 @@ test('offer survives regeneration and MIME delivery with escaped editable conten
   assert.match(parts[1],/&lt;script&gt;/);
   assert.doesNotMatch(parts[1],/<script>/);
 });
+
+test('saved shared template is preserved by rewrite even after owner edits credibility and offer',()=>{
+  const p=prospect('Example Firm','Intake Coordinator','Schedules consultations','Personal subject','Original personal opening. Edited shared proof and offer.');
+  p.suggestions.email_template_revision=3;
+  const d=outcomeEmailDraft(p,destination,sender);
+  assert.equal(d.subject,p.suggestions.email_subject);
+  assert.equal(d.body,p.suggestions.email_body);
+  assert.doesNotMatch(d.body,/decade|launch(ed)? Level Up Solutions/i);
+});
+
+test('edited free offer phrasing keeps yellow highlighting without treating free time as an offer',async()=>{
+  const {offerHtml}=await import('../src/lib/levelupos/offer-html.js');
+  assert.equal(offerHtml('Free up staff time.'),'');
+  const html=offerHtml('A free pilot at no cost. <script>unsafe</script>');
+  assert.match(html,/#F5B504.*>free pilot<\/strong>/);
+  assert.match(html,/>no cost<\/strong>/);
+  assert.doesNotMatch(html,/<script>/);
+});

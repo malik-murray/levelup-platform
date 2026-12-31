@@ -66,7 +66,7 @@ function ReminderTimeRow({
 }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const onCommitRef = useRef(onCommit);
-    onCommitRef.current = onCommit;
+    useEffect(() => { onCommitRef.current = onCommit; }, [onCommit]);
 
     useEffect(() => {
         const input = inputRef.current;
@@ -89,7 +89,7 @@ function ReminderTimeRow({
 
     return (
         <div className="flex items-center gap-2">
-            <input
+            <input aria-label={`${label} reminder time ${index + 1}`}
                 ref={inputRef}
                 type="time"
                 defaultValue={time}

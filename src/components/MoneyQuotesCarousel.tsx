@@ -188,7 +188,7 @@ export function MoneyQuotesCarousel() {
             <div className="relative px-2 py-1">
                 <div className="flex items-start gap-2">
                     <span className="text-amber-400 text-xl font-serif leading-none mt-1">
-                        "
+                        &quot;
                     </span>
                     <div className="flex-1">
                         <p className="text-xs sm:text-sm text-slate-700 leading-relaxed dark:text-slate-300">
@@ -199,7 +199,7 @@ export function MoneyQuotesCarousel() {
                         </p>
                     </div>
                     <span className="text-amber-400 text-xl font-serif leading-none mt-auto mb-0">
-                        "
+                        &quot;
                     </span>
                 </div>
             </div>

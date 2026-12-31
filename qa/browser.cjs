@@ -1,9 +1,12 @@
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const {config, permit, expandedRoutes: legacyRoutes, designRoutes: legacyDesignRoutes} = require('./safety.cjs');
 const {inspect,screens,rules} = require('../src/components/designAudit.ts');
-const {fullRoutes,fullScreens}=require('./route-inventory.cjs');
+const {fullRoutes,fullDesignRoutes,fullScreens,routeAliases}=require('./route-inventory.cjs');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
+const {exerciseChief}=require('./chief-flow.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
+const {REGISTRY_ROUTES,STATES,exerciseRegistry}=require('./registry-flow.cjs');
+const {settleRoute} = require('./route-settlement.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -18,13 +21,19 @@ async function run() {
   const cfg = config(process.env);
   const fullUx=process.env.QA_FULL_UX==='true';
   assert(!fullUx||['preview','fixture'].includes(cfg.mode),'Full UX scan is isolated only');
-  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullRoutes:legacyDesignRoutes,screenNames=fullUx?fullScreens:screens;
+  const routes=fullUx?fullRoutes:legacyRoutes,designRoutes=fullUx?fullDesignRoutes:legacyDesignRoutes,screenNames=fullUx?fullScreens:screens;
   await fs.mkdir(output,{recursive:true});
   const results = [];
   const audits = [];
   const devFlow = process.env.QA_CHECK_DEVELOPMENT === 'true';
   assert(!devFlow || (cfg.mode === 'preview'&&!fullUx), 'Development flow is preview only');
   const development = [];
+  const chiefFlow=process.env.QA_CHECK_CHIEF === 'true';
+  assert(!chiefFlow||(cfg.mode==='preview'&&fullUx&&!devFlow),'Chief feature checks are authenticated isolated preview only');
+  const chief=[];
+  const registryState=process.env.QA_REGISTRY_STATE||'';
+  assert(!registryState||(cfg.mode==='preview'&&fullUx&&STATES.includes(registryState)&&!devFlow),'Registry checks require isolated authenticated full UX');
+  const registry=[];
   const expectedSha = process.env.QA_EXPECTED_SHA || null;
   if (cfg.mode === "preview") assert(/^[a-f0-9]{40}$/.test(expectedSha || ""), "Expected preview commit required");
   const logFixture = (message) => { if (cfg.mode === 'fixture') console.log(message); };
@@ -35,6 +44,10 @@ async function run() {
       logFixture('Starting '+name);
       const ctx = await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       let blocked = 0;
+      let closing = false;
+      let routeFailures = 0;
+      const pendingRoutes=new Set();
+      const settle = (route, method, ...args) => settleRoute(route,method,args,()=>closing,()=>{routeFailures++;});
       let authenticatedUserId;
       let approvedPost=null;
       let stage = 'setup';
@@ -45,37 +58,48 @@ async function run() {
           assert(r.status()<400,'Vercel preview access failed');
           await r.dispose();
         }
-        await ctx.route('**/*', async route => {
+        const guardRoute = async route => {
+          if (closing) {blocked++;return settle(route,'abort');}
           const req=route.request();
           const devPost=devFlow&&allowDevelopmentPost(cfg,req,approvedPost);
-          if (!devPost&&!permit(cfg,req.url(),req.method())) {blocked++;return route.abort();}
+          if (!devPost&&!permit(cfg,req.url(),req.method())) {blocked++;return settle(route,'abort');}
           // Only the loopback fixture is trusted to return no redirects; let Chromium
           // use native network handling for its local test servers. Live mode retains
           // explicit redirect checking before any authenticated request can be forwarded.
           const requestUrl = new URL(req.url());
           const passwordGrant = cfg.mode !== 'production-public' && requestUrl.origin === cfg.db && requestUrl.pathname === '/auth/v1/token' && requestUrl.searchParams.get('grant_type') === 'password' && req.method() === 'POST';
-          if (cfg.mode === 'fixture' && !passwordGrant) return route.continue();
+          if (cfg.mode === 'fixture' && !passwordGrant) return settle(route,'continue');
           // Do not follow an untrusted redirect in the network client (including 307/308
           // redirects that could otherwise forward a password or authorization header).
+          let response;
           try {
-            const response = await route.fetch({maxRedirects:0,timeout:30000});
-            const location = response.headers().location;
-            if (response.status() >= 300 && response.status() < 400 && location) {
-              const next = new URL(location,req.url());
-              if (next.origin !== new URL(req.url()).origin || !(devPost&&response.status()===303&&next.pathname===ROUTE ? permit(cfg,next.href,'GET') : permit(cfg,next.href,req.method())&&['GET','HEAD'].includes(req.method()))) {
-                await response.dispose();
-                return route.abort();
+            try {
+              response = await route.fetch({maxRedirects:0,timeout:30000});
+              const location = response.headers().location;
+              if (response.status() >= 300 && response.status() < 400 && location) {
+                const next = new URL(location,req.url());
+                if (next.origin !== new URL(req.url()).origin || !(devPost&&response.status()===303&&next.pathname===ROUTE ? permit(cfg,next.href,'GET') : permit(cfg,next.href,req.method())&&['GET','HEAD'].includes(req.method()))) {
+                  return await settle(route,'abort');
+                }
               }
+              // Capture identity before fulfilling; never retry a terminal route operation.
+              if (passwordGrant && response.ok()) {
+                const payload = await response.json();
+                authenticatedUserId = payload.user?.id;
+              }
+            } catch {
+              return await settle(route,'abort');
             }
-            // Capture the identity before fulfilling the response: client navigation can
-            // destroy the page response body before Playwright reads it.
-            if (passwordGrant && response.ok()) {
-              const payload = await response.json();
-              authenticatedUserId = payload.user?.id;
-            }
-            await route.fulfill({response});
-            await response.dispose();
-          } catch { return route.abort(); }
+            return await settle(route,'fulfill',{response});
+          } finally {
+            if (response) await response.dispose().catch(()=>{});
+          }
+        };
+        await ctx.route('**/*',route=>{
+          const pending=guardRoute(route).catch(()=>{routeFailures++;});
+          pendingRoutes.add(pending);
+          pending.then(()=>pendingRoutes.delete(pending));
+          return pending;
         });
         // Prevent realtime connections from bypassing the HTTP mutation guard.
         await ctx.routeWebSocket('**/*', ws => ws.close());
@@ -112,6 +136,8 @@ async function run() {
           page.on('pageerror',onError);
           try {
             await navigate(page,cfg,route);
+            const canonical=fullUx?routeAliases[route]:undefined;
+            if(canonical)await page.waitForURL(cfg.app+canonical,{timeout:cfg.mode==='fixture'?5000:20000});
             await page.waitForFunction(() => {
               const text=document.body?.innerText?.trim() || '';
               return text.length>30 && !/^loading[….\s]*$/i.test(text);
@@ -125,7 +151,7 @@ async function run() {
               textLength:document.body.innerText.trim().length,
               frameworkError:/application error:|internal server error|404\s*\|\s*this page/i.test(document.body.innerText)
             }));
-            assert.equal(metrics.path.replace(/\/$/,''),route,'Page redirected');
+            assert.equal(metrics.path.replace(/\/$/,''),canonical??route,'Unexpected redirect');
             assert(!metrics.frameworkError && metrics.textLength>30,'Empty or error page');
             assert.equal(errors,0,'Uncaught browser error');
             assert(metrics.scrollWidth<=metrics.width+1,'Horizontal overflow');
@@ -140,10 +166,20 @@ async function run() {
               },{source:inspect.toString(),screen:screenNames[route]});
               audits.push(summarizeAudit(name,route,audit,fullUx));
             }
-            results.push({viewport:name,route,status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
+            results.push({viewport:name,route,...(canonical?{renderedRoute:canonical}:{}),status:'pass',horizontalOverflow:Math.max(0,metrics.scrollWidth-metrics.width)});
           } catch (error) { logFixture('Fixture page error: '+error.message); results.push({viewport:name,route,status:'fail',reason:'Navigation, render, access, browser error or overflow check failed',browserErrors:errors}); }
           finally {page.off('pageerror',onError);}
         }
+        if(registryState){
+          for(const route of REGISTRY_ROUTES){
+            stage='registry:'+route;
+            await checkDeployment(ctx,cfg,expectedSha);
+            await navigate(page,cfg,route);
+            await exerciseRegistry(page,route,registryState,'QA registry synthetic stale work');
+            registry.push({viewport:name,route,status:'pass'});
+          }
+        }
+        if(chiefFlow){stage='chief-flow';await checkDeployment(ctx,cfg,expectedSha);await navigate(page,cfg,'/levelupos/chief-of-staff');await exerciseChief(page);chief.push({viewport:name,status:'pass'});}
         if(devFlow){
           stage='development-flow';
           await checkDeployment(ctx,cfg,expectedSha);
@@ -157,10 +193,12 @@ async function run() {
         }
         if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
       } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:stage.startsWith('development-flow:')?'Development flow check failed; fixed stage only':'Setup or authentication check failed; no credential or page data logged'});}
-      finally {logFixture('Closing '+name);await ctx.close();results.push({viewport:name,blockedRequests:blocked,status:'info'});}
+      finally {logFixture('Closing '+name);closing=true;await ctx.close();await Promise.all([...pendingRoutes]);if(routeFailures)results.push({viewport:name,route:'request-guard',status:'fail',reason:'Unexpected route settlement error'});results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
   const report=makeReport(cfg.mode,expectedSha,results,audits,fullUx);
+  if(chiefFlow){report.chief={expectedChecks:2,passed:chief.length,results:chief};report.complete=report.complete&&chief.length===2;}
+  if(registryState){report.registry={state:registryState,expectedChecks:4,passed:registry.length,results:registry};report.complete=report.complete&&registry.length===4;}
   if(devFlow){report.development={expectedChecks:12,passed:development.length,results:development};report.complete=report.complete&&development.length===12;}
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));

@@ -1,11 +1,12 @@
 // Pure validation and sales workflow rules. No network, account access or sending.
 import type { ResearchEvidence } from "./sales-research";
+import {requestEmailReview, reviewerPassed, verifiedEmailDestination, type EmailReview} from "./sales-email-review";
 export const stages = ['new', 'contacted', 'replied', 'discovery', 'proposal', 'won', 'lost', 'skipped', 'opt_out'] as const;
 export type Stage = typeof stages[number];
 export const channels = ['email', 'linkedin', 'phone', 'other'] as const;
 export type Channel = typeof channels[number];
 export type Draft = { channel: Channel; destination: string; subject: string; body: string };
-export type Suggestions = { email_subject: string; email_body: string; linkedin_body: string; discovery_question: string; objection: string; objection_response: string };
+export type Suggestions = { email_review?: EmailReview; email_template_revision?: number; email_template_review_required?: boolean; email_subject: string; email_body: string; linkedin_body: string; discovery_question: string; objection: string; objection_response: string };
 export type Touch = Draft & { at: string; approved_at: string };
 export type Prospect = {
     id: string; firm_key: string; source_id: string; title: string; rank: number;
@@ -145,7 +146,7 @@ export function nextStages(stage: Stage): Stage[] {
         default: return [];
     }
 }
-export type Action = { kind: 'save_draft'; draft: Draft } | { kind: 'approve' } |
+export type Action = { kind: 'queue_email_review'; draft: Draft } | { kind: 'save_draft'; draft: Draft } | { kind: 'approve' } |
     { kind: 'record_contact' } | { kind: 'stage'; stage: Stage } | { kind: 'notes'; notes: string } |
     { kind: 'save_deal'; plan: DealPlan } | { kind: 'approve_deal' };
 export function parseAction(value: unknown): { id: string; version: number; action: Action } {
@@ -156,6 +157,7 @@ export function parseAction(value: unknown): { id: string; version: number; acti
     if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0 || version >= 2147483647) throw new SalesInputError('Invalid version.');
     const action = object(raw.action);
     switch (action.kind) {
+        case 'queue_email_review': return { id, version, action: { kind: 'queue_email_review', draft: parseDraft(action.draft) } };
         case 'save_draft': return { id, version, action: { kind: 'save_draft', draft: parseDraft(action.draft) } };
         case 'save_deal': {
             try { return { id, version, action: { kind: 'save_deal', plan: parseDealPlan(action.plan) } }; }
@@ -183,10 +185,18 @@ export function changesFor(lead: Prospect, action: Action, now: string): Partial
             const plan = parseDealPlan(lead.deal_plan);
             return { ...update, deal_plan: { ...plan, approved_at: now, approved_text: proposalText(lead.title, plan) } };
         }
+        case 'queue_email_review': {
+            try {
+                const review = requestEmailReview(lead, action.draft, verifiedEmailDestination(lead), !!lead.research_evidence, now);
+                return { ...update, suggestions: { ...lead.suggestions, email_review: review } };
+            } catch (error) { throw new SalesInputError(error instanceof Error ? error.message : 'Unable to request email review.'); }
+        }
         case 'save_draft':
             if (!canWork(lead)) throw new SalesInputError('Outreach is closed for this prospect.');
             return { ...update, draft: action.draft, approved_at: null };
         case 'approve':
+            if (lead.stage === 'new' && !lead.touches.length && !lead.approved_at && lead.draft.channel === 'email' && !reviewerPassed(lead.suggestions?.email_review, lead.draft))
+                throw new SalesInputError('The Email Review Agent must pass this exact draft before human approval.');
             if (!canApprove(lead)) throw new SalesInputError('Complete the destination, channel, subject (email) and draft; resolve placeholders before approval.');
             return { ...update, approved_at: now };
         case 'record_contact': {

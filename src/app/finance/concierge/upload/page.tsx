@@ -82,7 +82,7 @@ export default function UploadStatementPage() {
                     <label className="block text-sm font-medium mb-2">
                         Select Statement File (PDF or CSV)
                     </label>
-                    <input
+                    <input aria-label="Upload bank statement file"
                         type="file"
                         accept=".pdf,.csv"
                         onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -100,7 +100,7 @@ export default function UploadStatementPage() {
                     <label className="block text-sm font-medium mb-2">
                         Account (Optional)
                     </label>
-                    <select
+                    <select aria-label="Statement account"
                         value={accountId}
                         onChange={(e) => setAccountId(e.target.value)}
                         className="w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"

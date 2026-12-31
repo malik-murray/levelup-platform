@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
     // Update the generation record in the archive if generation_id is provided
     if (generation_id && userId) {
       const supabase = await getAuthenticatedSupabase(request);
-      const updates: any = {};
+      const updates: {generated_resume_markdown?: string; resume_docx_url?: string; generated_cover_letter_markdown?: string; cover_letter_docx_url?: string} = {};
       
       // Update resume if provided
       if (resume) {

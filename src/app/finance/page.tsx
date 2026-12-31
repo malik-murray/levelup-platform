@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@auth/supabaseClient';
 import { usePreview } from '@/lib/previewStore';
@@ -491,28 +491,16 @@ export default function FinancePage() {
     const totalExpenses = Math.abs(totalOut);
 
     // Calculate net worth from all account balances (same as accounts page)
-    const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
+    const [liveTransactions, setAllTransactions] = useState<Transaction[]>([]);
+
+    const previewTransactions = isPreview ? preview.finance.transactions : null;
+    const allTransactions = useMemo<Transaction[]>(() => previewTransactions ? previewTransactions.map(tx => ({
+        id:tx.id,date:tx.date,amount:tx.amount,person:'',note:null,account:null,category:null,accountId:tx.account_id,categoryId:tx.category_id,
+    })) : liveTransactions, [previewTransactions,liveTransactions]);
 
     // Load all transactions for net worth calculation
     useEffect(() => {
-        if (isPreview) {
-            const f = preview.finance;
-            setAllTransactions(
-                f.transactions.map(tx => ({
-                    id: tx.id,
-                    date: tx.date,
-                    amount: tx.amount,
-                    person: '',
-                    note: null,
-                    account: null,
-                    category: null,
-                    accountId: tx.account_id,
-                    categoryId: tx.category_id,
-                }))
-            );
-            return;
-        }
-
+        if (isPreview) return;
         const loadAllTransactions = async () => {
             // Get authenticated user
             const { data: { user } } = await supabase.auth.getUser();
@@ -540,7 +528,7 @@ export default function FinancePage() {
         };
 
         loadAllTransactions();
-    }, [isPreview, isPreview ? preview.finance : null]);
+    }, [isPreview]);
 
     // Calculate net change per account (from all transactions)
     const netChangeByAccountId = useMemo(() => {
@@ -553,19 +541,19 @@ export default function FinancePage() {
         return map;
     }, [allTransactions]);
 
-    const getAccountBalance = (acc: Account) =>
+    const getAccountBalance = useCallback((acc: Account) =>
         getAccountBalanceDetails(
             acc.type,
             acc.starting_balance,
             netChangeByAccountId.get(acc.id) ?? 0,
             { liveBalance: acc.plaid_account_id ? acc.starting_balance : null }
-        );
+        ), [netChangeByAccountId]);
 
     const netWorth = useMemo(() => {
         return accounts.reduce((sum, acc) => {
             return sum + getAccountBalance(acc).signedBalance;
         }, 0);
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     // helper: spending per category for this month (expenses only, as positive number)
     const spendingByCategoryName = useMemo(() => {
@@ -611,10 +599,7 @@ export default function FinancePage() {
         return `${fmt(start)} – ${fmt(end)}`;
     }, [monthDate]);
 
-    const expenseRatioPct = useMemo(
-        () => (totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0),
-        [totalIncome, totalExpenses]
-    );
+    const expenseRatioPct = totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0;
 
     const prevFromExtended = useMemo(() => {
         const txs = extendedTx.filter(t => t.date.startsWith(prevMonthStr));
@@ -704,7 +689,7 @@ export default function FinancePage() {
         });
     }, [monthsWindow, allTransactions, accounts]);
 
-    const spendingSlices = useMemo(() => {
+    const spendingSlices = (() => {
         const entries = [...spendingByCategoryName.entries()].sort((a, b) => b[1] - a[1]);
         const top = entries.slice(0, 7);
         const rest = entries.slice(7).reduce((s, [, v]) => s + v, 0);
@@ -717,9 +702,9 @@ export default function FinancePage() {
             rows.push({ name: 'Other', value: rest, color: '#64748b' });
         }
         return rows;
-    }, [spendingByCategoryName]);
+    })();
 
-    const budgetRows = useMemo(() => {
+    const budgetRows = (() => {
         return budgets
             .map((b, i) => {
                 const cat = categories.find(c => c.id === b.category_id);
@@ -734,7 +719,7 @@ export default function FinancePage() {
             })
             .filter(r => r.budget > 0)
             .slice(0, 12);
-    }, [budgets, categories, spendingByCategoryName]);
+    })();
 
     const accountRows = useMemo(() => {
         return accounts.map(acc => {
@@ -749,7 +734,7 @@ export default function FinancePage() {
                 changePct: null as number | null,
             };
         });
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     const incomeStreams = useMemo(() => {
         const lastTxs = extendedTx.filter(t => t.date.startsWith(prevMonthStr));
@@ -799,7 +784,7 @@ export default function FinancePage() {
         return accounts
             .filter(a => a.type === 'savings' || a.type === 'cash')
             .reduce((s, a) => s + getAccountBalance(a).signedBalance, 0);
-    }, [accounts, netChangeByAccountId]);
+    }, [accounts, getAccountBalance]);
 
     const investRatePct = useMemo(() => {
         if (totalIncome <= 0) return 0;
@@ -1356,12 +1341,36 @@ export default function FinancePage() {
     };
 
     return (
-        <section className="min-w-0 space-y-5 px-2 py-4 sm:px-4" style={{ backgroundColor: '#0a0e14' }}>
+        <section className="min-w-0 space-y-5 py-1 sm:py-2" style={{ backgroundColor: '#0a0e14' }}>
             {notification && (
                 <div className="rounded-md border border-amber-500 bg-amber-950 px-4 py-2 text-xs text-amber-100">
                     {notification}
                 </div>
             )}
+            {!loading && <section aria-label="Finance reporting month" className="rounded-xl border border-slate-700 bg-[#0f1419] p-3 text-slate-200">
+                    <div className="flex items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            onClick={goToPrevMonth}
+                            className="min-h-11 min-w-11 rounded-xl border border-slate-600 bg-[#0a0e14] px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                            aria-label="Previous month"
+                        >
+                            ◀
+                        </button>
+                        <div className="text-center">
+                            <h2 className="text-sm font-semibold text-white sm:text-base">{monthLabel}</h2>
+                            <p className="text-xs text-slate-400">{monthStr}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={goToNextMonth}
+                            className="min-h-11 min-w-11 rounded-xl border border-slate-600 bg-[#0a0e14] px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                            aria-label="Next month"
+                        >
+                            ▶
+                        </button>
+                    </div>
+            </section>}
             {loading ? (
                 <p className="py-16 text-center text-sm text-slate-400">Loading your finances…</p>
             ) : (
@@ -1395,29 +1404,7 @@ export default function FinancePage() {
 
             {!loading && (
                 <div className="rounded-xl border border-[#1e293b] bg-[#0f1419] p-4 text-xs text-slate-200">
-                    <div className="flex items-center justify-between gap-3">
-                        <button
-                            type="button"
-                            onClick={goToPrevMonth}
-                            className="rounded-lg border border-slate-600 bg-[#0a0e14] px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
-                            aria-label="Previous month"
-                        >
-                            ◀
-                        </button>
-                        <div className="text-center">
-                            <h2 className="text-sm font-semibold text-white sm:text-base">{monthLabel}</h2>
-                            <p className="text-[10px] text-slate-500 sm:text-xs">{monthStr}</p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={goToNextMonth}
-                            className="rounded-lg border border-slate-600 bg-[#0a0e14] px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
-                            aria-label="Next month"
-                        >
-                            ▶
-                        </button>
-                    </div>
-                    <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-800 pt-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                             <div className="text-slate-400">Money in</div>
                             <div className="mt-0.5 font-semibold text-emerald-400">
@@ -1502,6 +1489,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Date</label>
                                 <input
+                                    aria-label="Date"
                                     type="date"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={date}
@@ -1512,6 +1500,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Account</label>
                                 <select
+                                    aria-label="Account"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={accountId}
                                     onChange={e => setAccountId(e.target.value)}
@@ -1528,6 +1517,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Type</label>
                                 <select
+                                    aria-label="Type"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={transactionType}
                                     onChange={e => {
@@ -1650,6 +1640,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Amount</label>
                                 <input
+                                    aria-label="Amount"
                                     type="number"
                                     step="0.01"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
@@ -1667,6 +1658,7 @@ export default function FinancePage() {
                             <div className="space-y-1">
                                 <label className="block text-slate-300">Person</label>
                                 <select
+                                    aria-label="Person"
                                     className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1"
                                     value={person}
                                     onChange={e => setPerson(e.target.value)}
@@ -1751,6 +1743,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Date</label>
                                             <input
+                                                aria-label="Date"
                                                 type="date"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.date}
@@ -1764,6 +1757,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Type</label>
                                             <select
+                                                aria-label="Type"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.type}
                                                 onChange={e => {
@@ -1781,6 +1775,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Account</label>
                                             <select
+                                                aria-label="Account"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.accountId}
                                                 onChange={e => {
@@ -1798,6 +1793,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Category</label>
                                             <input
+                                                aria-label="Category"
                                                 type="text"
                                                 list={`bulk-category-list-${index}-${tx.type}`}
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -1879,6 +1875,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Amount</label>
                                             <input
+                                                aria-label="Amount"
                                                 type="number"
                                                 step="0.01"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
@@ -1894,6 +1891,7 @@ export default function FinancePage() {
                                         <div>
                                             <label className="block text-[10px] text-slate-400 mb-1">Person</label>
                                             <select
+                                                aria-label="Person"
                                                 className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                                 value={tx.person}
                                                 onChange={e => {
@@ -1911,6 +1909,7 @@ export default function FinancePage() {
                                     <div>
                                         <label className="block text-[10px] text-slate-400 mb-1">Note (optional)</label>
                                         <input
+                                            aria-label="Note (optional)"
                                             type="text"
                                             className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                                             value={tx.note}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 
 type CheckDuplicatesRequest = {
     transactions: {
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
                     get(name: string) {
                         return cookieStore.get(name)?.value;
                     },
-                    set(name: string, value: string, options: any) {
+                    set(name: string, value: string, options: CookieOptions) {
                         try {
                             cookieStore.set(name, value, options);
                         } catch (error) {
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
                             // This can be ignored if you have middleware refreshing user sessions.
                         }
                     },
-                    remove(name: string, options: any) {
+                    remove(name: string, options: CookieOptions) {
                         try {
                             cookieStore.set(name, '', { ...options, maxAge: 0 });
                         } catch (error) {
