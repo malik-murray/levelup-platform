@@ -1,9 +1,13 @@
 // Run with Node 22.18+ (native TypeScript stripping): node --test scripts/test-sales-domain.mjs
+import { register } from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+
+register(new URL('./node-ts-resolve.mjs', import.meta.url));
+const {
     parseSalesImport, parseAction, changesFor, canApprove, followUpAt, metrics, firmKey, nextStages,
-} from '../src/lib/levelupos/sales.ts';
+} = await import('../src/lib/levelupos/sales.ts');
+const { requestEmailReview, completeEmailReview, reviewerPassed } = await import('../src/lib/levelupos/sales-email-review.ts');
 
 const base = {
     id: 'fictional-firm', category: 'prospects', rank: 1, title: 'Fictional Firm, PLLC',
@@ -24,7 +28,23 @@ const make = (item = { ...base, sales: suggestions }) => ({
     created_at: t0, updated_at: t0,
 });
 const apply = (lead, action, now = t0) => ({ ...lead, ...changesFor(lead, action, now) });
-const approvedContact = () => apply(apply(make(), { kind: 'approve' }), { kind: 'record_contact' });
+const reviewRubric = { accuracy: 10, relevance: 10, subject: 10, clarity: 9, mechanics: 9, appeal: 9, value: 9, credibility: 9, cta: 10, compliance: 10 };
+const reviewDraft = {
+    channel: 'email', destination: base.recipient, subject: 'Reduce intake delays without adding overhead?',
+    body: 'Would you be open to a short conversation about the intake workflow?\n\nIf you prefer no further emails, reply no thanks.',
+};
+const readyForApproval = () => {
+    const lead = {
+        ...make(),
+        draft: { ...reviewDraft },
+        research_evidence: { contact: { channel: 'email', destination: base.recipient, url: 'https://example.com/contact' } },
+    };
+    const pending = requestEmailReview(lead, lead.draft, base.recipient, true, t0);
+    const reviewed = completeEmailReview(pending, lead.draft, base.recipient, true, reviewRubric, 'Fixture review of the exact synthetic draft.', t0);
+    if (!reviewerPassed(reviewed, lead.draft)) throw new Error('Fixture email review did not pass.');
+    return { ...lead, suggestions: { ...lead.suggestions, email_review: reviewed } };
+};
+const approvedContact = () => apply(apply(readyForApproval(), { kind: 'approve' }), { kind: 'record_contact' });
 
 test('legacy report import preserves evidence but requires a completed draft', () => {
     const lead = make(base);
@@ -57,7 +77,9 @@ test('firm normalization and priority order are deterministic', () => {
     assert.deepEqual(rows.map(row => row.source_id), ['second', 'fictional-firm']);
 });
 test('approval cannot bypass incomplete fields and editing invalidates it', () => {
-    const initial = make();
+    const unreviewed = make();
+    assert.throws(() => apply(unreviewed, { kind: 'approve' }), /Email Review Agent/);
+    const initial = readyForApproval();
     for (const patch of [{ destination: 'not an email' }, { body: '[name]' }, { subject: '' }]) {
         assert.equal(canApprove({ ...initial, draft: { ...initial.draft, ...patch } }), false);
     }
@@ -69,12 +91,12 @@ test('approval cannot bypass incomplete fields and editing invalidates it', () =
     assert.throws(() => apply(edited, { kind: 'record_contact' }));
 });
 test('approval alone does not count as contact; actual record snapshots approval', () => {
-    const approved = apply(make(), { kind: 'approve' });
+    const approved = apply(readyForApproval(), { kind: 'approve' });
     assert.equal(metrics([approved], Date.parse(t0)).contacted, 0);
     assert.equal(followUpAt(approved), null);
     const contacted = apply(approved, { kind: 'record_contact' });
     assert.equal(contacted.stage, 'contacted');
-    assert.equal(contacted.touches[0].body, suggestions.email_body);
+    assert.equal(contacted.touches[0].body, reviewDraft.body);
     assert.equal(contacted.touches[0].approved_at, t0);
     assert.equal(contacted.approved_at, null);
     assert.equal(contacted.draft.body, '');
@@ -182,8 +204,8 @@ test('playbook starters stop at the close-the-loop step and require personalizat
 });
 
 
-import { knownContact, playbookDraft, validContact } from '../src/lib/levelupos/sales.ts';
-test('destination follows the channel and can be restored from history or evidence', () => {
+test('destination follows the channel and can be restored from history or evidence', async () => {
+    const { knownContact, playbookDraft, validContact } = await import('../src/lib/levelupos/sales.ts');
     const lead = make();
     const linkedin = 'https://www.linkedin.com/company/fictional-p.c.';
     lead.research_evidence = { alternatives: { linkedin: {destination:linkedin,source:base.source} } };
