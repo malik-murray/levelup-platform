@@ -1,6 +1,11 @@
 // Unused draft inventory for the sales queues. Counts sourced, unused first-touch
 // drafts only. Does not approve, send, or invent contact destinations.
-import { validContact, type Prospect } from './sales';
+import type { Prospect } from './sales';
+
+// Keep these ASCII destination patterns in lockstep with the SQL reserve helpers.
+const readyEmail = (value: string) => !!value && value.length <= 254 && !/\s/.test(value) && !value.includes('..') && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(value);
+const readyLinkedIn = (value: string) => !!value && value.length <= 260 && !/\s/.test(value) && /^https:\/\/([a-z0-9-]+\.)*linkedin\.com\/(in|company)\/[a-z0-9_%-][a-z0-9_.%-]*\/?([?#][!-~]*)?$/i.test(value);
+
 
 export const EMAIL_RESERVE_TARGET = 100;
 export const LINKEDIN_RESERVE_TARGET = 100;
@@ -12,10 +17,10 @@ function unusedNew(lead: Pick<Prospect, 'stage' | 'replied_at' | 'touches'>) {
 
 export function emailReadyDestination(lead: Prospect): string {
     if (!unusedNew(lead)) return '';
-    if (lead.draft.channel === 'email' && validContact('email', lead.draft.destination) && lead.draft.body.trim())
+    if (lead.draft.channel === 'email' && readyEmail(lead.draft.destination) && lead.draft.body.trim())
         return lead.draft.destination.trim().toLowerCase();
     const alternate = lead.research_evidence?.alternatives?.email;
-    if (alternate && validContact('email', alternate.destination) && (lead.suggestions?.email_body ?? '').trim())
+    if (alternate && readyEmail(alternate.destination) && (lead.suggestions?.email_body ?? '').trim())
         return alternate.destination.trim().toLowerCase();
     return '';
 }
@@ -30,7 +35,7 @@ export function sourcedLinkedInDestination(lead: Prospect): string {
     const alternate = evidence?.alternatives?.linkedin;
     if (alternate) candidates.push({ destination: alternate.destination, source: alternate.source });
     for (const candidate of candidates) {
-        if (validContact('linkedin', candidate.destination) && candidate.source.startsWith('https://'))
+        if (readyLinkedIn(candidate.destination) && candidate.source.startsWith('https://'))
             return candidate.destination;
     }
     return '';

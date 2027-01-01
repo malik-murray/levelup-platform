@@ -24,59 +24,59 @@ alter table public.levelupos_sales_refill_runs
   add constraint levelupos_sales_refill_runs_target_count_check check (target_count between 1 and 100),
   add constraint levelupos_sales_refill_runs_inserted_count_check check (inserted_count between 0 and 100);
 
+-- Queue-only validators mirror sales-queue.ts. No changes to V2 research qualification.
+create or replace function public.levelupos_sales_ready_email(p_value text)
+returns boolean language sql immutable set search_path = '' as $fn$
+  select coalesce(length(p_value) <= 254 and strpos(p_value, '..') = 0
+    and p_value collate "C" ~* '^[a-z0-9.!#$%&''*+/=?^_\x60{|}~-]+@[a-z0-9.-]+\.[a-z]{2,63}$', false);
+$fn$;
+
+-- ECMAScript String.trim whitespace, including NBSP and BOM.
+create or replace function public.levelupos_sales_body_present(p_value text)
+returns boolean language sql immutable set search_path = '' as $fn$
+  select btrim(coalesce(p_value,''), U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF') <> '';
+$fn$;
+
 create or replace function public.levelupos_sales_linkedin_destination(p_draft jsonb, p_evidence jsonb)
 returns text language sql immutable set search_path = '' as $fn$
   select dest from (
-    select trim(coalesce(p_draft->>'destination','')) as dest,
+    select 1 as precedence, p_draft->>'destination' as dest,
       coalesce(p_evidence->'contact'->>'url','') as source
     where p_draft->>'channel' = 'linkedin'
     union all
-    select trim(coalesce(p_evidence->'contact'->>'destination','')),
-      coalesce(p_evidence->'contact'->>'url','')
+    select 2, p_evidence->'contact'->>'destination', coalesce(p_evidence->'contact'->>'url','')
     where p_evidence->'contact'->>'channel' = 'linkedin'
     union all
-    select trim(coalesce(p_evidence->'alternatives'->'linkedin'->>'destination','')),
-      coalesce(p_evidence->'alternatives'->'linkedin'->>'source','')
+    select 3, p_evidence->'alternatives'->'linkedin'->>'destination', coalesce(p_evidence->'alternatives'->'linkedin'->>'source','')
   ) s
-  where dest ~* '^https://([a-z0-9-]+\.)?linkedin\.com/(in|company)/[^/[:space:]]+'
+  where length(dest) <= 260 and dest collate "C" ~* '^https://([a-z0-9-]+\.)*linkedin\.com/(in|company)/[a-z0-9_%-][a-z0-9_.%-]*/?([?#][!-~]*)?$'
     and source like 'https://%'
-  limit 1;
+  order by precedence limit 1;
 $fn$;
 
 create or replace function public.levelupos_sales_email_ready_reserve(p_user_id uuid)
 returns integer language sql stable set search_path = '' as $fn$
-  select coalesce(count(distinct lower(case
-    when p.draft->>'channel' = 'email' then p.draft->>'destination'
-    else p.research_evidence->'alternatives'->'email'->>'destination' end)), 0)::integer
+  select count(distinct lower(case
+    when p.draft->>'channel' = 'email' and public.levelupos_sales_ready_email(p.draft->>'destination')
+      and public.levelupos_sales_body_present(p.draft->>'body')
+    then p.draft->>'destination'
+    when public.levelupos_sales_ready_email(p.research_evidence->'alternatives'->'email'->>'destination')
+      and public.levelupos_sales_body_present(p.suggestions->>'email_body')
+    then p.research_evidence->'alternatives'->'email'->>'destination' end))::integer
   from public.levelupos_sales_prospects p
-  where p.user_id = p_user_id and p.stage = 'new' and p.replied_at is null and jsonb_array_length(p.touches) = 0
-    and (
-      (p.draft->>'channel' = 'email' and coalesce(p.draft->>'destination','') ~ '^[^ @]+@[^ @]+\.[^ @]+$' and coalesce(p.draft->>'body','') <> '')
-      or (
-        coalesce(p.research_evidence->'alternatives'->'email'->>'destination','') ~ '^[^ @]+@[^ @]+\.[^ @]+$'
-        and coalesce(p.suggestions->>'email_body','') <> ''
-      )
-    );
+  where p.user_id = p_user_id and p.stage = 'new' and p.replied_at is null and jsonb_array_length(p.touches) = 0;
 $fn$;
 
 create or replace function public.levelupos_sales_linkedin_ready_reserve(p_user_id uuid)
 returns integer language sql stable set search_path = '' as $fn$
-  select coalesce(count(distinct lower(public.levelupos_sales_linkedin_destination(p.draft, p.research_evidence))), 0)::integer
+  select count(distinct lower(public.levelupos_sales_linkedin_destination(p.draft, p.research_evidence)))::integer
   from public.levelupos_sales_prospects p
   where p.user_id = p_user_id and p.stage = 'new' and p.replied_at is null and jsonb_array_length(p.touches) = 0
-    and public.levelupos_sales_linkedin_destination(p.draft, p.research_evidence) is not null
-    and (
-      coalesce(p.suggestions->>'linkedin_body','') <> ''
-      or (p.draft->>'channel' = 'linkedin' and coalesce(p.draft->>'body','') <> '')
-    );
+    and public.levelupos_sales_body_present(coalesce(nullif(case when p.draft->>'channel'='linkedin' then p.draft->>'body' end,''), p.suggestions->>'linkedin_body',''));
 $fn$;
 
-revoke all on function public.levelupos_sales_linkedin_destination(jsonb,jsonb) from public, anon, authenticated, service_role;
-revoke all on function public.levelupos_sales_email_ready_reserve(uuid) from public, anon, authenticated, service_role;
-revoke all on function public.levelupos_sales_linkedin_ready_reserve(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.levelupos_sales_linkedin_destination(jsonb,jsonb) to service_role;
-grant execute on function public.levelupos_sales_email_ready_reserve(uuid) to service_role;
-grant execute on function public.levelupos_sales_linkedin_ready_reserve(uuid) to service_role;
+revoke all on function public.levelupos_sales_ready_email(text), public.levelupos_sales_body_present(text), public.levelupos_sales_linkedin_destination(jsonb,jsonb), public.levelupos_sales_email_ready_reserve(uuid), public.levelupos_sales_linkedin_ready_reserve(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.levelupos_sales_ready_email(text), public.levelupos_sales_body_present(text), public.levelupos_sales_linkedin_destination(jsonb,jsonb), public.levelupos_sales_email_ready_reserve(uuid), public.levelupos_sales_linkedin_ready_reserve(uuid) to service_role;
 
 create or replace function public.levelupos_sales_refill(p_user_id uuid, p_request_id uuid, p_rows jsonb, p_candidates integer, p_rejected integer)
 returns jsonb language plpgsql security invoker set search_path = '' as $fn$
@@ -115,7 +115,7 @@ begin
     select value from jsonb_array_elements(p_rows) as t(value)
     order by case
       when linkedin_reserve < 100 and public.levelupos_sales_linkedin_destination(value->'draft', value->'research_evidence') is not null
-        and coalesce(value->'suggestions'->>'linkedin_body', value->'draft'->>'body', '') <> '' then 0
+        and public.levelupos_sales_body_present(coalesce(nullif(case when value->'draft'->>'channel'='linkedin' then value->'draft'->>'body' end,''),value->'suggestions'->>'linkedin_body','')) then 0
       else 1 end
   loop
     exit when inserted >= target;

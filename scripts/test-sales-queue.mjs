@@ -42,3 +42,24 @@ test('unsourced LinkedIn URLs and used or opted-out rows are excluded', () => {
     assert.equal(linkedinReadyDestination({ ...unused, touches: [{ channel: 'email' }] }), '');
     assert.equal(linkedinReadyDestination({ ...unused, suggestions: { linkedin_body: '' }, draft: { ...unused.draft, body: 'Email body' } }), '');
 });
+
+
+test('reserve parity: whitespace, malformed primary, and duplicate alternate count one', () => {
+    const alternate = { destination: 'verified@example.test', source: 'https://example.test/team' };
+    const whitespace = { ...unused, draft: { ...unused.draft, body: '\u00a0\n\t' }, suggestions: { ...unused.suggestions, email_body: '' } };
+    const fallback = { ...unused, draft: { ...unused.draft, destination: 'invalid@bad' }, research_evidence: { ...unused.research_evidence, alternatives: { email: alternate } } };
+    const duplicate = { ...unused, draft: { ...unused.draft, destination: 'VERIFIED@example.test' } };
+    assert.deepEqual([whitespace, fallback, duplicate].map(emailReadyDestination), ['', 'verified@example.test', 'verified@example.test']);
+    assert.equal(countReadyReserves([whitespace, fallback, duplicate]).email, 1);
+    assert.equal(emailReadyDestination({ ...unused, draft: { ...unused.draft, destination: 'a..b@example.test' } }), '');
+    assert.equal(emailReadyDestination({ ...unused, replied_at: '2027-01-01' }), '');
+});
+
+test('LinkedIn reserve parity rejects extra paths, whitespace bodies and falls back to sourced alternate', () => {
+    const alternate = unused.research_evidence.alternatives.linkedin;
+    const malformed = { ...unused, draft: { ...unused.draft, channel: 'linkedin', destination: 'https://www.linkedin.com/in/example-person/extra' }, research_evidence: { contact: { channel: 'linkedin', destination: 'https://www.linkedin.com/in/another/extra', url: 'https://example.test/team' }, alternatives: { linkedin: alternate } } };
+    assert.equal(linkedinReadyDestination(malformed), alternate.destination);
+    assert.equal(linkedinReadyDestination({ ...malformed, draft: { ...malformed.draft, body: ' \t\uFEFF' } }), '');
+    assert.equal(linkedinReadyDestination({ ...unused, research_evidence: { alternatives: { linkedin: { ...alternate, destination: 'https://www.linkedin.com/company/example/extra' } } } }), '');
+    assert.equal(linkedinReadyDestination({ ...unused, stage: 'opt_out' }), '');
+});
