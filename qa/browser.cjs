@@ -209,7 +209,7 @@ async function run() {
           });
         }
         if (cfg.mode === 'preview') {stage='deployment'; await checkDeployment(ctx,cfg,expectedSha);}
-      } catch (error) {logFixture('Fixture setup error: '+error.message);results.push({viewport:name,route:stage,status:'fail',reason:stage.startsWith('development-flow:')?'Development flow check failed; fixed stage only':stage.startsWith('command-center')?'Command Center check failed; fixed stage only':'Setup or authentication check failed; no credential or page data logged'});}
+      } catch (error) {logFixture('Fixture setup error: '+error.message);const salesCode=/^sales-[a-z-]+$/.test(error.message||'')?error.message:'';results.push({viewport:name,route:stage,status:'fail',reason:stage.startsWith('development-flow:')?'Development flow check failed; fixed stage only':stage.startsWith('command-center')?(salesCode?('Command Center check failed; '+salesCode):'Command Center check failed; fixed stage only'):'Setup or authentication check failed; no credential or page data logged'});}
       finally {logFixture('Closing '+name);closing=true;await ctx.close();await Promise.all([...pendingRoutes]);if(routeFailures)results.push({viewport:name,route:'request-guard',status:'fail',reason:'Unexpected route settlement error'});results.push({viewport:name,blockedRequests:blocked,status:'info'});}
     }
   } finally {await browser.close();}
