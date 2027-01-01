@@ -24,6 +24,7 @@ type FitnessTodayCardProps = {
     inProgressSession: InProgressSession | null;
     startingScheduledWorkout: boolean;
     onStartScheduledWorkout: () => void;
+    scheduledStartAllowed?: boolean;
     /** When true, omit outer card chrome (for embedding in dashboard widgets). */
     embedded?: boolean;
     /** Date shown in the header; defaults to today. */
@@ -42,6 +43,7 @@ export default function FitnessTodayCard({
     inProgressSession,
     startingScheduledWorkout,
     onStartScheduledWorkout,
+    scheduledStartAllowed = true,
     embedded = false,
     selectedDate,
 }: FitnessTodayCardProps) {
@@ -127,10 +129,11 @@ export default function FitnessTodayCard({
                             Day {programAssignment.dayIndex}
                             {programAssignment.carryForward ? ' (carry-forward)' : ''}
                         </p>
+                        {!scheduledStartAllowed && <p className="mt-1 text-xs text-slate-400">Review today’s check-in before starting.</p>}
                         <div className="mt-2 flex flex-wrap gap-2">
                             <button
                                 type="button"
-                                disabled={startingScheduledWorkout}
+                                disabled={startingScheduledWorkout || !scheduledStartAllowed}
                                 onClick={onStartScheduledWorkout}
                                 className="rounded-md bg-indigo-400 px-3 py-1.5 text-xs font-semibold text-black hover:bg-indigo-300 disabled:opacity-60"
                             >

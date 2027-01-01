@@ -18,6 +18,7 @@ import { activateProgramForUser } from './programEngine';
 import { getPublishedExercises } from './exercises';
 import { resolveEquipmentSlugsForAccess } from './equipmentMapping';
 import { EQUIPMENT_OPTIONS } from './profileFormOptions';
+import { hasUnreviewedLimitations } from './localPlanOptions';
 
 function mapTrainingLevelToDifficulty(level: FitnessUserProfile['training_level']): WorkoutDifficulty {
     if (level === 'advanced') return 'advanced';
@@ -108,6 +109,10 @@ export async function generatePersonalizedStarterPlanForUser(
     },
     supabase?: SupabaseClient
 ): Promise<WorkoutPlanWithItems> {
+    // The catalog fallback must enforce the same restrictions as the local API.
+    if (hasUnreviewedLimitations(profile.injuries_limitations)) {
+        throw new Error('Automatic workout generation is paused for your current limitations. Review your training profile and choose a suitable plan manually.');
+    }
     const isEquipmentRegeneration = options?.equipmentOverride !== undefined;
     const equipmentAccess = options?.equipmentOverride ?? profile.equipment_access;
     const equipmentSlugs = resolveEquipmentSlugsForAccess(equipmentAccess);

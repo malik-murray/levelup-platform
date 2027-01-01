@@ -9,6 +9,7 @@ import { listInProgressSessionsForUser, listSessionsForHomeFeed } from '@/lib/fi
 import type { WorkoutSession } from '@/lib/fitness/workoutSessions';
 import FitnessShortsHome from './components/FitnessShortsHome';
 import FitnessTodayCard from './components/FitnessTodayCard';
+import FitnessDailyCoach from './components/FitnessDailyCoach';
 import { getFitnessTodaySnapshot } from '@/lib/fitness/dailySnapshot';
 import type { FitnessTodaySnapshot } from '@/lib/fitness/dailySnapshot';
 import { getFitnessUserProfileForUser } from '@/lib/fitness/profile';
@@ -458,8 +459,16 @@ export default function FitnessPage() {
                 </div>
             )}
 
-            {!loading && (
+            {!loading && fitnessProfile && !isPreview && (
+                <FitnessDailyCoach
+                    profile={fitnessProfile}
+                    hasScheduledWorkout={!!programAssignment}
+                    hasInProgressSession={!!latestInProgressSession}
+                    trainedToday={todaySnapshot?.streak.trainedToday ?? null}
+                >
+                    {(allowed) => (
                 <FitnessTodayCard
+                    scheduledStartAllowed={allowed}
                     snapshot={todaySnapshot}
                     snapshotLoading={todaySnapshotLoading}
                     programAssignment={programAssignment}
@@ -494,6 +503,11 @@ export default function FitnessPage() {
                         }
                     }}
                 />
+                    )}
+                </FitnessDailyCoach>
+            )}
+            {!loading && isPreview && (
+                <FitnessTodayCard snapshot={todaySnapshot} snapshotLoading={todaySnapshotLoading} programAssignment={null} inProgressSession={null} startingScheduledWorkout={false} onStartScheduledWorkout={() => {}} />
             )}
 
             <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500">
