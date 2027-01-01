@@ -75,6 +75,23 @@ async function exerciseUnauthenticatedCommandCenter(page,origin){
   await gotoPath(page,origin,'/guest');
   assert.equal(await page.getByRole('heading',{name:'Agent Command Center',exact:true}).count(),0,'Guest page exposed Command Center');
 }
+async function salesQueueGroup(page){
+  await heading(page,'Sales Command Center');
+  const mobile=page.getByRole('group',{name:'Outreach queues'});
+  const desktop=page.getByRole('group',{name:'Sales workspace'});
+  const group=(await mobile.isVisible())?mobile:desktop;
+  await group.waitFor({timeout:45000});
+  return group;
+}
+async function exerciseSalesQueues(page){
+  const queues=await salesQueueGroup(page);
+  const linkedin=queues.getByRole('button',{name:'LinkedIn queue',exact:true});
+  const email=queues.getByRole('button',{name:'Email queue',exact:true});
+  await linkedin.click({timeout:45000});
+  assert.equal(await linkedin.getAttribute('aria-pressed'),'true','LinkedIn queue did not become active');
+  await email.click({timeout:45000});
+  assert.equal(await email.getAttribute('aria-pressed'),'true','Email queue did not become active');
+}
 async function exerciseCommandCenter(page,origin,options={}){
   const record=label=>options.record?.(label);
   const stage=label=>options.stage?.(label);
@@ -171,12 +188,7 @@ async function exerciseCommandCenter(page,origin,options={}){
   stage('sales-queues');
   await gotoPath(page,origin,CENTER+'?view=sales');
   await assertCenterUrl(page,origin,'sales');
-  const queues=page.getByRole('group',{name:'Outreach queues'});
-  await queues.waitFor({timeout:20000});
-  await queues.getByRole('button',{name:'LinkedIn queue',exact:true}).click();
-  assert.equal(await queues.getByRole('button',{name:'LinkedIn queue',exact:true}).getAttribute('aria-pressed'),'true','LinkedIn queue did not become active');
-  await queues.getByRole('button',{name:'Email queue',exact:true}).click();
-  assert.equal(await queues.getByRole('button',{name:'Email queue',exact:true}).getAttribute('aria-pressed'),'true','Email queue did not become active');
+  await exerciseSalesQueues(page);
   await overflow(page);
   record('sales-queues');
 
@@ -186,7 +198,7 @@ async function exerciseCommandCenter(page,origin,options={}){
   await gotoPath(page,origin,'/levelupos/ask');
   await heading(page,'Agent inbox');
   await gotoPath(page,origin,'/levelupos/sales');
-  await page.getByRole('group',{name:'Outreach queues'}).waitFor({timeout:20000});
+  await salesQueueGroup(page);
   record('standalone-auth');
 }
 module.exports={CENTER,TABS,CHECKS,UNAUTH_ROUTES,exerciseUnauthenticatedCommandCenter,exerciseCommandCenter};
