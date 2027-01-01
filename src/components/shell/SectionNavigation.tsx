@@ -13,7 +13,7 @@ function SectionItem({item, active, compact = false}: {item: SectionLink; active
   return (
     <Link href={item.href} aria-current={active ? 'page' : undefined}
       aria-label={compact && item.shortLabel ? item.label : undefined}
-      className={target + ' ' + (active ? selectedStyle : normalStyle)}>
+      className={target + ' min-w-0 lg:px-4 ' + (active ? selectedStyle : normalStyle)}>
       {compact ? item.shortLabel ?? item.label : item.label}
     </Link>
   );
@@ -26,28 +26,25 @@ export default function SectionNavigation({label, links}: {label: string; links:
   const primary = links.filter(item => item.primary);
   const secondary = links.filter(item => !item.primary);
   const activeSecondary = !!active && secondary.includes(active);
-  return <ResponsiveNavigation key={pathname} label={label} links={links} primary={primary} secondary={secondary} active={active} activeSecondary={activeSecondary} />;
+  return <ResponsiveNavigation key={pathname} label={label} primary={primary} secondary={secondary} active={active} activeSecondary={activeSecondary} />;
 }
 
-function ResponsiveNavigation({label, links, primary, secondary, active, activeSecondary}: {label: string; links: readonly SectionLink[]; primary: SectionLink[]; secondary: SectionLink[]; active?: SectionLink; activeSecondary: boolean}) {
+function ResponsiveNavigation({label, primary, secondary, active, activeSecondary}: {label: string; primary: SectionLink[]; secondary: SectionLink[]; active?: SectionLink; activeSecondary: boolean}) {
   const [expanded, setExpanded] = useState(false);
   return (
     <nav aria-label={label} className="min-w-0 rounded-xl border border-slate-600/50 bg-slate-950/85 p-2">
-      <div className="hidden flex-wrap gap-2 lg:flex">
-        {links.map(item => <SectionItem key={item.href} item={item} active={active === item} />)}
-      </div>
-      <div className="lg:hidden">
-        <div className={"grid grid-cols-3 gap-2 " + (secondary.length ? "sm:grid-cols-6" : "sm:grid-cols-5")}>
+      <div>
+        <div className={"grid grid-cols-3 gap-1.5 " + (secondary.length ? "sm:grid-cols-6" : "sm:grid-cols-5") + " lg:flex lg:flex-wrap lg:gap-2"}>
           {primary.map(item => <SectionItem key={item.href} item={item} active={active === item} compact />)}
           {secondary.length > 0 && (
             <button type="button" aria-expanded={expanded} aria-label={activeSecondary ? `More pages, current: ${active?.label}` : "More pages"} onClick={() => setExpanded(value => !value)}
-              className={target + ' ' + (activeSecondary ? selectedStyle : normalStyle)}>
+              className={target + ' min-w-0 lg:px-4 ' + (activeSecondary ? selectedStyle : normalStyle)}>
               <span>{activeSecondary ? `More · ${active?.shortLabel ?? active?.label}` : 'More'}</span>
               <span aria-hidden className={'ml-1 shrink-0 ' + (expanded ? 'rotate-180' : '')}>⌄</span>
             </button>
           )}
         </div>
-        {expanded && secondary.length > 0 && <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-700 pt-2">
+        {expanded && secondary.length > 0 && <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-slate-700 pt-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:gap-2">
           {secondary.map(item => <SectionItem key={item.href} item={item} active={active === item} />)}
         </div>}
       </div>

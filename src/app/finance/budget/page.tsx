@@ -934,14 +934,15 @@ export default function BudgetPage() {
     };
 
     return (
-        <section className="space-y-4 px-6 py-4">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Financial Plan</h2>
-                <div className="flex items-center gap-2 text-xs text-slate-300">
+        <section className="min-w-0 space-y-4 py-2 sm:py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Financial plan</h2>
+                <div className="flex items-center gap-2 text-sm text-slate-300">
                     <button
                         type="button"
                         onClick={goToPrevMonth}
-                        className="rounded-full border border-slate-700 px-2 py-1 hover:bg-slate-800"
+                        aria-label="Previous month"
+                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800"
                     >
                         ◀
                     </button>
@@ -949,19 +950,22 @@ export default function BudgetPage() {
                     <button
                         type="button"
                         onClick={goToNextMonth}
-                        className="rounded-full border border-slate-700 px-2 py-1 hover:bg-slate-800"
+                        aria-label="Next month"
+                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800"
                     >
                         ▶
                     </button>
                 </div>
             </div>
 
-            <div className="flex gap-2 justify-end">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                <button type="button" onClick={()=>setShowManageCategories(true)} className="min-h-11 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700">Edit categories</button>
                 <button
                     type="button"
                     onClick={() => setEditMode(!editMode)}
                     disabled={loading}
-                    className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                    aria-pressed={editMode}
+                    className={`min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
                         editMode
                             ? 'bg-amber-400 text-black hover:bg-amber-300'
                             : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
@@ -1795,21 +1799,14 @@ export default function BudgetPage() {
                     );
                 })()}
 
-                <button
-                    type="button"
-                    onClick={() => setShowManageCategories(true)}
-                    className="fixed bottom-6 right-6 z-40 rounded-full bg-amber-400 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-black/40 hover:bg-amber-300"
-                >
-                    Edit Categories
-                </button>
             </div>
             
             {/* Manage Categories Modal */}
             {showManageCategories && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-2xl max-h-[90vh] rounded-lg border border-slate-700 bg-slate-900 flex flex-col">
+                    <div role="dialog" aria-modal="true" aria-label="Edit categories" className="flex max-h-[90dvh] w-full max-w-2xl min-w-0 flex-col rounded-xl border border-slate-700 bg-slate-900">
                         {/* Header */}
-                        <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-800">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-4">
                             <h3 className="text-lg font-semibold">Edit Categories</h3>
                             <div className="flex items-center gap-2">
                                 <button
@@ -1828,7 +1825,8 @@ export default function BudgetPage() {
                                         setConvertingCategory(null);
                                         setExpandedCategories(new Set());
                                     }}
-                                    className="rounded-md p-1 hover:bg-slate-800 text-slate-400 hover:text-slate-200"
+                                    aria-label="Close category editor"
+                                    className="min-h-11 min-w-11 rounded-lg p-2 hover:bg-slate-800 text-slate-400 hover:text-slate-200"
                                 >
                                     ✕
                                 </button>

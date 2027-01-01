@@ -40,7 +40,7 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
         <div className={`${neon.pageBg} flex min-h-dvh min-w-0 overflow-x-clip`}>
             <AppSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-            <div className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
+            <div className="relative flex min-w-0 flex-1 flex-col overflow-x-clip">
                 <div
                     className="pointer-events-none absolute inset-0 dark:hidden"
                     style={{ background: 'linear-gradient(to bottom, rgba(30,41,59,0.95), rgba(15,23,42,1))' }}
@@ -57,7 +57,7 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
                 </div>
 
                 <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-                    <header className="min-w-0 border-b border-slate-700/60 px-4 py-4 sm:px-6">
+                    <header className="min-w-0 border-b border-slate-700/60 px-4 py-3 sm:px-6 sm:py-4">
                         <div className="mx-auto flex w-full max-w-6xl items-center gap-3">
                             <button
                                 type="button"
@@ -90,7 +90,7 @@ export default function AppShell({ title, children, subtitle, subnav, bottomNav 
                         </div>
 
                         {subnav ? (
-                            <div className="mx-auto mt-3 w-full max-w-6xl min-w-0 overflow-x-auto scrollbar-hide">{subnav}</div>
+                            <div className="mx-auto mt-2 w-full max-w-6xl min-w-0 overflow-x-auto scrollbar-hide">{subnav}</div>
                         ) : null}
                     </header>
 

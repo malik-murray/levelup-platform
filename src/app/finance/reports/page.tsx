@@ -245,30 +245,6 @@ function computeRange(
 const cardClass =
     'rounded-lg border border-slate-800 bg-slate-900 p-4 text-xs';
 
-function FilterChip({
-    active,
-    onClick,
-    children,
-}: {
-    active: boolean;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
-                active
-                    ? 'border-amber-500 bg-amber-400 text-black'
-                    : 'border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
-            }`}
-        >
-            {children}
-        </button>
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
@@ -829,7 +805,7 @@ export default function ReportsPage() {
     // ----- Render -----------------------------------------------------------
 
     return (
-        <section className="space-y-4">
+        <section className="min-w-0 space-y-4">
             {/* Header */}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
@@ -841,9 +817,9 @@ export default function ReportsPage() {
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                     {/* Direction */}
-                    <div className="inline-flex rounded-full border border-slate-700 bg-slate-950 p-0.5">
+                    <div role="group" aria-label="Report type" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1 sm:w-auto">
                         {([
                             { id: 'expense' as Direction, label: 'Spending' },
                             { id: 'income' as Direction, label: 'Income' },
@@ -853,7 +829,8 @@ export default function ReportsPage() {
                                 key={opt.id}
                                 type="button"
                                 onClick={() => setDirection(opt.id)}
-                                className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                                aria-pressed={direction===opt.id}
+                                className={`min-h-11 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                                     direction === opt.id
                                         ? 'bg-amber-400 text-black'
                                         : 'text-slate-300 hover:bg-slate-800'
@@ -864,85 +841,39 @@ export default function ReportsPage() {
                         ))}
                     </div>
 
-                    {/* Group by */}
-                    <div className="inline-flex rounded-full border border-slate-700 bg-slate-950 p-0.5">
-                        {([
-                            { id: 'group' as GroupBy, label: 'By group' },
-                            { id: 'category' as GroupBy, label: 'By category' },
-                        ]).map(opt => (
-                            <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => setGroupBy(opt.id)}
-                                className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
-                                    groupBy === opt.id
-                                        ? 'bg-amber-400 text-black'
-                                        : 'text-slate-300 hover:bg-slate-800'
-                                }`}
-                            >
-                                {opt.label}
-                            </button>
-                        ))}
-                    </div>
-
-                    <label className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-[11px] text-slate-300">
-                        <input
-                            type="checkbox"
-                            className="h-3 w-3 accent-amber-400"
-                            checked={includeTransfers}
-                            onChange={e => setIncludeTransfers(e.target.checked)}
-                        />
-                        Include transfers
+                    <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm text-slate-300">
+                        Group by
+                        <select aria-label="Group report by" value={groupBy} onChange={e=>setGroupBy(e.target.value as GroupBy)}
+                            className="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200">
+                            <option value="group">Group</option>
+                            <option value="category">Category</option>
+                        </select>
                     </label>
                 </div>
             </div>
 
-            {/* Range filter row */}
-            <div className={`${cardClass} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-slate-400">Range:</span>
-                    {([
-                        { id: '1w' as RangePreset, label: '1W' },
-                        { id: '1m' as RangePreset, label: '1M' },
-                        { id: '3m' as RangePreset, label: '3M' },
-                        { id: '6m' as RangePreset, label: '6M' },
-                        { id: '12m' as RangePreset, label: '12M' },
-                        { id: 'ytd' as RangePreset, label: 'YTD' },
-                        { id: 'all' as RangePreset, label: 'All' },
-                        { id: 'custom' as RangePreset, label: 'Custom' },
-                    ]).map(opt => (
-                        <FilterChip
-                            key={opt.id}
-                            active={preset === opt.id}
-                            onClick={() => setPreset(opt.id)}
-                        >
-                            {opt.label}
-                        </FilterChip>
-                    ))}
-                </div>
-
-                {preset === 'custom' && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-                        <label className="flex items-center gap-1.5">
-                            <span className="text-slate-400">From</span>
-                            <input
-                                type="date"
-                                value={customStart ?? ''}
-                                onChange={e => setCustomStart(e.target.value || null)}
-                                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
-                            />
-                        </label>
-                        <label className="flex items-center gap-1.5">
-                            <span className="text-slate-400">To</span>
-                            <input
-                                type="date"
-                                value={customEnd ?? ''}
-                                onChange={e => setCustomEnd(e.target.value || null)}
-                                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
-                            />
-                        </label>
-                    </div>
-                )}
+            <div className={`${cardClass} flex min-w-0 flex-wrap items-end gap-3`}>
+                <label className="min-w-0 flex-1 text-sm font-medium text-slate-300 sm:flex-none">
+                    Date range
+                    <select aria-label="Report date range" value={preset} onChange={e=>setPreset(e.target.value as RangePreset)}
+                        className="mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100">
+                        <option value="1w">1 week</option><option value="1m">1 month</option><option value="3m">3 months</option><option value="6m">6 months</option><option value="12m">12 months</option><option value="ytd">Year to date</option><option value="all">All time</option><option value="custom">Custom</option>
+                    </select>
+                </label>
+                {preset==='custom'&&<div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2">
+                    <label className="block text-sm text-slate-300">From
+                        <input type="date" value={customStart??''} onChange={e=>setCustomStart(e.target.value||null)}
+                            className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm text-slate-100"/>
+                    </label>
+                    <label className="block text-sm text-slate-300">To
+                        <input type="date" value={customEnd??''} onChange={e=>setCustomEnd(e.target.value||null)}
+                            className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm text-slate-100"/>
+                    </label>
+                </div>}
+                <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
+                    <input type="checkbox" className="size-5 shrink-0 accent-amber-400" checked={includeTransfers} onChange={e=>setIncludeTransfers(e.target.checked)}/>
+                    Include transfers
+                </label>
             </div>
 
             {notification && (
@@ -1620,7 +1551,7 @@ export default function ReportsPage() {
                                 </ResponsiveContainer>
                             </div>
 
-                            <div className="max-h-72 overflow-y-auto">
+                            <div className="min-w-0 overflow-x-auto">
                                 <table className="w-full border-collapse text-[11px]">
                                     <thead>
                                         <tr className="border-b border-slate-800 text-left text-slate-400">
@@ -1774,7 +1705,7 @@ export default function ReportsPage() {
                                 : `No ${directionNoun(direction)} transactions in this view.`}
                         </p>
                     ) : (
-                        <div className="max-h-[420px] overflow-y-auto">
+                        <div className="min-w-0 overflow-x-auto">
                             <table className="w-full border-collapse text-[11px]">
                                 <thead>
                                     <tr className="border-b border-slate-800 text-left text-slate-400">
@@ -1870,7 +1801,7 @@ export default function ReportsPage() {
                         {emptyDirectionMessage(direction)}
                     </p>
                 ) : (
-                    <div className="max-h-[420px] overflow-y-auto">
+                    <div className="min-w-0 overflow-x-auto">
                         <table className="w-full border-collapse text-[11px]">
                             <thead>
                                 <tr className="border-b border-slate-800 text-left text-slate-400">

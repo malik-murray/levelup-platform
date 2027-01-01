@@ -2757,23 +2757,20 @@ export default function TransactionsPage() {
     // =========================================================
 
     return (
-        <section className="space-y-4 px-4 py-4 sm:px-6">
+        <section className="min-w-0 space-y-4 py-2 sm:py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 className="text-base sm:text-lg font-semibold">Transactions</h2>
-                    <p className="text-xs text-slate-400">
-                        {transactionWindow === 'month'
-                            ? 'View all activity for the selected month.'
-                            : 'View all activity across all time.'}
-                    </p>
+
                 </div>
 
-                <div className="flex items-center gap-3 text-xs sm:text-sm text-slate-300">
-                    <div className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 p-1">
+                <div className="flex min-w-0 flex-col gap-2 text-sm text-slate-300 sm:flex-row sm:items-center">
+                    <div role="group" aria-label="Transaction period" className="grid grid-cols-2 gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1">
                         <button
                             type="button"
                             onClick={() => setTransactionWindow('month')}
-                            className={`rounded px-2 py-1 text-[11px] ${
+                            aria-pressed={transactionWindow === 'month'}
+                            className={`min-h-11 rounded-md px-3 py-2 text-sm ${
                                 transactionWindow === 'month'
                                     ? 'bg-amber-400 font-semibold text-black'
                                     : 'text-slate-300 hover:bg-slate-800'
@@ -2784,7 +2781,8 @@ export default function TransactionsPage() {
                         <button
                             type="button"
                             onClick={() => setTransactionWindow('all')}
-                            className={`rounded px-2 py-1 text-[11px] ${
+                            aria-pressed={transactionWindow === 'all'}
+                            className={`min-h-11 rounded-md px-3 py-2 text-sm ${
                                 transactionWindow === 'all'
                                     ? 'bg-amber-400 font-semibold text-black'
                                     : 'text-slate-300 hover:bg-slate-800'
@@ -2793,27 +2791,29 @@ export default function TransactionsPage() {
                             All time
                         </button>
                     </div>
+                    <div className="flex min-w-0 items-center justify-between gap-2">
                     <button
                         type="button"
                         onClick={goToPrevMonth}
                         disabled={transactionWindow === 'all'}
-                        className="rounded-md border border-slate-700 bg-slate-950 px-4 py-2 hover:bg-slate-800 active:bg-slate-900 transition-colors"
+                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 hover:bg-slate-800 disabled:opacity-40 active:bg-slate-900 transition-colors"
                         aria-label="Previous month"
                     >
                         ◀
                     </button>
-                    <span className="min-w-[120px] text-center font-medium">
+                    <span className="min-w-0 flex-1 text-center font-medium sm:min-w-[8rem]">
                         {transactionWindow === 'month' ? monthLabel : 'All time'}
                     </span>
                     <button
                         type="button"
                         onClick={goToNextMonth}
                         disabled={transactionWindow === 'all'}
-                        className="rounded-md border border-slate-700 bg-slate-950 px-4 py-2 hover:bg-slate-800 active:bg-slate-900 transition-colors"
+                        className="min-h-11 min-w-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 hover:bg-slate-800 disabled:opacity-40 active:bg-slate-900 transition-colors"
                         aria-label="Next month"
                     >
                         ▶
                     </button>
+                    </div>
                 </div>
             </div>
 
@@ -3300,7 +3300,7 @@ export default function TransactionsPage() {
                             ✕
                         </button>
                     </div>
-                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                    <div className="space-y-3">
                         {bulkTransactions.map((tx, index) => (
                             <div key={index} className="rounded-md border border-slate-700 bg-slate-950 p-3 space-y-2">
                                 <div className="grid grid-cols-2 gap-2">
@@ -3511,15 +3511,15 @@ export default function TransactionsPage() {
 
             {/* 🆕 Action buttons */}
             {!showTransactionForm && !showBulkTransaction && (
-                <div className="flex justify-end gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
                     <button
                         type="button"
                         onClick={() => {
                             setShowBulkTransaction(true);
                         }}
-                        className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                        className="min-h-11 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
                     >
-                        Bulk Add
+                        Bulk add
                     </button>
                     <button
                         type="button"
@@ -3527,40 +3527,24 @@ export default function TransactionsPage() {
                             setShowTransactionForm(true);
                             setTransactionType('transaction');
                         }}
-                        className="rounded-md bg-amber-400 px-3 py-2 text-xs font-semibold text-black hover:bg-amber-300"
+                        className="min-h-11 rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-black hover:bg-amber-300"
                     >
-                        + Add Transaction
+                        + Add transaction
                     </button>
                 </div>
             )}
 
-            {/* 🆕 CSV/PDF import panel */}
-            <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] uppercase text-slate-400">
-                            Import from bank statement
-                        </p>
-                        <p className="text-[11px] text-slate-300">
-                            Upload a CSV or PDF bank statement (date, description, amount).
-                        </p>
-                    </div>
-                    <input aria-label="Import transactions file"
-                        type="file"
-                        accept=".csv,.pdf"
-                        onChange={handleFileUpload}
-                        disabled={importing}
-                        className="text-[11px] file:mr-2 file:rounded-md file:border file:border-slate-700 file:bg-slate-800 file:px-2 file:py-1 file:text-[11px] file:text-slate-100 hover:file:bg-slate-700"
-                    />
-                </div>
-                
+            {/* Import panel */}
+            <details className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-2">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Import bank statement (CSV or PDF)</summary>
+                <div className="space-y-3 pb-3">
                 {/* Account selection for imports */}
                 <div className="space-y-1">
-                    <label className="block text-[10px] text-slate-400">
-                        Account (required for duplicate detection & auto-categorization)
+                    <label className="block text-sm text-slate-300">
+                        Import account (required)
                     </label>
                     <select aria-label="Import account"
-                        className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px]"
+                        className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                         value={importAccountId}
                         onChange={async (e) => {
                             const newAccountId = e.target.value;
@@ -3580,11 +3564,19 @@ export default function TransactionsPage() {
                     </select>
                 </div>
                 
-                <p className="text-[10px] text-slate-500">
-                    Tip: Export your bank statement as CSV with columns like:
-                    <span className="font-mono"> date, description, amount</span>, or upload a PDF statement.
-                </p>
-            </div>
+
+                    <label className="block text-sm text-slate-300">Statement file
+                        <input aria-label="Import transactions file"
+                        type="file"
+                        accept=".csv,.pdf"
+                        onChange={handleFileUpload}
+                        disabled={importing}
+                        className="block w-full min-w-0 text-sm file:mr-2 file:rounded-lg file:border file:border-slate-700 file:bg-slate-800 file:px-3 file:py-3 file:text-sm file:text-slate-100 hover:file:bg-slate-700"
+                    />
+                    </label>
+                    <p className="text-xs text-slate-400">CSV columns: date, description, amount. PDF statements are also supported.</p>
+                </div>
+            </details>
 
             {/* 🆕 Import Preview Panel */}
             {pendingImportTransactions.length > 0 && (
