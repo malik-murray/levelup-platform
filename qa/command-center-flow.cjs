@@ -77,10 +77,9 @@ async function exerciseUnauthenticatedCommandCenter(page,origin){
 }
 async function salesQueueGroup(page){
   await heading(page,'Sales Command Center');
-  const mobile=page.getByRole('group',{name:'Outreach queues'});
-  const desktop=page.getByRole('group',{name:'Sales workspace'});
-  const group=(await mobile.isVisible())?mobile:desktop;
-  await group.waitFor({timeout:45000});
+  const width=page.viewportSize()?.width||0;
+  const group=page.getByRole('group',{name:width<640?'Outreach queues':'Sales workspace'});
+  await group.waitFor({state:'visible',timeout:45000});
   return group;
 }
 async function exerciseSalesQueues(page){
