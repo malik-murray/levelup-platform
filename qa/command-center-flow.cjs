@@ -76,20 +76,24 @@ async function exerciseUnauthenticatedCommandCenter(page,origin){
   assert.equal(await page.getByRole('heading',{name:'Agent Command Center',exact:true}).count(),0,'Guest page exposed Command Center');
 }
 async function salesQueueGroup(page){
-  await heading(page,'Sales Command Center');
+  try { await heading(page,'Sales Command Center'); }
+  catch { throw Error('sales-heading'); }
   const width=page.viewportSize()?.width||0;
   const group=page.getByRole('group',{name:width<640?'Outreach queues':'Sales workspace'});
-  await group.waitFor({state:'visible',timeout:45000});
+  try { await group.waitFor({state:'visible',timeout:45000}); }
+  catch { throw Error('sales-group'); }
   return group;
 }
 async function exerciseSalesQueues(page){
   const queues=await salesQueueGroup(page);
   const linkedin=queues.getByRole('button',{name:'LinkedIn queue',exact:true});
   const email=queues.getByRole('button',{name:'Email queue',exact:true});
-  await linkedin.click({timeout:45000});
-  assert.equal(await linkedin.getAttribute('aria-pressed'),'true','LinkedIn queue did not become active');
-  await email.click({timeout:45000});
-  assert.equal(await email.getAttribute('aria-pressed'),'true','Email queue did not become active');
+  try { await linkedin.click({timeout:45000}); }
+  catch { throw Error('sales-linkedin-click'); }
+  if(await linkedin.getAttribute('aria-pressed')!=='true') throw Error('sales-linkedin-pressed');
+  try { await email.click({timeout:45000}); }
+  catch { throw Error('sales-email-click'); }
+  if(await email.getAttribute('aria-pressed')!=='true') throw Error('sales-email-pressed');
 }
 async function exerciseCommandCenter(page,origin,options={}){
   const record=label=>options.record?.(label);
@@ -188,7 +192,8 @@ async function exerciseCommandCenter(page,origin,options={}){
   await gotoPath(page,origin,CENTER+'?view=sales');
   await assertCenterUrl(page,origin,'sales');
   await exerciseSalesQueues(page);
-  await overflow(page);
+  try { await overflow(page); }
+  catch { throw Error('sales-overflow'); }
   record('sales-queues');
 
   stage('standalone-auth');
