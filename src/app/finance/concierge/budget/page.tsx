@@ -136,13 +136,23 @@ export default function ConciergeBudgetPage() {
                 return;
             }
 
-            // 2. No plan for this month — inherit the most recent approved plan from an
+            // 2. Show a saved, unapproved draft before inheriting an older plan.
+            const { data: drafts, error: draftError } = await supabase.from('budget_plans').select('*').eq('user_id', user.id).eq('month', month).eq('status', 'draft').order('generated_at', { ascending: false }).limit(1);
+            if (draftError) throw draftError;
+            const draft = drafts?.[0];
+            if (draft) {
+                const items = await loadItemsWithSpend(user.id, draft.id, month);
+                setBudgetPlan({ ...draft, items } as BudgetPlanWithItems);
+                return;
+            }
+            // 3. No plan for this month — inherit the most recent approved plan from an
             //    earlier month (lazy carry-forward). Regenerating this month overrides it.
             const { data: priorPlans } = await supabase
                 .from('budget_plans')
                 .select('*')
                 .eq('user_id', user.id)
                 .lt('month', month)
+                .eq('status', 'active')
                 .not('metadata->>approved_at', 'is', null)
                 .order('month', { ascending: false })
                 .limit(1);
@@ -248,9 +258,9 @@ export default function ConciergeBudgetPage() {
     );
 
     const remaining = totalBudget - totalSpent;
-    const isApproved = Boolean(budgetPlan?.metadata?.approved_at) && !carriedForwardFrom;
+    const isApproved = Boolean(budgetPlan?.metadata?.approved_at) && !carriedForwardFrom && budgetPlan?.status === 'active';
 
-    const monthLabel = new Date(month + '-01').toLocaleDateString('en-US', {
+    const monthLabel = new Date(month + '-01T12:00:00').toLocaleDateString('en-US', {
         month: 'long',
         year: 'numeric',
     });
@@ -348,7 +358,7 @@ export default function ConciergeBudgetPage() {
             <>
                 {goalFormModal}
                 <div className="max-w-4xl mx-auto px-4 py-8">
-                    <h1 className="text-2xl font-bold mb-6">Budget Plan</h1>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-6"><h1 className="text-2xl font-bold">Budget Plan</h1><label className="flex items-center gap-2 text-sm font-medium">Budget month<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label></div>
                     {error && (
                         <div className="mb-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 text-red-800 dark:text-red-200">
                             {error}
@@ -373,6 +383,35 @@ export default function ConciergeBudgetPage() {
         );
     }
 
+    // A draft is a proposal, never available cash or an applied spending limit.
+    if (budgetPlan.status === 'draft') {
+        const raw: unknown = budgetPlan.metadata?.planning_unmapped;
+        const pending = Array.isArray(raw) ? raw.slice(0,100).flatMap((r: unknown) => {
+            if (!r || typeof r !== 'object') return [];
+            const item = r as Record<string,unknown>;
+            const amount = typeof item.amount === 'number' ? item.amount : NaN;
+            return typeof item.label === 'string' && Number.isFinite(amount) && amount >= 0
+                ? [{label:item.label.slice(0,100),amount,note:typeof item.note==='string'?item.note.slice(0,250):''}] : [];
+        }) : [];
+        const proposed = totalBudget + pending.reduce((sum,row)=>sum+row.amount,0);
+        return <div className="mx-auto max-w-4xl space-y-4 px-4 py-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-bold">Budget draft</h1>
+                <label className="flex items-center gap-2 text-sm font-medium">Budget month<input type="month" className="rounded-lg border border-slate-500/40 bg-transparent p-2" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
+            </div>
+            <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Review required. This plan is not applied to your active budget. Proposed allocations are not spendable cash; verify remaining obligations and timing first.</p>
+            <div className="rounded-lg border border-slate-500/30 p-4">
+                <p className="text-sm text-slate-500">Total proposed allocation (including unmapped categories)</p>
+                <p className="text-2xl font-semibold tabular-nums">${fmt(proposed)}</p>
+                <div className="mt-4 divide-y divide-slate-500/20">
+                    {budgetPlan.items.map(item=><div key={item.id} className="flex justify-between gap-3 py-2 text-sm"><div>{item.category_name}{item.guardrail_reason&&<p className="text-xs text-slate-500">{item.guardrail_reason}</p>}</div><span className="font-medium tabular-nums">${fmt(item.amount)}</span></div>)}
+                    {pending.map((item,i)=><div key={item.label+i} className="flex justify-between gap-3 py-2 text-sm"><div>{item.label}<p className="text-xs text-slate-500">{item.note||'Category mapping requires review.'}</p></div><span className="font-medium tabular-nums">${fmt(item.amount)}</span></div>)}
+                </div>
+            </div>
+            <a href="/finance/agent" className="inline-block rounded-lg border border-slate-500/40 px-3 py-2 text-sm font-medium">Review paycheck plan</a>
+        </div>;
+    }
+
     // Header bar: available-to-spend (budget) split into spent vs remaining. When overspent,
     // the whole bar is spent and the overage is called out separately.
     const spentPct = totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
@@ -387,7 +426,8 @@ export default function ConciergeBudgetPage() {
                         <h1 className="text-2xl font-bold">Budget Plan</h1>
                         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{monthLabel}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm font-medium">Budget month<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
                         <button
                             onClick={openGoalForm}
                             className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors"
@@ -435,7 +475,7 @@ export default function ConciergeBudgetPage() {
                 <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-5 border border-slate-200 dark:border-slate-800">
                     <div className="flex items-end justify-between flex-wrap gap-2 mb-3">
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Available to spend</p>
+                            <p className="text-xs text-slate-500 uppercase">Budget allocation</p>
                             <p className="text-3xl font-bold">${fmt(totalBudget)}</p>
                         </div>
                         <div className="text-right">
