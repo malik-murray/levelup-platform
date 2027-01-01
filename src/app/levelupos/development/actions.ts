@@ -7,13 +7,15 @@ import { approvalPatch, DEV_SETTINGS, DEV_TASKS, TASK_FIELDS, VALID_UUID, type D
 const PAGE='/levelupos/development';
 const value=(data:FormData,key:string)=>String(data.get(key)??'').trim();
 export async function developmentAction(data:FormData) {
+  const inCenter=value(data,'center')==='1';
+  const resultPath=(result:string)=>inCenter?'/levelupos/chief-of-staff?view=work&result='+result:PAGE+'?result='+result;
   const auth=await getAuthenticatedUser();
   if(!auth) redirect('/login');
   if(await resolveAccessTierForUser(auth.user,auth.supabase)!=='full') redirect('/upgrade?app=levelupos');
   // Explicitly provisioned owner only. Clients have read grants but never direct writes.
   const userId=auth.user.id;
   const {data:settings,error:settingsError}=await auth.supabase.from(DEV_SETTINGS).select('enabled,updated_at').eq('user_id',userId).maybeSingle();
-  if(!settings || settingsError) redirect(PAGE+'?result=unavailable');
+  if(!settings || settingsError) redirect(resultPath('unavailable'));
   const db=getServiceRoleSupabase();
   const action=value(data,'action');
   const now=new Date().toISOString();
@@ -50,6 +52,7 @@ export async function developmentAction(data:FormData) {
     }
   }
   revalidatePath(PAGE);
-  redirect(PAGE+'?result='+result);
+  revalidatePath('/levelupos/chief-of-staff');
+  redirect(resultPath(result));
 }
 
