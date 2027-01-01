@@ -1,4 +1,5 @@
 'use client';
+import AgentCharacter from './AgentCharacter';
 
 import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -81,12 +82,12 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
   const route=entry?screenRoute(entry.screen):undefined;
   return createPortal(<details data-design-review className="mb-4 rounded-2xl border border-white/10 bg-[#0d1421] text-slate-100"
     onToggle={()=>{setBrief('');}}>
-    <summary className="cursor-pointer px-4 py-3 font-semibold text-[#ffe066]">Design &amp; UX
+    <summary className="cursor-pointer px-4 py-3 font-semibold text-[#ffe066]"><span className="inline-flex items-center gap-2"><AgentCharacter id="design" size={34}/>Design &amp; UX</span>
       <span className="ml-2 text-xs font-normal text-slate-300">{history.length} saved views</span>
     </summary>
     <div className="grid min-w-0 gap-3 px-4 pb-4 text-sm">
       <p className="text-slate-300">Visit any supported app page, including Finance, to scan it. The most recent view per screen and screen-size class stays in this browser. These checks flag possible issues for review.</p>
-      <a className="text-xs font-medium underline underline-offset-4" href="https://github.com/malik-murray/levelup-platform/actions/workflows/levelup-qa.yml" target="_blank" rel="noopener noreferrer">Automated mobile &amp; desktop QA reports</a>
+      <a className="text-xs font-medium underline underline-offset-4" href="https://github.com/malik-murray/levelup-platform/actions/workflows/levelup-qa.yml" target="_blank" rel="noopener noreferrer"><span className="inline-flex items-center gap-2"><AgentCharacter id="reliability" size={32}/>Automated mobile &amp; desktop QA reports</span></a>
       {notice && <p role="status">{notice}</p>}
       {entry ? <>
         <select aria-label="Reviewed view" className="min-h-11 w-full min-w-0 rounded-xl border border-white/20 bg-slate-900 px-2"
@@ -120,4 +121,5 @@ export default function DesignAgent({owner,path}:{owner:string;path:string}) {
     </div>
   </details>,slot);
 }
+
 

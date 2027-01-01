@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import AgentCharacter from '@/components/AgentCharacter';
+import {AGENT_CHARACTERS,type CharacterId} from '@/lib/levelupos/agent-characters';
 import ChiefPanel from '@/app/levelupos/chief-of-staff/ChiefPanel';
 import { useState } from 'react';
 import { changeLabel, marketStatus } from '@/lib/levelupos/market-agent';
@@ -19,7 +21,8 @@ const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateS
 
 export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardPreview|null;failed:boolean;refresh:()=>void}) {
     const [filter,setFilter]=useState('Sales');
-    const names=['Sales','Career','Finance','Funding','Contracts','Markets'];
+    const names=['Sales','Career','Finance','Funding','Contracts','Markets'] as const;
+    const characters:Record<typeof names[number],CharacterId>={Sales:'sales',Career:'career',Finance:'finance',Funding:'funding',Contracts:'contracting',Markets:'markets'};
     const sales = data?.sales, career = data?.career, finance = data?.finance, funding = data?.funding, contracts = data?.contracts, markets = data?.markets;
     const loading = !data && !failed;
     const latest = sales?.latest;
@@ -27,14 +30,14 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
     return <section aria-label="AI agents" className="mb-6 text-slate-100">
         <details open className="mb-4 rounded-2xl border border-white/10">
             <summary className="cursor-pointer px-4 py-3 text-base font-semibold text-[#ffe066]">
-                Chief of Staff
+                <span className="inline-flex items-center gap-2"><AgentCharacter id="chief" size={34}/>Chief of Staff</span>
             </summary>
             <ChiefPanel compact />
         </details>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Agents</h2>
             <div className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
-<Link href="/levelupos/performance" className="py-3 hover:text-white">Usage</Link>
+<Link href="/levelupos/performance" className="inline-flex items-center gap-1.5 py-2 hover:text-white"><AgentCharacter id="usage" size={28}/>Usage</Link>
                 <Link href="/levelupos/ask" className="py-3 hover:text-white">Inbox</Link>
                 <Link href="/levelupos/context" className="py-3 hover:text-white">Context</Link>
                 <button type="button" onClick={() => void refresh()} className="py-3 hover:text-white">Refresh</button>
@@ -43,8 +46,8 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
         <div role="group" aria-label="Select agent" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 text-sm sm:grid-cols-6">
             {names.map(name => (
                 <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}
-                    className="h-11 rounded-lg text-slate-300 hover:bg-white/5 aria-pressed:bg-amber-400/15 aria-pressed:font-semibold aria-pressed:text-[#ffe066]">
-                    {name}
+                    className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-slate-300 hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-amber-400 aria-pressed:bg-amber-400/15 aria-pressed:font-semibold aria-pressed:text-[#ffe066]">
+                    <AgentCharacter id={characters[name]} size={44}/><span className="text-xs font-semibold">{AGENT_CHARACTERS[characters[name]].name}</span><span className="text-[11px]">{name}</span>
                 </button>
             ))}
         </div>
@@ -156,5 +159,6 @@ export default function AgentPreviewCards({data,failed,refresh}:{data:DashboardP
         </div>
     </section>;
 }
+
 
 
