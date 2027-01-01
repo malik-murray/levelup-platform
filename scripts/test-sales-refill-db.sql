@@ -4,7 +4,8 @@ begin;
 insert into auth.users (id,aud,role,email,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000000191','authenticated','authenticated','refill-fixture-a@example.test','{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000000192','authenticated','authenticated','refill-fixture-b@example.test','{}','{}',now(),now()),
-('00000000-0000-4000-8000-000000000190','authenticated','authenticated','refill-fixture-c@example.test','{}','{}',now(),now());
+('00000000-0000-4000-8000-000000000190','authenticated','authenticated','refill-fixture-c@example.test','{}','{}',now(),now()),
+('00000000-0000-4000-8000-000000000189','authenticated','authenticated','refill-fixture-d@example.test','{}','{}',now(),now());
 set local role service_role;
 do $test$
 declare
@@ -95,6 +96,24 @@ begin
  if public.levelupos_sales_email_ready_reserve(c)<>101 or public.levelupos_sales_linkedin_ready_reserve(c)<>1 then raise exception 'LinkedIn fill counts failed'; end if;
 end;
 $linkedin$;
+-- The same three rows as the TypeScript reserve regression: whitespace, invalid primary
+-- with valid alternate, and duplicate alternate/primary. SQL must count exactly one email.
+do $parity$
+declare d uuid:='00000000-0000-4000-8000-000000000189'; 
+begin
+  insert into public.levelupos_sales_prospects(user_id,firm_key,source_id,title,rank,fit,outlook,reason,blocker,source,recipient,suggested_channel,suggestions,draft,research_domain,research_evidence)
+  select d,'parity '||n,'parity-'||n,'Parity '||n,n,'5/10','Fixture','Fixture','Fixture','https://example.test',email,'email',suggestions,draft,'parity-'||n||'.example.test',evidence
+  from (values
+    (1,'work@example.test','{"email_body":""}'::jsonb,jsonb_build_object('channel','email','destination','work@example.test','subject','Fixture','body',U&'\00A0\000A\0009'),'{}'::jsonb),
+    (2,'invalid@bad','{"email_body":"Email","linkedin_body":"LinkedIn"}'::jsonb,'{"channel":"email","destination":"invalid@bad","subject":"Fixture","body":"Email"}'::jsonb,'{"alternatives":{"email":{"destination":"verified@example.test","source":"https://example.test/team"},"linkedin":{"destination":"https://www.linkedin.com/in/example-person/","source":"https://example.test/team"}}}'::jsonb),
+    (3,'VERIFIED@example.test','{"email_body":"Email","linkedin_body":"LinkedIn"}'::jsonb,'{"channel":"email","destination":"VERIFIED@example.test","subject":"Fixture","body":"Email"}'::jsonb,'{"alternatives":{"linkedin":{"destination":"https://www.linkedin.com/in/example-person/extra","source":"https://example.test/team"}}}'::jsonb)
+  ) f(n,email,suggestions,draft,evidence);
+  if public.levelupos_sales_email_ready_reserve(d)<>1 or public.levelupos_sales_linkedin_ready_reserve(d)<>1 then raise exception 'Reserve parity regression'; end if;
+  if public.levelupos_sales_ready_email('a..b@example.test') or public.levelupos_sales_ready_email('invalid@bad') or public.levelupos_sales_body_present(U&'\FEFF\00A0\0009') then raise exception 'Malformed or blank input accepted'; end if;
+  if public.levelupos_sales_linkedin_destination('{"channel":"linkedin","destination":"https://www.linkedin.com/in/example-person/extra"}','{"contact":{"channel":"linkedin","destination":"https://www.linkedin.com/in/another/extra","url":"https://example.test/team"},"alternatives":{"linkedin":{"destination":"https://www.linkedin.com/in/example-person/","source":"https://example.test/team"}}}') is distinct from 'https://www.linkedin.com/in/example-person/' then raise exception 'LinkedIn alternate precedence regression'; end if;
+end;
+$parity$;
+
 reset role;
 rollback;
 select 'Synthetic refill DB tests passed; transaction rolled back' as result;
