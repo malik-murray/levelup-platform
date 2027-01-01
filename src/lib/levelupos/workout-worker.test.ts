@@ -14,12 +14,12 @@ test('prices uncached, cached and output tokens, missing counts remain unpriced'
   expect(measure('gpt-6-luna', { output: [] }).estimated_usd).toBeNull();
 });
 test.each([true, false])(
-  'records phase-specific usage without prompt content; manager succeeds = %s',
+  'uses zero-token local execution; supported request = %s',
   async (ok) => {
     const events: Record<string, unknown>[] = [];
     const save = jest.fn();
     const db = {
-      rpc: async () => ({ data: [{ user_id: 'owner', id: 'job', request: 'example request' }] }),
+      rpc: async () => ({ data: [{ user_id: 'owner', id: 'job', request: ok ? 'Create a 20 minute walking workout' : 'Create a workout after knee surgery' }] }),
       from: () => ({
         select: () => ({eq:()=>({maybeSingle:async()=>({data:{block_paid:false},error:null})})}),
         upsert: async (row: Record<string, unknown>) => {
@@ -33,22 +33,16 @@ test.each([true, false])(
         },
       }),
     } as unknown as SupabaseClient;
-    const fetcher = jest
-      .spyOn(global, 'fetch')
-      .mockImplementation(async () =>
-        Response.json({
-          model: 'gpt-6-luna',
-          status: ok ? 'completed' : 'incomplete',
-          usage: { input_tokens: 100, output_tokens: 20 },
-          output: [{ type: 'message', content: [{ type: 'output_text', text: 'example brief' }] }],
-        }),
-      );
+    const fetcher = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('External I/O prohibited'));
     expect(await processWorkout(db)).toBe(ok ? 'completed' : 'failed');
-    expect(fetcher).toHaveBeenCalledTimes(ok ? 2 : 1);
-    expect(events.map((x) => x.agent)).toEqual(ok ? ['manager','workout'] : ['manager']);
-    expect(events.map((x) => x.event_key)).toEqual(ok ? ['manager:job', 'workout:job'] : ['manager:job']);
-    expect(JSON.stringify(events)).not.toContain('example');
-    if (ok) expect(fetcher.mock.calls[1][1]?.body).toContain('example brief');
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(events.map(x=>x.agent)).toEqual(ok ? ['manager','workout'] : []);
+    if(ok) {
+      expect(events.every(x=>x.estimated_usd===0&&x.input_tokens===0&&x.output_tokens===0)).toBe(true);
+      expect(JSON.stringify(events)).not.toContain('walking workout');
+      expect(save.mock.calls[0][0].output).toContain('20 minutes');
+    }
     expect(save).toHaveBeenCalledTimes(1);
   },
 );
+

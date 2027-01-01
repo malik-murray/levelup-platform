@@ -1,4 +1,3 @@
-import { assertPaidAllowed, PaidAIBlocked } from '@/lib/levelupos/cost-server';
 import { localQueue } from '@/lib/levelupos/workout-worker';
 import { resolveAccessTierForUser } from '@/lib/access/getUserAccess';
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,10 +26,10 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
     if (!auth) return NextResponse.json({ error: 'Sign in to view your runs.' }, { status: 401 });
+    if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full')
+      return NextResponse.json({ error: 'Full access required.' }, { status: 403 });
     let result;
     if (localQueue()) {
-      if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full')
-        return NextResponse.json({ error: 'Full access required.' }, { status: 403 });
       const runs = await auth.supabase
         .from('levelupos_workout_jobs')
         .select('id,status,request,output,error,created_at')
@@ -41,9 +40,19 @@ export async function GET(request: NextRequest) {
       result = { jobs: runs.data.map((row) => ({ ...row, created_at: Date.parse(row.created_at) / 1000 })) };
     } else {
       const health = await agentBackend('health');
-      if (!health.ready) throw new AgentBackendError(503, 'Agent backend is not ready.');
+      if (!health.ready || health.execution_mode !== 'local' || health.paid_ai !== false)
+        throw new AgentBackendError(503, 'Local-only agent backend is not ready.');
       // Never accept a caller-supplied user ID or arbitrary upstream path.
       result = await agentBackend(`jobs?user_id=${encodeURIComponent(auth.user.id)}`);
+      try {
+        const saved = await auth.supabase.from('levelupos_workout_jobs')
+          .select('id,status,request,output,error,created_at').eq('user_id', auth.user.id)
+          .order('created_at',{ascending:false}).limit(20);
+        if (saved.error) throw new Error('Prior history unavailable');
+        const existing: Array<{id:string;created_at:number}> = Array.isArray(result.jobs) ? result.jobs : [];
+        const merged = [...existing,...saved.data.map(row=>({...row, created_at:Date.parse(row.created_at)/1000}))];
+        result.jobs = [...new Map(merged.map(row=>[row.id,row] as const)).values()].sort((a,b)=>b.created_at-a.created_at).slice(0,20);
+      } catch { console.warn('Prior local workout history unavailable'); }
       const events = workoutEvents(auth.user.id, result.usage);
       if (events.length) {
         try {
@@ -107,8 +116,6 @@ export async function POST(request: NextRequest) {
       );
     if ((await resolveAccessTierForUser(auth.user, auth.supabase)) !== 'full')
       return NextResponse.json({error:'Full access required.'},{status:403});
-    try { await assertPaidAllowed(getServiceRoleSupabase(),auth.user.id); }
-    catch (e) { return NextResponse.json({error:e instanceof PaidAIBlocked ? e.message : 'Cost controls unavailable.'},{status:e instanceof PaidAIBlocked ? 429 : 503}); }
     if (localQueue()) {
       const run = await getServiceRoleSupabase().rpc('levelupos_submit_workout', {
         owner_id: auth.user.id,
@@ -121,6 +128,9 @@ export async function POST(request: NextRequest) {
       if (run.data.error) throw new AgentBackendError(409, 'A workout is already queued or running.');
       return NextResponse.json(run.data, { status: 202, headers: { 'Cache-Control': 'no-store' } });
     }
+    const health = await agentBackend('health');
+    if (!health.ready || health.execution_mode !== 'local' || health.paid_ai !== false)
+      throw new AgentBackendError(503, 'Local-only agent backend is not ready.');
     const result = await agentBackend('jobs', {
       method: 'POST',
       body: JSON.stringify({ ...parsed.data, user_id: auth.user.id }),

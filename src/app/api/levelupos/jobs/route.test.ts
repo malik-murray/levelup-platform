@@ -5,7 +5,7 @@ import { agentBackend } from '@/lib/levelupos/client';
 
 jest.mock('@/lib/auth/getAuthenticatedUser', () => ({ getAuthenticatedUser: jest.fn(), getServiceRoleSupabase: jest.fn() }));
 jest.mock('@/lib/access/getUserAccess', () => ({resolveAccessTierForUser: async()=> 'full'}));
-jest.mock('@/lib/levelupos/cost-server', () => ({ assertPaidAllowed: jest.fn(async()=>undefined), PaidAIBlocked: class extends Error {} }));
+jest.mock('@/lib/levelupos/workout-worker', () => ({ localQueue: () => false }));
 jest.mock('@/lib/levelupos/client', () => ({
     ...jest.requireActual('@/lib/levelupos/client'), agentBackend: jest.fn(),
 }));
@@ -42,14 +42,14 @@ test('rejects cross-origin and form-like submissions', async () => {
 
 test('injects verified identity and returns promptly with accepted job', async () => {
     auth.mockResolvedValue({ user: { id: 'verified-user' } } as Awaited<ReturnType<typeof getAuthenticatedUser>>);
-    backend.mockResolvedValue({ id: 'saved-job', status: 'queued' });
+    backend.mockResolvedValueOnce({ready:true, execution_mode:'local', paid_ai:false}).mockResolvedValue({ id: 'saved-job', status: 'queued' });
     const requestId = crypto.randomUUID();
     const response = await POST(request({ message: 'Build a workout', request_id: requestId }));
     expect(response.status).toBe(202);
     expect(backend).toHaveBeenCalledWith('jobs', {
         method: 'POST', body: JSON.stringify({ message: 'Build a workout', request_id: requestId, user_id: 'verified-user' }),
     });
-    backend.mockResolvedValueOnce({ ready: true }).mockResolvedValueOnce({ jobs: [] });
+    backend.mockResolvedValueOnce({ ready: true, execution_mode:'local', paid_ai:false }).mockResolvedValueOnce({ jobs: [] });
     await GET(new NextRequest('http://localhost/api/levelupos/jobs?user_id=someone-else'));
     expect(backend).toHaveBeenCalledWith('health');
     expect(backend).toHaveBeenLastCalledWith('jobs?user_id=verified-user');
@@ -60,6 +60,14 @@ test('does not report a connection when the worker is not ready', async () => {
     auth.mockResolvedValue({ user: { id: 'verified-user' } } as Awaited<ReturnType<typeof getAuthenticatedUser>>);
     backend.mockResolvedValue({ ready: false });
     const response = await GET(new NextRequest('http://localhost/api/levelupos/jobs'));
+    expect(response.status).toBe(503);
+    expect(backend).toHaveBeenCalledTimes(1);
+});
+
+test('fails closed if a remote backend does not explicitly guarantee local-only execution', async () => {
+    auth.mockResolvedValue({user:{id:'verified-user'}} as Awaited<ReturnType<typeof getAuthenticatedUser>>);
+    backend.mockResolvedValue({ready:true});
+    const response=await POST(request({message:'Create a walking workout',request_id:crypto.randomUUID()}));
     expect(response.status).toBe(503);
     expect(backend).toHaveBeenCalledTimes(1);
 });

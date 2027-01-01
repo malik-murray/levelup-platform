@@ -25,7 +25,7 @@ export async function agentBackend(path: string, init: RequestInit = {}) {
         const messages: Record<number, string> = {
             409: 'You already have an active run. Refresh its status below.',
             429: 'Daily run limit reached. Try again after midnight UTC.',
-            503: 'Agent backend is not ready. Check its deployment and model credentials.',
+            503: 'Agent backend is not ready. Check its deployment and database connection.',
         };
         throw new AgentBackendError(messages[response.status] ? response.status : 502,
             messages[response.status] ?? 'Agent backend returned an error.');

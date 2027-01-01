@@ -1,0 +1,28 @@
+name: AgentOS local-only checks
+on:
+  pull_request:
+    paths:
+      - 'services/agentos/**'
+      - '.github/workflows/agentos-local.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/agentos/**'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: services/agentos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest httpx
+      - run: python -m pytest tests -q
