@@ -22,6 +22,7 @@ test('100 ranked drafts require separate manual batches of at most 20', async ()
     await act(async()=>root.render(<EmailQueue leads={leads} total={100} busy={false}
       connected="malik@levelupsolutions1.com" setBusy={jest.fn()} replaceLead={jest.fn()} refresh={jest.fn()}/>));
     expect(boxes()).toHaveLength(100);
+    expect(container.textContent).toContain('Unused email drafts: 100 / 100');
     await act(async()=>button('Select top 20').click());
     const selected=boxes().filter(b=>b.checked);
     expect(selected).toHaveLength(20);

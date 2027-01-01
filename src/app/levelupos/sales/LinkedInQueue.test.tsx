@@ -28,6 +28,7 @@ test('LinkedIn queue approves saved messages and records only an explicitly conf
   try{
     await act(async()=>render());
     expect(container.querySelectorAll('article')).toHaveLength(1);
+    expect(container.textContent).toContain('Unused LinkedIn drafts:');
     await act(async()=>button('Approve this draft').click());
     expect(mock).toHaveBeenCalledTimes(2);
     expect(container.querySelectorAll('article')).toHaveLength(0);
