@@ -37,7 +37,7 @@ Official references:
 
 ## Testing
 
-Node 22.18+ dependency-free tests: node --test scripts/test-sales-domain.mjs scripts/test-sales-research.mjs.
+Node 22.18+ dependency-free tests: node --test scripts/test-sales-domain.mjs scripts/test-sales-research.mjs scripts/test-sales-queue.mjs.
 Run the normal repository Next.js type check, lint and build with installed dependencies. The mocked provider tests do not call OpenAI or exercise live Supabase. The isolated SQL test uses fictional fixture users and a rolled-back transaction; it is not a live production migration. Independently confirm actual provider output contains open-page actions and returned source metadata; fail closed if it doesn't.
 
 Not in this change: automatic email/LinkedIn outreach, response sync, calendar, proposals, or guaranteed 20 results/day. The AI gathers and vets; Malik reviews and approves before any contact.
@@ -66,4 +66,7 @@ The deterministic 10-point rubric is pain (3 for documented manual work, respons
 
 The existing research evidence JSON keeps the `job` field as a backward-compatible primary evidence reference; for non-hiring records its title is the actual signal category and application is empty. Version, links, financial mechanism and score breakdown live in `research_evidence.opportunity`. Use the version-aware `toRow` conversion; never synthesize an application or job. No database migration is required. External count caps remain 1,000 actually screened and 100 inserted, with up to 120 qualifying rows to account for deduplication. Additional discovery results can be tracked separately from actual screens.
 
-Run `node --test scripts/test-sales-research.mjs scripts/test-sales-domain.mjs` using synthetic fixtures, then typecheck and build. Enable v2 in the external task only once main and the production UI have been verified. Keep owner verification, source checks, deduplication and manual review unchanged.
+Run `node --test scripts/test-sales-research.mjs scripts/test-sales-domain.mjs scripts/test-sales-queue.mjs` using synthetic fixtures, then typecheck and build. Enable v2 in the external task only once main and the production UI have been verified. Keep owner verification, source checks, deduplication and manual review unchanged.
+
+## Unused draft inventory
+Daily external intake still claims once per Eastern day and may insert up to 100 qualified prospects. After the additive 100/100 migration, unused inventory aims for 100 email-ready drafts and 100 LinkedIn-ready drafts. Supplemental refill is documented in `docs/LEVELUPOS_SALES_REFILL.md`. V2 still requires a sourced public business email for qualified external rows. A sourced LinkedIn destination is optional; missing LinkedIn does not disqualify email-ready inventory. Native paid research remains disabled unless separately approved. No outreach.

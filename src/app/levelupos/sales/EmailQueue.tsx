@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { canApprove, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
 import { eligibleForEmailReview, reviewerPassed, sameEmail } from '@/lib/levelupos/sales-email-review';
 import { outcomeEmailDraft } from '@/lib/levelupos/sales-email';
+import { countReadyReserves, reserveLabel } from '@/lib/levelupos/sales-queue';
 
 const sender = 'malik@levelupsolutions1.com';
 const base = '/api/levelupos/sales';
@@ -186,7 +187,7 @@ export default function EmailQueue({leads,busy,setBusy,connected,replaceLead,ref
   </div>;
   return <section className="min-w-0 space-y-4" aria-label="Email queue">
     <div className="flex flex-wrap items-end justify-between gap-2">
-      <div><h2 className="text-xl font-bold">Email queue</h2><p className="mt-1 text-sm opacity-75">{highFit.length} high-fit drafts · {total>leads.length?'Loaded '+leads.length+'/'+total:'First outreach'}</p></div>
+      <div><h2 className="text-xl font-bold">Email queue</h2><p className="mt-1 text-sm opacity-75">{highFit.length} high-fit drafts · {total>leads.length?'Loaded '+leads.length+'/'+total:'First outreach'} · {reserveLabel('email', countReadyReserves(leads).email)}</p></div>
       <button className={primary} disabled={busy} onClick={()=>void requestReviews()}>Review Emails</button>
     </div>
     <QueueStatuses active={tab} counts={counts} missingLabel="Missing email" onChange={changeTab} busy={busy}/>

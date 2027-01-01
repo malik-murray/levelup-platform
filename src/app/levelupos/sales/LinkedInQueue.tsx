@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { canApprove, initialDraft, knownContact, validContact, type Action, type ContactOption, type Draft, type Prospect } from '@/lib/levelupos/sales';
 import { QueueStatuses, OutreachHistory, historyRows, queueButton as button, queuePrimary as primary, type QueueStatus } from './OutreachQueueUI';
+import { countReadyReserves, reserveLabel } from '@/lib/levelupos/sales-queue';
 
 const route='/api/levelupos/sales';
 const field='mt-1 block w-full min-w-0 rounded-lg border border-slate-500/50 bg-transparent p-2 text-base';
@@ -75,7 +76,7 @@ export default function LinkedInQueue({leads,busy,setBusy,replaceLead}:Props) {
     finally{lock.current=false;setBusy(false);}
   }
   return <section aria-label="LinkedIn queue" className="min-w-0 space-y-4">
-    <div><h2 className="text-xl font-bold">LinkedIn queue</h2><p className="mt-1 text-sm opacity-75">Review a message, open the profile, send it yourself, then record it here.</p></div>
+    <div><h2 className="text-xl font-bold">LinkedIn queue</h2><p className="mt-1 text-sm opacity-75">Review a message, open the profile, send it yourself, then record it here. {reserveLabel('linkedin', countReadyReserves(leads).linkedin)}</p></div>
     <QueueStatuses active={tab} counts={counts} missingLabel="Missing profile" busy={busy} onChange={v=>{setTab(v);setConfirm('');}}/>
     {notice&&<p role="status" className="rounded-lg border border-slate-500/30 p-3 text-sm">{notice}</p>}
     {(tab==='sent'||tab==='replied')?<OutreachHistory leads={leads} channel="linkedin" replied={tab==='replied'}/>:<>
