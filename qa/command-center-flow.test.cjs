@@ -23,7 +23,7 @@ function pageHtml({view='overview',agent='',auth=true,guest=false,brokenBack=fal
         : view==='sales'
         ? '<div role="group" aria-label="Outreach queues"><button type="button" aria-pressed="true" onclick="this.setAttribute(\'aria-pressed\',\'true\');this.nextElementSibling.setAttribute(\'aria-pressed\',\'false\')">Email queue</button><button type="button" aria-pressed="false" onclick="this.previousElementSibling.setAttribute(\'aria-pressed\',\'false\');this.setAttribute(\'aria-pressed\',\'true\')">LinkedIn queue</button></div>'
         : '<section aria-label="Chief of Staff daily plan"><h2>Your daily plan</h2></section>';
-  return '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body'+(overflow?' style="min-width:2000px"':'')+'><h1>Agent Command Center</h1><nav aria-label="Agent Command Center views">'+
+  return '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>@media (min-width:761px){a[aria-label="Back to inbox"]{display:none}}</style></head><body'+(overflow?' style="min-width:2000px"':'')+'><h1>Agent Command Center</h1><nav aria-label="Agent Command Center views">'+
     [['overview','Overview'],['work','Work & approvals'],['inbox','Inbox'],['sales','Sales']].map(([key,label])=>'<a href="/levelupos/chief-of-staff?view='+key+'"'+(current(key)?' aria-current="page"':'')+'>'+label+'</a>').join('')+
     '</nav>'+pane+'</body></html>';
 }

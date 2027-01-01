@@ -156,7 +156,13 @@ async function exerciseCommandCenter(page,origin,options={}){
     assert(href&&href.startsWith(CENTER+'?view=inbox&agent='),'Inbox thread left the Command Center');
     await threads.first().click();
     await page.waitForURL(u=>u.pathname===CENTER&&u.searchParams.get('view')==='inbox'&&!!u.searchParams.get('agent'),{timeout:20000});
-    await page.getByRole('link',{name:'Back to inbox'}).click();
+    const back=page.getByRole('link',{name:'Back to inbox'});
+    if(await back.isVisible()){
+      await back.click();
+    }else{
+      await page.getByRole('region',{name:'Conversations'}).waitFor({timeout:20000});
+      await (await nav(page)).getByRole('link',{name:'Inbox',exact:true}).click();
+    }
     await page.waitForURL(u=>u.pathname===CENTER&&u.searchParams.get('view')==='inbox'&&!u.searchParams.get('agent'),{timeout:20000});
     await heading(page,'Agent inbox');
   }
