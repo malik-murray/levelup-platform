@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const {exerciseUnauthenticatedCommandCenter,exerciseCommandCenter,CHECKS}=require('./command-center-flow.cjs');
+const {exerciseUnauthenticatedCommandCenter,exerciseCommandCenter,CHECKS,salesInventoryExpected,assertSalesInventory}=require('./command-center-flow.cjs');
 
 function listen(handler){
   const server=http.createServer(handler);
@@ -81,6 +81,32 @@ test('Command Center fixture fails closed on overflow, return-path and inbox lea
       await page.close();
       app.server.closeAllConnections();
       app.server.close();
+    }
+  }finally{await browser.close();}
+});
+
+test('Sales inventory modes are explicit and fail closed',()=>{
+  assert.equal(salesInventoryExpected('off'),null);
+  assert.equal(salesInventoryExpected('zero'),0);
+  assert.equal(salesInventoryExpected('full'),100);
+  assert.throws(()=>salesInventoryExpected('23'),/sales-inventory-mode/);
+});
+test('Visible inventory assertions distinguish zero, full, wrong, hidden and missing counts at both viewports',{timeout:60000},async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+  try{
+    for(const [width,height] of [[390,844],[1440,900]]){
+      const page=await browser.newPage({viewport:{width,height}});
+      for(const expected of [0,100]){
+        await page.setContent('<p>Unused email drafts: '+expected+' / 100</p><p>Unused LinkedIn drafts: '+expected+' / 100</p>');
+        await assertSalesInventory(page,'email',expected,500);
+        await assertSalesInventory(page,'LinkedIn',expected,500);
+      }
+      await page.setContent('<p>Unused email drafts: 1000 / 100</p><p hidden>Unused LinkedIn drafts: 100 / 100</p>');
+      await assert.rejects(()=>assertSalesInventory(page,'email',100,300),/sales-inventory-email/);
+      await assert.rejects(()=>assertSalesInventory(page,'LinkedIn',100,300),/sales-inventory-linkedin/);
+      await page.setContent('<p>No inventory counters</p>');
+      await assert.rejects(()=>assertSalesInventory(page,'email',0,300),/sales-inventory-email/);
+      await page.close();
     }
   }finally{await browser.close();}
 });
