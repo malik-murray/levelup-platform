@@ -11,6 +11,12 @@ on:
         options: [preview, full-ux-preview, full-ux-chief-preview, development-preview, command-center-preview, production-public]
         default: preview
         required: true
+      sales_inventory:
+        description: Optional synthetic inventory expectation (command-center-preview only)
+        type: choice
+        options: ['off', 'zero', 'full']
+        default: 'off'
+        required: true
       expected_sha:
         description: Exact reviewed Vercel commit SHA (required for preview)
         type: string
@@ -110,6 +116,7 @@ jobs:
           QA_CHECK_CHIEF: ${{ inputs.target == 'full-ux-chief-preview' }}
           QA_CHECK_DEVELOPMENT: ${{ inputs.target == 'development-preview' }}
           QA_CHECK_COMMAND_CENTER: ${{ inputs.target == 'command-center-preview' }}
+          QA_SALES_INVENTORY: ${{ inputs.sales_inventory }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           QA_PREVIEW_ORIGIN: ${{ vars.QA_PREVIEW_ORIGIN }}
           QA_PRODUCTION_ORIGIN: ${{ vars.QA_PRODUCTION_ORIGIN }}

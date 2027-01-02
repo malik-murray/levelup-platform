@@ -4,7 +4,7 @@ const {inspect,screens,rules} = require('../src/components/designAudit.ts');
 const {fullRoutes,fullDesignRoutes,fullScreens,routeAliases}=require('./route-inventory.cjs');
 const {summarizeAudit,checkDeployment,makeReport} = require('./agent-report.cjs');
 const {exerciseChief}=require('./chief-flow.cjs');
-const {CHECKS,exerciseCommandCenter,exerciseUnauthenticatedCommandCenter}=require('./command-center-flow.cjs');
+const {CHECKS,exerciseCommandCenter,exerciseUnauthenticatedCommandCenter,salesInventoryExpected}=require('./command-center-flow.cjs');
 const {ROUTE,allowDevelopmentPost,exerciseDevelopment} = require('./development-flow.cjs');
 const {REGISTRY_ROUTES,STATES,exerciseRegistry}=require('./registry-flow.cjs');
 const {settleRoute} = require('./route-settlement.cjs');
@@ -35,6 +35,9 @@ async function run() {
   const commandCenterFlow=process.env.QA_CHECK_COMMAND_CENTER === 'true';
   assert(!commandCenterFlow||(cfg.mode==='preview'&&!fullUx&&!devFlow&&!chiefFlow),'Command Center checks are authenticated isolated preview only');
   const commandCenter=[];
+  const inventoryExpected=salesInventoryExpected(process.env.QA_SALES_INVENTORY||'off');
+  assert(inventoryExpected===null||(commandCenterFlow&&cfg.mode==='preview'),'Sales inventory is authenticated isolated preview only');
+  const salesInventory=[];
   const registryState=process.env.QA_REGISTRY_STATE||'';
   assert(!registryState||(cfg.mode==='preview'&&fullUx&&STATES.includes(registryState)&&!devFlow),'Registry checks require isolated authenticated full UX');
   const registry=[];
@@ -194,7 +197,9 @@ async function run() {
           await checkDeployment(ctx,cfg,expectedSha);
           await exerciseCommandCenter(page,cfg.app,{
             stage:label=>{stage='command-center:'+label;},
-            record:check=>commandCenter.push({viewport:name,check,status:'pass'})
+            record:check=>commandCenter.push({viewport:name,check,status:'pass'}),
+            inventoryExpected,
+            recordInventory:channel=>salesInventory.push({viewport:name,channel,status:'pass'})
           });
         }
         if(devFlow){
@@ -218,6 +223,7 @@ async function run() {
   if(registryState){report.registry={state:registryState,expectedChecks:4,passed:registry.length,results:registry};report.complete=report.complete&&registry.length===4;}
   if(devFlow){report.development={expectedChecks:12,passed:development.length,results:development};report.complete=report.complete&&development.length===12;}
   if(commandCenterFlow){report.commandCenter={expectedChecks:CHECKS.length*2,passed:commandCenter.length,results:commandCenter};report.complete=report.complete&&commandCenter.length===CHECKS.length*2;}
+  if(inventoryExpected!==null){report.salesInventory={expectedPerChannel:inventoryExpected,expectedChecks:4,passed:salesInventory.length,results:salesInventory};report.complete=report.complete&&salesInventory.length===4;}
   await fs.writeFile(path.join(output,'summary.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report,null,2));
   if(!report.complete) process.exitCode=1;

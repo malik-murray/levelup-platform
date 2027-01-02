@@ -84,16 +84,31 @@ async function salesQueueGroup(page){
   catch { throw Error('sales-group'); }
   return group;
 }
-async function exerciseSalesQueues(page){
+function salesInventoryExpected(mode='off'){
+  if(mode==='off') return null;
+  if(mode==='zero') return 0;
+  if(mode==='full') return 100;
+  throw Error('sales-inventory-mode');
+}
+async function assertSalesInventory(page,channel,expected,timeout=15000){
+  assert(['email','LinkedIn'].includes(channel),'sales-inventory-channel');
+  assert([0,100].includes(expected),'sales-inventory-mode');
+  const label=new RegExp('\\bUnused '+channel+' drafts:\\s*'+expected+'\\s*/\\s*100\\b','i');
+  try { await page.getByText(label).waitFor({state:'visible',timeout}); }
+  catch { throw Error(channel==='email'?'sales-inventory-email':'sales-inventory-linkedin'); }
+}
+async function exerciseSalesQueues(page,options={}){
   const queues=await salesQueueGroup(page);
   const linkedin=queues.getByRole('button',{name:'LinkedIn queue',exact:true});
   const email=queues.getByRole('button',{name:'Email queue',exact:true});
   try { await linkedin.click({timeout:45000}); }
   catch { throw Error('sales-linkedin-click'); }
   if(await linkedin.getAttribute('aria-pressed')!=='true') throw Error('sales-linkedin-pressed');
+  if(options.inventoryExpected!=null){await assertSalesInventory(page,'LinkedIn',options.inventoryExpected);options.recordInventory?.('linkedin');}
   try { await email.click({timeout:45000}); }
   catch { throw Error('sales-email-click'); }
   if(await email.getAttribute('aria-pressed')!=='true') throw Error('sales-email-pressed');
+  if(options.inventoryExpected!=null){await assertSalesInventory(page,'email',options.inventoryExpected);options.recordInventory?.('email');}
 }
 async function exerciseCommandCenter(page,origin,options={}){
   const record=label=>options.record?.(label);
@@ -191,7 +206,7 @@ async function exerciseCommandCenter(page,origin,options={}){
   stage('sales-queues');
   await gotoPath(page,origin,CENTER+'?view=sales');
   await assertCenterUrl(page,origin,'sales');
-  await exerciseSalesQueues(page);
+  await exerciseSalesQueues(page,options);
   try { await overflow(page); }
   catch { throw Error('sales-overflow'); }
   record('sales-queues');
@@ -205,4 +220,4 @@ async function exerciseCommandCenter(page,origin,options={}){
   await salesQueueGroup(page);
   record('standalone-auth');
 }
-module.exports={CENTER,TABS,CHECKS,UNAUTH_ROUTES,exerciseUnauthenticatedCommandCenter,exerciseCommandCenter};
+module.exports={CENTER,TABS,CHECKS,UNAUTH_ROUTES,exerciseUnauthenticatedCommandCenter,exerciseCommandCenter,salesInventoryExpected,assertSalesInventory};
